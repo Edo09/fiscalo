@@ -43,7 +43,7 @@ export function HabilitarEquipo({ adminInicial = null, aviso = null, onListo, on
 
 // ---------------------------------------------------------------------------
 
-function Marca() {
+export function Marca() {
   return (
     <div className="pos-marca">
       <Icon name="store" size={20} style={{ color: 'var(--accent)' }} />
@@ -186,10 +186,10 @@ function PasoCaja({ admin, onListo, onCancelar, onOtroUsuario }: {
       <div className="pos-centro">
         <div className="pos-panel">
           <Marca />
-          <h1 className="pos-titulo">Este equipo todavía no es una caja</h1>
+          <h1 className="pos-titulo">Hace falta un administrador</h1>
           <p className="pos-sub">
             Hola, {admin.user.name}. Para usar el POS aquí, un administrador de tu empresa tiene que habilitar esta
-            computadora como caja: entra una sola vez con su usuario. Después podrás entrar con tu PIN.
+            computadora como caja de tu empresa: entra una sola vez con su usuario. Después podrás entrar con tu PIN.
           </p>
           <div style={{ display: 'grid', gap: 10 }}>
             <Btn variant="primary" className="pos-boton-grande" onClick={onOtroUsuario}>Entrar con otro usuario</Btn>

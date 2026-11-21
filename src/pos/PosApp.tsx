@@ -12,6 +12,9 @@
 //   PIN correcto ................... Venta (con bloqueo de pantalla)
 //   venta con la sesion perdida .... PIN; o, si un administrador le restablecio el PIN, "Crea tu PIN con
 //                                    tu usuario" con el aviso (sesionPerdida.ts, A5b)
+//   equipo de otra empresa ......... "Este equipo es de otra empresa": habilitarlo para la del usuario
+//                                    con su sesion, o volver al PIN (OtraEmpresaView; al soporte, sin
+//                                    el boton de habilitar)
 //   equipo revocado ................ Habilitar, con aviso
 //   empresa sin POS ................ aviso, sin nada que hacer en este equipo
 //
@@ -23,7 +26,8 @@ import { Btn, Icon } from '@/components/ui'
 import { posApi, PosApiError, type LoginAdmin, type MiAcceso, type SesionPos } from './api'
 import { usePosStore, type EquipoGuardado } from './store'
 import { useCarritoStore } from './carrito'
-import { destinoTrasAcceso, salidaAlFallarCrearPin, type AvisoPin } from './accesoUsuario'
+import { destinoTrasAcceso, salidaAlFallarAcceso, salidaAlFallarCrearPin, type AvisoPin } from './accesoUsuario'
+import { OtraEmpresaView } from './OtraEmpresaView'
 import { AVISO_PIN_RESTABLECIDO, type MotivoSesion } from './sesionPerdida'
 import { CrearPinView } from './CrearPinView'
 import { HabilitarEquipo, PasoLogin } from './HabilitarEquipo'
@@ -38,6 +42,8 @@ type Pantalla =
   | { tipo: 'usuario'; aviso?: string | null }
   /** Primera vez de un usuario de FiscalPoint: elige su PIN. `usuario` es su sesion de FiscalPoint, que se cierra al salir de aqui. */
   | { tipo: 'crear-pin'; usuario: LoginAdmin; nombre: string }
+  /** El equipo es de otra empresa que la del usuario. `usuario`: su sesion, viva hasta que decida (habilitar o volver). */
+  | { tipo: 'otra-empresa'; usuario: LoginAdmin; mensaje: string; soporte: boolean }
   | { tipo: 'venta' }
   | { tipo: 'sin-pos'; motivo: string }
   | { tipo: 'sin-red' }
@@ -115,12 +121,23 @@ export function PosApp() {
     try {
       acceso = await posApi.miAcceso(eq.token, usuario.token)
     } catch (e) {
+      if (!(e instanceof PosApiError)) {
+        cerrarUsuario(usuario)
+        throw e
+      }
+      const salida = salidaAlFallarAcceso(e.codigo)
+      if (salida === 'otra-empresa') {
+        // La sesion se conserva: con ella se habilita el equipo para su empresa sin volver a entrar. OtraEmpresaView la
+        // cierra si vuelve al PIN; HabilitarEquipo, si cancela.
+        setPantalla({ tipo: 'otra-empresa', usuario, mensaje: e.message, soporte: e.extra.soporte === true })
+        return
+      }
       cerrarUsuario(usuario)
-      if (e instanceof PosApiError && e.codigo === 'EQUIPO_NO_HABILITADO') {
+      if (salida === 'equipo-invalido') {
         equipoInvalido(e.message)
         return
       }
-      if (e instanceof PosApiError && (e.codigo === 'POS_INACTIVO' || e.codigo === 'EMPRESA_INACTIVA')) {
+      if (salida === 'sin-pos') {
         setPantalla({ tipo: 'sin-pos', motivo: e.message })
         return
       }
@@ -309,6 +326,13 @@ export function PosApp() {
             onCrear={(pin) => crearPin(equipo, visible.usuario, pin)}
             onCancelar={() => { cerrarUsuario(visible.usuario); setPantalla({ tipo: 'pin' }) }} />
         : <HabilitarEquipo onListo={listo} />
+      break
+    case 'otra-empresa':
+      contenido = (
+        <OtraEmpresaView nombre={visible.usuario.user.name} mensaje={visible.mensaje} soporte={visible.soporte}
+          onHabilitar={() => setPantalla({ tipo: 'habilitar', admin: visible.usuario, aviso: null, cancelable: true })}
+          onVolver={() => { cerrarUsuario(visible.usuario); setPantalla({ tipo: 'pin' }) }} />
+      )
       break
     case 'venta':
       contenido = equipo && sesion

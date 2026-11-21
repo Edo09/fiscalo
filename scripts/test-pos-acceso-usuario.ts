@@ -4,7 +4,7 @@
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-pos-acceso-usuario.ts
-import { destinoTrasAcceso, salidaAlFallarCrearPin, type DestinoAcceso, type SalidaAlFallarCrearPin } from '../src/pos/accesoUsuario.ts'
+import { destinoTrasAcceso, salidaAlFallarAcceso, salidaAlFallarCrearPin, type DestinoAcceso, type SalidaAlFallarCrearPin } from '../src/pos/accesoUsuario.ts'
 import type { MiAcceso } from '../src/pos/api.ts'
 
 let fallos = 0
@@ -69,6 +69,14 @@ chk('ya tenía PIN: al teclado del PIN, con aviso informativo (no es un error su
 for (const c of ['ACCESO_DESACTIVADO', 'USUARIO_OTRA_EMPRESA', 'EQUIPO_OTRA_EMPRESA']) {
   s = salida(c, `mensaje de ${c}`)
   chk(`${c}: al teclado del PIN, con el texto del servidor tal cual`, s.salida === 'pin' && s.aviso.tono === 'aviso' && s.aviso.texto === `mensaje de ${c}`, s)
+}
+
+console.log('Qué hacer cuando no se pudo saber qué le toca (POST /api/pos/yo)')
+chk('EQUIPO_OTRA_EMPRESA: ofrecer habilitar el equipo para su empresa (no un error sin salida)', salidaAlFallarAcceso('EQUIPO_OTRA_EMPRESA') === 'otra-empresa')
+chk('EQUIPO_NO_HABILITADO: a habilitar el equipo', salidaAlFallarAcceso('EQUIPO_NO_HABILITADO') === 'equipo-invalido')
+chk('POS_INACTIVO y EMPRESA_INACTIVA: POS no disponible', salidaAlFallarAcceso('POS_INACTIVO') === 'sin-pos' && salidaAlFallarAcceso('EMPRESA_INACTIVA') === 'sin-pos')
+for (const c of ['USUARIO_NO_AUTENTICADO', 'SIN_CONEXION', 'ERROR', 'CODIGO_NUEVO_DEL_FUTURO']) {
+  chk(`${c}: error, lo muestra quien preguntó`, salidaAlFallarAcceso(c) === 'error')
 }
 
 console.log(`\n${total - fallos}/${total} OK`)

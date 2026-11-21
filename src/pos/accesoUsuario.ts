@@ -33,6 +33,30 @@ export function destinoTrasAcceso(acceso: MiAcceso, avisarSiNoEntra: boolean): D
   }
 }
 
+/**
+ * A dónde lleva un error al preguntar qué le toca al usuario (POST /api/pos/yo):
+ *  - 'otra-empresa': el equipo es de otra empresa que la de su sesión: se le ofrece habilitarlo para la suya
+ *    (OtraEmpresaView), conservando la sesión para no pedirle otra vez usuario y clave;
+ *  - 'equipo-invalido': el equipo ya no es caja: a habilitarlo;
+ *  - 'sin-pos': la empresa no tiene el POS activo;
+ *  - 'error': cualquier otro; lo muestra quien preguntó (el formulario de usuario y clave, o el aviso del PIN).
+ */
+export type SalidaAlFallarAcceso = 'otra-empresa' | 'equipo-invalido' | 'sin-pos' | 'error'
+
+export function salidaAlFallarAcceso(codigo: string): SalidaAlFallarAcceso {
+  switch (codigo) {
+    case 'EQUIPO_OTRA_EMPRESA':
+      return 'otra-empresa'
+    case 'EQUIPO_NO_HABILITADO':
+      return 'equipo-invalido'
+    case 'POS_INACTIVO':
+    case 'EMPRESA_INACTIVA':
+      return 'sin-pos'
+    default:
+      return 'error'
+  }
+}
+
 export type SalidaAlFallarCrearPin =
   /** Se arregla escribiendo otro PIN o volviendo a intentar: la pantalla de crear el PIN muestra el mensaje y sigue. */
   | { salida: 'reintentar' }
