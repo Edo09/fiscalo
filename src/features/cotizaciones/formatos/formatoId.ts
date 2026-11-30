@@ -3,10 +3,10 @@
 // aquí: index.ts importa los formularios, y un formulario que importara
 // index.ts cerraría un ciclo. index.ts lo vuelve a exportar todo.
 
-export type FormatoId = 'gratex' | 'ferreteria'
+export type FormatoId = 'gratex' | 'ferreteria' | 'estandar'
 
 /** Un formato por clave: si FormatoId suma uno y aquí falta, no compila. */
-const CONOCIDOS = { gratex: true, ferreteria: true } satisfies Record<FormatoId, true>
+const CONOCIDOS = { gratex: true, ferreteria: true, estandar: true } satisfies Record<FormatoId, true>
 
 /** ¿Es un formato que esta versión del front sabe mostrar? */
 export function esFormato(x: unknown): x is FormatoId {

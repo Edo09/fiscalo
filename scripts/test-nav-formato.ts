@@ -18,6 +18,7 @@ import {
   puedeVerItem, puedeVerVista,
 } from '../src/config/navigation.ts'
 import { esRolAdmin, hasModule } from '../src/config/permissions.ts'
+import { esFormato, formatoDeFila } from '../src/features/cotizaciones/formatos/formatoId.ts'
 
 let fallos = 0
 let total = 0
@@ -48,7 +49,7 @@ const SESIONES: { nombre: string; user: SesionNav | null }[] = [
   { nombre: 'previa', user: previa },
   { nombre: 'sin sesión', user: null },
 ]
-const FORMATOS: (FormatoId | null | undefined)[] = [undefined, null, 'gratex', 'ferreteria']
+const FORMATOS: (FormatoId | null | undefined)[] = [undefined, null, 'gratex', 'ferreteria', 'estandar']
 const nombreFormato = (f: FormatoId | null | undefined) => (f === undefined ? 'sin pasar' : String(f))
 
 // El item de Conduces es el del menú de verdad: en Ventas, justo después de
@@ -142,12 +143,41 @@ chk('sin módulo cotizaciones: App saca ya, sin esperar el formato',
   debeSalirDeVista(contable, 'conduces', null) && debeSalirDeVista(contable, 'conduce-editar', 'ferreteria'))
 chk('sesión previa a RBAC en Ferretería: App no saca', !debeSalirDeVista(previa, 'conduces', 'ferreteria'))
 
+// El formato estandar (spec cotizacion-formato-estandar): cotiza y factura como Ferretería, pero SIN conduces (la API
+// responde 422 a todo tenant que no es ferreteria, y el menú no los ofrece).
+console.log('Formato estandar')
+chk('esFormato: estandar, gratex y ferreteria sí; otra cosa no',
+  esFormato('estandar') && esFormato('gratex') && esFormato('ferreteria')
+  && !esFormato('otra') && !esFormato('') && !esFormato(null) && !esFormato(undefined) && !esFormato(1))
+chk('formatoDeFila: una fila estandar se abre con estandar (y una de ferretería con la suya)',
+  formatoDeFila({ formato: 'estandar' }) === 'estandar' && formatoDeFila({ formato: 'ferreteria' }) === 'ferreteria')
+chk('formatoDeFila: un formato desconocido, sin formato o nulo cae en gratex (como antes)',
+  formatoDeFila({ formato: 'otra' }) === 'gratex' && formatoDeFila({ formato: null }) === 'gratex'
+  && formatoDeFila({}) === 'gratex' && formatoDeFila(null) === 'gratex' && formatoDeFila(undefined) === 'gratex')
+chk('estandar + item de Conduces: no se ve, ni el admin ni el vendedor con el módulo cotizaciones',
+  !puedeVerItem(admin, conduces, 'estandar') && !puedeVerItem(vendedor, conduces, 'estandar'))
+chk('estandar: las vistas conduces y conduce-editar no se ven',
+  !puedeVerVista(admin, 'conduces', 'estandar') && !puedeVerVista(admin, 'conduce-editar', 'estandar')
+  && !puedeVerVista(vendedor, 'conduce-editar', 'estandar'))
+chk('estandar: App saca de conduces y de conduce-editar (un enlace viejo o una recarga)',
+  debeSalirDeVista(admin, 'conduces', 'estandar') && debeSalirDeVista(vendedor, 'conduce-editar', 'estandar'))
+chk('estandar: las vistas de cotizaciones siguen el módulo, no el formato (el vendedor entra, el contable no)',
+  puedeVerVista(vendedor, 'cotizaciones', 'estandar') && puedeVerVista(vendedor, 'cotizacion-nueva', 'estandar')
+  && !puedeVerVista(contable, 'cotizaciones', 'estandar') && !debeSalirDeVista(vendedor, 'cotizacion-nueva', 'estandar'))
+chk('un item con formato estandar solo se ve con estandar (la puerta es por formato)',
+  puedeVerItem(admin, { module: 'cotizaciones', formato: 'estandar' }, 'estandar')
+  && !puedeVerItem(admin, { module: 'cotizaciones', formato: 'estandar' }, 'ferreteria')
+  && !puedeVerItem(admin, { module: 'cotizaciones', formato: 'estandar' }, 'gratex')
+  && !puedeVerItem(admin, { module: 'cotizaciones', formato: 'estandar' }, null))
+
 console.log('Gratex nunca ve un item con formato (sidebar y buscador)')
 const items = NAV.flatMap((g) => g.items)
 for (const f of [undefined, null, 'gratex'] as const) {
   const visibles = SESIONES.flatMap((s) => items.filter((it) => puedeVerItem(s.user, it, f)))
   chk(`formato ${nombreFormato(f)}: ningún item con formato`, !visibles.some((it) => it.formato !== undefined))
 }
+chk('formato estandar: ningún item de Ferretería (Conduces) en el sidebar ni en el buscador',
+  !SESIONES.flatMap((s) => items.filter((it) => puedeVerItem(s.user, it, 'estandar'))).some((it) => it.formato === 'ferreteria'))
 chk('ferreteria + admin + POS activo: se ven todos los items menos los de soporte', items.filter((it) => !it.soloAccesoGlobal).every((it) => puedeVerItem(admin, it, 'ferreteria', true)))
 chk('ferreteria + admin de soporte + POS activo: se ven todos, los de soporte también', items.every((it) => puedeVerItem({ ...admin, acceso_global: true }, it, 'ferreteria', true)))
 

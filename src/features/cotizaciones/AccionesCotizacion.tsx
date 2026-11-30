@@ -37,8 +37,13 @@ function toFacturaPrefill(c: CotizacionRow): FacturaPrefill {
    las bloquea con `bloqueo` mientras tiene cambios sin guardar.
 
    Van por el formato de la fila (una cotización guardada con otro formato se
-   factura con sus reglas). Devuelve los botones sueltos: quien la usa pone el
-   contenedor. */
+   factura con sus reglas):
+   - gratex: PDF y Facturar (e-CF), con sus precios ya con ITBIS.
+   - ferreteria: PDF, Conduce y Facturar ▾ (e-CF o factura simple).
+   - estandar: PDF y Facturar ▾ (e-CF o factura simple). Sin Conduce: es solo
+     de Ferretería. Sus precios van sin ITBIS, igual que los de Ferretería, así
+     que se factura con las mismas conversiones.
+   Devuelve los botones sueltos: quien la usa pone el contenedor. */
 export function AccionesCotizacion({
   cotizacion: c, nav, permisos, bloqueo = null,
 }: {
@@ -51,6 +56,7 @@ export function AccionesCotizacion({
   const [pdfBusy, setPdfBusy] = useState(false)
   const { puedeEcf, puedeSimple, puedeConduce } = permisos
   const bloqueada = bloqueo != null
+  const f = formatoDeFila(c)
 
   const openPdf = async () => {
     setPdfBusy(true)
@@ -63,7 +69,8 @@ export function AccionesCotizacion({
     }
   }
 
-  const facturarFerreteria = (
+  // El botón de Facturar con menú (e-CF o factura simple): Ferretería y Estándar.
+  const facturarConMenu = (
     <Btn variant="secondary" size="sm" icon="file-text" iconRight="chevron-down"
       title={bloqueo ?? 'Convertir en factura'} disabled={bloqueada}>
       Facturar
@@ -76,23 +83,24 @@ export function AccionesCotizacion({
         title={bloqueo ?? undefined}>
         {pdfBusy ? '…' : 'PDF'}
       </Btn>
-      {formatoDeFila(c) === 'ferreteria' ? (
+      {f === 'ferreteria' || f === 'estandar' ? (
         <>
-          {/* Conduce: fuera de la condición de Facturar, porque un rol
+          {/* Conduce: solo Ferretería (la API responde 422 a los demás
+              formatos). Fuera de la condición de Facturar, porque un rol
               sin facturas también entrega mercancía. */}
-          {puedeConduce && (
+          {f === 'ferreteria' && puedeConduce && (
             <Btn variant="secondary" size="sm" icon="truck" disabled={bloqueada}
               title={bloqueo ?? 'Crear un conduce de mercancía con esta cotización'}
               onClick={() => nav('conduce-editar', { kind: 'conduce-desde-cotizacion', cotizacionId: c.id })}>
               Conduce
             </Btn>
           )}
-          {/* Ferretería factura a e-CF o a factura simple. Cada destino
-              sale solo si el rol puede abrirlo; sin ninguno, no hay botón.
-              Bloqueado va sin menú: un botón deshabilitado no lo abre en
-              todos los navegadores. */}
-          {(puedeEcf || puedeSimple) && (bloqueada ? facturarFerreteria : (
-            <Dropdown align="right" width={220} trigger={facturarFerreteria}>
+          {/* Ferretería y Estándar facturan a e-CF o a factura simple. Cada
+              destino sale solo si el rol puede abrirlo; sin ninguno, no hay
+              botón. Bloqueado va sin menú: un botón deshabilitado no lo abre
+              en todos los navegadores. */}
+          {(puedeEcf || puedeSimple) && (bloqueada ? facturarConMenu : (
+            <Dropdown align="right" width={220} trigger={facturarConMenu}>
               {puedeEcf && (
                 <MenuItem icon="file-text" onClick={() => nav('factura-nueva', ferreteriaAFacturaPrefill(c))}>
                   Factura electrónica (e-CF)
