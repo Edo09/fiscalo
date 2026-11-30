@@ -253,7 +253,11 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
     setPreviewing(true)
     const tid = toast.loading('Generando vista previa…')
     try {
-      presentDocument(await previewCotizacion(base))
+      // Al editar, el `id` hace que el servidor use el formato de ESTA cotización: una de
+      // Gratex en una empresa que ya cotiza con otro formato se previsualiza con su papel.
+      // Sin él, el servidor usa el formato de la empresa y responde 409 "desactualizada",
+      // y recargar la página no lo quita.
+      presentDocument(await previewCotizacion(cotizacionId != null ? { ...base, id: cotizacionId } : base))
       toast.success('Vista previa generada.', { id: tid })
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'No se pudo generar la vista previa.', { id: tid })

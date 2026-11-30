@@ -57,10 +57,12 @@ export function getCotizacionPdf(id: number | string): Promise<DocBase64> {
 
 /**
  * Vista previa del PDF SIN guardar la cotización. En Ferretería y Estándar, `id`
- * (al editar) hace que el PDF salga con el formato y el código de esa fila.
+ * (al editar) hace que el PDF salga con el formato y el código de esa fila. En Gratex,
+ * `id` hace que el servidor use el formato de ESA cotización (una de Gratex en una
+ * empresa que ya cotiza con otro formato); sin él responde 409 "desactualizada".
  */
 export function previewCotizacion(
-  input: Omit<CreateCotizacionInput, 'user_id' | 'sent_email'>
+  input: (Omit<CreateCotizacionInput, 'user_id' | 'sent_email'> & { id?: number })
     | (CotizacionFerreteriaInput & { id?: number })
     | (CotizacionEstandarInput & { id?: number }),
 ): Promise<DocBase64> {
