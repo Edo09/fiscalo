@@ -1,11 +1,16 @@
 // Formatos de cotización por tenant (spec 2026-10-01 "formatos de
 // cotización"). Cada empresa cotiza con su propio papel y sus propias reglas:
 // Gratex con precios que ya traen ITBIS y su PDF de siempre; Ferretería con
-// artículos del catálogo, ITBIS encima y cargos y abonos debajo del total.
+// artículos del catálogo, ITBIS encima y cargos y abonos debajo del total;
+// Estándar (spec cotizacion-formato-estandar), el neutro de las empresas sin
+// formato propio: artículos del catálogo, ITBIS encima, un descuento opcional,
+// notas por cotización y un papel sin datos de otra empresa.
 //
 // El formato del tenant lo decide el backend (master tenants.cotizacion_formato,
 // expuesto en GET /api/branding) y el de una cotización guardada, su columna
-// `formato`. Este registro solo dice qué formulario va con cada uno.
+// `formato`. Este registro solo dice qué formulario va con cada uno. Un tenant
+// nuevo cotiza con `estandar` por omisión; una fila sin formato, o con uno que
+// este front no conoce, sigue siendo `gratex`.
 //
 // Un formato nuevo: su carpeta aquí, una entrada en FormatoId (formatoId.ts) y
 // en FORMATOS, y su clase en api-gratex src/Utils/Cotizacion/
@@ -20,6 +25,7 @@ import { getBranding } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { Nav } from '@/config/navigation'
 import { CotizacionFormView } from '../CotizacionFormView'
+import { EstandarCotizacionForm } from './estandar/EstandarCotizacionForm'
 import { FerreteriaCotizacionForm } from './ferreteria/FerreteriaCotizacionForm'
 import { esFormato, type FormatoId } from './formatoId'
 
@@ -35,6 +41,7 @@ export const FORMATOS: Record<FormatoId, CotizacionFormatoUI> = {
   // El formulario de siempre, sin tocar: Gratex no cambia con este registro.
   gratex: { id: 'gratex', Form: CotizacionFormView },
   ferreteria: { id: 'ferreteria', Form: FerreteriaCotizacionForm },
+  estandar: { id: 'estandar', Form: EstandarCotizacionForm },
 }
 
 /**

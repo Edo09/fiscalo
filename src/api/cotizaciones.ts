@@ -1,7 +1,8 @@
 // Servicio: cotizaciones (/api/cotizaciones).
 import { getList, getJson, postJson, request, qs } from './http'
 import type {
-  CotizacionFerreteriaInput, CotizacionRow, CreateCotizacionInput, DocBase64, ListParams, ListResult,
+  CorreoCotizacion, CotizacionEstandarInput, CotizacionFerreteriaInput, CotizacionRow, CreateCotizacionInput,
+  DocBase64, ListParams, ListResult,
 } from './types'
 
 export function listCotizaciones(params: ListParams = {}): Promise<ListResult<CotizacionRow>> {
@@ -18,16 +19,21 @@ export async function getCotizacion(id: number | string): Promise<CotizacionRow 
 
 /**
  * Crea una cotización en el formato del cuerpo. Gratex responde `message`;
- * Ferretería, `numero` y el `total` que calculó el backend.
+ * Ferretería y Estándar, `numero` y el `total` que calculó el backend; Estándar,
+ * además, `correo` (el resultado del envío) cuando el cuerpo pidió `sent_email`.
  */
 export function createCotizacion(
-  input: CreateCotizacionInput | CotizacionFerreteriaInput,
-): Promise<{ id: number; code: string; message?: string; numero?: number; total?: number }> {
+  input: CreateCotizacionInput | CotizacionFerreteriaInput | CotizacionEstandarInput,
+): Promise<{ id: number; code: string; message?: string; numero?: number; total?: number; correo?: CorreoCotizacion }> {
   return postJson('/api/cotizaciones', input)
 }
 
+/**
+ * Reemplaza una cotización guardada. La respuesta de Estándar trae lo mismo que
+ * la de crear (incluido `correo`, que se lee con correoDe de estandar/schema).
+ */
 export function updateCotizacion(
-  input: (CreateCotizacionInput | CotizacionFerreteriaInput) & { id: number | string },
+  input: (CreateCotizacionInput | CotizacionFerreteriaInput | CotizacionEstandarInput) & { id: number | string },
 ): Promise<unknown> {
   return request('/api/cotizaciones', {
     method: 'PUT',
@@ -50,11 +56,13 @@ export function getCotizacionPdf(id: number | string): Promise<DocBase64> {
 }
 
 /**
- * Vista previa del PDF SIN guardar la cotización. En Ferretería, `id` (al
- * editar) hace que el PDF salga con el formato y el código de esa fila.
+ * Vista previa del PDF SIN guardar la cotización. En Ferretería y Estándar, `id`
+ * (al editar) hace que el PDF salga con el formato y el código de esa fila.
  */
 export function previewCotizacion(
-  input: Omit<CreateCotizacionInput, 'user_id' | 'sent_email'> | (CotizacionFerreteriaInput & { id?: number }),
+  input: Omit<CreateCotizacionInput, 'user_id' | 'sent_email'>
+    | (CotizacionFerreteriaInput & { id?: number })
+    | (CotizacionEstandarInput & { id?: number }),
 ): Promise<DocBase64> {
   return postJson<DocBase64>('/api/cotizaciones/preview', input)
 }

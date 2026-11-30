@@ -682,7 +682,7 @@ export interface CotizacionItemRow {
 
 export interface CotizacionRow {
   id: number
-  /** Código único generado por el backend (Gratex: ej. 48213AB; Ferretería: COT-000123). */
+  /** Código único generado por el backend (Gratex: ej. 48213AB; Ferretería y Estándar: COT-000123). */
   code?: string | null
   date?: string | null
   client_id?: number | null
@@ -693,7 +693,7 @@ export interface CotizacionRow {
   items?: CotizacionItemRow[]
   /** Formato con que se guardó. null o ausente = gratex (filas de antes de la 026). */
   formato?: string | null
-  /** Consecutivo del formato Ferretería (el de `code`); null en Gratex. */
+  /** Consecutivo de los formatos Ferretería y Estándar (el de `code`); null en Gratex. */
   numero?: number | null
   /** DECIMAL como string (leer con aNumero); null en Gratex. */
   subtotal?: string | number | null
@@ -706,6 +706,11 @@ export interface CotizacionRow {
    * `subtotal` va SIN restarlo e `itbis` y `total` ya lo llevan.
    */
   ajustes?: Record<string, string | number>
+  /**
+   * Notas y condiciones de la cotización (formato `estandar`). null = sin notas;
+   * ausente en Gratex y Ferretería, y en una base sin la migración 042.
+   */
+  notas?: string | null
 }
 
 export interface CotizacionItemInput {
@@ -779,6 +784,48 @@ export interface CotizacionFerreteriaInput {
   items: CotizacionFerreteriaItemInput[]
   /** Un PUT reemplaza el juego completo. */
   ajustes: AjustesFerreteria
+}
+
+/**
+ * Cuerpo de POST / PUT / preview del formato `estandar` (la cotización neutra de
+ * las empresas sin formato propio). Las líneas son las de Ferretería: precio SIN
+ * ITBIS, y el backend suma el ITBIS encima. Sin `total` ni `user_id`: el backend
+ * calcula los totales y toma el usuario del token. `formato` va siempre: si no
+ * es el del tenant (pantalla vieja) responde 409 sin guardar.
+ */
+export interface CotizacionEstandarInput {
+  formato: 'estandar'
+  client_id: number
+  /** 'YYYY-MM-DD HH:MM:SS'. Ausente en PUT = se conserva la fecha guardada. */
+  date?: string
+  items: CotizacionFerreteriaItemInput[]
+  /**
+   * Solo `descuento` (RD$, ≥ 0, hasta 2 decimales y no más que el Sub-total);
+   * cualquier otro concepto es un 422. Un PUT reemplaza todo: sin descuento, se
+   * guarda sin descuento.
+   */
+  ajustes: { descuento?: number }
+  /**
+   * Notas y condiciones que salen impresas en el papel: hasta 2000 caracteres;
+   * `null` = sin notas. Un PUT las reemplaza (con `null` las borra).
+   */
+  notas: string | null
+  /**
+   * true => después de guardar, el backend envía el PDF por correo al cliente.
+   * Siempre el booleano: `"true"` o `1` no envían nada.
+   */
+  sent_email: boolean
+}
+
+/**
+ * Resultado del envío por correo de una cotización `estandar` (`data.correo`).
+ * Solo viene si se pidió (`sent_email: true`). Un correo que falla no deshace el
+ * guardado: `enviado: false` y el motivo en `aviso`.
+ */
+export interface CorreoCotizacion {
+  enviado: boolean
+  /** Por qué no salió (empresa sin correo, cliente sin correo válido, el envío falló); null si salió. */
+  aviso: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -1307,7 +1354,7 @@ export interface BrandingData {
   logo_data_uri: string | null
   available_templates: string[]
   /**
-   * Formato de cotización del tenant ('gratex' | 'ferreteria'; master
+   * Formato de cotización del tenant ('gratex' | 'ferreteria' | 'estandar'; master
    * tenants.cotizacion_formato). Ausente si el backend todavía no lo expone:
    * el front lo trata como 'gratex'.
    */

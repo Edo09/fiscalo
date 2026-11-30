@@ -39,7 +39,7 @@ del texto sobre el acento lo decide `BrandingResolver::contrastText()`
 
 | Método | Ruta | Body | Notas |
 |---|---|---|---|
-| GET | `/api/branding` | — | `{template, accent_color, logo_path, has_custom_logo, logo_data_uri, available_templates, cotizacion_formato}`. `cotizacion_formato` (`gratex` \| `ferreteria`) elige la pantalla de cotización (`src/features/cotizaciones/formatos/`) y, con `ferreteria`, muestra Conduces (`useFormatoTenant()`); solo lectura, se cambia por SQL en `master.tenants` |
+| GET | `/api/branding` | — | `{template, accent_color, logo_path, has_custom_logo, logo_data_uri, available_templates, cotizacion_formato}`. `cotizacion_formato` (`gratex` \| `ferreteria` \| `estandar`) elige la pantalla de cotización (`src/features/cotizaciones/formatos/`) y, con `ferreteria`, muestra Conduces (`useFormatoTenant()`); los tenants `app` nuevos arrancan en `estandar`; solo lectura, se cambia por SQL en `master.tenants` |
 | PUT | `/api/branding` | `{template?, accent_color?}` | 422 si plantilla desconocida o hex inválido. `accent_color: null` limpia. |
 | POST | `/api/branding/logo` | multipart `logo` | PNG/JPG real (getimagesize), máx 2 MB. Guarda `logos/<tenant_id>.<ext>`. |
 | DELETE | `/api/branding/logo` | — | Borra el logo; vuelve al global. |
@@ -52,15 +52,47 @@ integración). Ambas vías comparten `src/Utils/LogoStorage.php`.
 ## Cotizaciones: las define el formato, no la plantilla
 
 El cuerpo de la cotización (título, columnas, totales, pie) y su formulario los
-define el **formato de cotización** del tenant: `master.tenants.cotizacion_formato`,
-`gratex` por defecto y `ferreteria` para FERREHERRAMIENTAS VENTURA. La plantilla
-de factura no cambia ese cuerpo:
+define el **formato de cotización** del tenant: `master.tenants.cotizacion_formato`.
+Un tenant `app` nuevo arranca en `estandar` (el default de la columna desde la
+master 025); `gratex` es lo que significan `NULL`, un nombre desconocido y la
+propia Gratex, y `ferreteria` es para FERREHERRAMIENTAS VENTURA. La plantilla de
+factura no cambia ese cuerpo:
 
 - **`gratex`:** `CotizacionPdfGenerator.php`, como siempre. De la plantilla del
   tenant solo toma el membrete (`drawCompanyHeader(..., 'cotizacion')`).
+  Ya no es el formato de los tenants nuevos: su papel lleva las condiciones y la
+  cuenta bancaria de Gratex, así que no sirve para otra empresa.
 - **`ferreteria`:** `FerreteriaCotizacionPdf.php`, con el formato de su hoja de
   Excel. Del branding usa solo el logo (`BrandingResolver::logoPath()`): cambiar
   `pdf_template` o `pdf_accent_color` no la cambia.
+- **`estandar`:** el formato neutro de las empresas sin formato propio
+  (`EstandarFormato.php` y `EstandarCotizacionPdf.php`; spec
+  `api-gratex/docs/specs/cotizacion-formato-estandar.md`). Precios SIN ITBIS con
+  el ITBIS encima por línea (18% / 16% / 0% / exento) y un descuento opcional
+  bajo el Sub-total; Sub-total, ITBIS y Total son los mismos en la pantalla, en
+  lo guardado y en el papel (la pantalla usa `totalesFerreteria` con cargos,
+  abono y retención en 0: `totalesEstandar` en `estandar/schema.ts`). Código
+  `COT-000001`.
+  - **Papel:** cabecera con el emisor (solo lo que existe: sin teléfono o correo
+    no sale su rótulo), «COTIZACIÓN», el código (o «VISTA PREVIA» antes de
+    guardar) y la fecha; «COTIZADO A»; Cant. | Descripción | Precio | ITBIS |
+    Importe; totales; «Notas y condiciones» a la izquierda de los totales y
+    «Aceptada por (firma y sello)» al pie. Ni una palabra, cuenta o dato de
+    Gratex. Del branding usa el logo y el acento (la banda de la tabla; sin
+    acento, un neutro oscuro): no usa `pdf_template`.
+  - **Notas y condiciones:** texto libre por cotización, hasta 2000 caracteres
+    (el backend las limpia: CRLF → LF, extremos recortados; vacías = sin notas).
+    Ahí cada empresa escribe sus condiciones de pago, su cuenta y la validez. Un
+    PUT las reemplaza: sin `notas` quedan sin ellas. Columna
+    `cotizaciones.notas` (migración de tenant 042).
+  - **Correo:** «Enviar por correo al guardar» manda `sent_email: true` (solo el
+    booleano envía) y la respuesta trae `data.correo = {enviado, aviso}`. Un
+    correo que falla no deshace el guardado: la pantalla muestra el éxito, o el
+    aviso como advertencia. Un PUT con `sent_email: true` vuelve a enviar; la
+    vista previa nunca envía.
+  - **Facturar:** e-CF o factura simple, con las mismas conversiones de
+    Ferretería (`ferreteriaAFacturaPrefill` / `ferreteriaAFacturaSimplePrefill`).
+    Sin Conduce.
 - Una cotización guardada conserva su formato (`cotizaciones.formato`; NULL =
   gratex) aunque el tenant cambie de formato después.
 - **Conduce de mercancía (solo `ferreteria`):** el papel que va con la
@@ -69,8 +101,11 @@ de factura no cambia ese cuerpo:
   título CONDUCE DE MERCANCÍA, columnas Cantidad | Unidad | Descripción
   mercancías, sin precios ni totales, la cotización de origen (si el conduce
   tiene una: se puede crear sin cotización) y "Recibido por". Como la cotización, del branding usa solo el logo. Un tenant `gratex`
-  no tiene conduces: el menú no los muestra y la API responde 422.
-- **Frontend:** `src/features/cotizaciones/formatos/` (registro `FORMATOS`). Para
+  o `estandar` no tiene conduces: el menú no los muestra y la API responde 422.
+- **Frontend:** `src/features/cotizaciones/formatos/` (registro `FORMATOS`: una
+  carpeta por formato; `estandar/` trae `schema.ts` —validación, cuerpo y
+  resultado del correo— y `EstandarCotizacionForm.tsx`, copia recortada del
+  editor de Ferretería). Para
   una cotización nueva, `useCotizacionFormato()` lee `cotizacion_formato` de
   `GET /api/branding`; una guardada se abre con el formulario de su formato.
   En single-tenant ese GET responde 409 y la cotización es `gratex`, igual que
@@ -78,7 +113,12 @@ de factura no cambia ese cuerpo:
   formulario esperan a `useFormatoTenant()` (ver `docs/roles-permisos.md`,
   "Vistas de un formato de cotización").
 - **Se cambia solo por SQL** (no hay pantalla ni `PUT /api/branding` para esto):
-  `UPDATE tenants SET cotizacion_formato = 'ferreteria' WHERE id = <id>;`
+  `UPDATE tenants SET cotizacion_formato = 'ferreteria' WHERE id = <id>;` (o
+  `'estandar'`). La master 025 pone `estandar` como default de la columna y
+  pasa a ese formato a los tenants `app` que estaban en `gratex`, menos Gratex
+  (id 1). Volver atrás: `UPDATE tenants SET cotizacion_formato = 'gratex' WHERE
+  id IN (...);` devuelve las cotizaciones NUEVAS al papel de Gratex; las ya
+  creadas como `estandar` conservan su formato.
 - Arquitectura y cómo agregar el formato de otro tenant:
   `api-gratex/docs/modules/cotizaciones-formatos.md`. Contrato del API:
   `api-gratex/docs/api/cotizaciones.md` y, para los conduces,
