@@ -1299,6 +1299,16 @@
   z-index: 60;
 }
 
+/* En una sola columna (<=720px, ver .fx-head) el titulo del documento queda a la
+   IZQUIERDA, y el menu, anclado a su borde derecho, se salia por la izquierda de
+   la pantalla cuando el titulo era corto: con "Consumo" el titulo mide 183px y el
+   menu 264px, asi que empezaba 48px fuera y los nombres salian cortados. Anclado
+   al borde izquierdo del titulo, en un telefono cabe a su derecha con cualquier
+   titulo. */
+@media (max-width: 720px) {
+  .menu.fx-tipo-menu { right: auto; left: 0; }
+}
+
 .fx-tipo-op {
   display: flex;
   align-items: center;
@@ -1435,3 +1445,27 @@
 .fx-nota-ref-op:disabled:hover { background: transparent; }
 .fx-nota-ref-op-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .fx-nota-ref-op-montos { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+
+/* ---------- Con el dedo -------------------------------------- */
+/* Telefono y tableta vertical (la hoja se pliega en tarjetas): lo que se toca mide
+   44px. Con 22-28px el pulgar falla: quitar una linea era un boton de 22px, "+ Detalle"
+   medio 17px de alto, los campos unos 28px y el titulo que abre el menu de tipo, 24px.
+   Solo con puntero grueso: con raton, aunque la ventana sea angosta, la hoja se queda
+   compacta como siempre. Va al final del archivo para ganar los empates con las reglas
+   base de arriba. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .fx-row .fx-field,
+  .fx-row .fx-tasa,
+  .fx-row .fx-detalle-toggle,
+  .fx-cond-sel,
+  .fx-add,
+  .fx-tipo-trigger { min-height: 44px; }
+
+  /* El de quitar solo se agranda si se puede usar: con una sola linea esta deshabilitado
+     e invisible, y no hay por que gastarle 44px de alto. */
+  .fx-gutter:not(:disabled) { width: 44px; height: 44px; }
+
+  /* Un textarea pega el texto arriba: con 44px de alto, una descripcion de una sola
+     linea queda centrada. */
+  .fx-row .fx-desc { padding-top: 10px; padding-bottom: 10px; }
+}

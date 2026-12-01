@@ -199,6 +199,27 @@
 }
 
 /* ============================================================
+   ANTIZOOM DE iOS — ningún campo de texto baja de 16px
+   Safari de iPhone acerca la página al enfocar un campo con letra menor de 16px, y no la
+   devuelve. Los campos con clase (.input, .select, .textarea) ya llevan 16px en el tramo
+   de teléfono de arriba; esto cubre el resto: los buscadores y combos (se estilan desde su
+   contenedor), los campos del documento (.fx-field, .fx-tasa, .fx-cond-sel, .fx-obs…) y los
+   que fijan su tamaño en línea (style={{ fontSize }}: el buscador global y el detalle de una
+   línea). Por eso lleva !important: es un piso, y ningún estilo de un componente debe poder
+   bajarlo. Fija 16px exactos: en las pantallas medidas ningún campo de texto pasaba de 16px,
+   así que no achica nada.
+   Vale en teléfono (≤560px) y en cualquier pantalla táctil de hasta 960px (iPhone apaisado,
+   tableta vertical). El POS no carga este archivo.
+   ============================================================ */
+@media (max-width: 560px), (pointer: coarse) and (max-width: 960px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ============================================================
    DENSIDAD POR ALTO — portátil ≤840px · compacto ≤760px
    Reasigna las variables VERTICALES de styles.css. Es la causa real del scroll en un
    portátil de 1366×768: la ventana mide ~620–720px de alto y el diseño de escritorio

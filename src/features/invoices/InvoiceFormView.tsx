@@ -1113,16 +1113,20 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
                   <Money value={c.itbis} cur={false} />
                 </span>
 
-                <select
-                  className="fx-tasa fx-cell" data-label="ITBIS"
-                  value={indFactDe(l)}
-                  onChange={(e) => setIndFact(l.id, Number(e.target.value) as IndicadorFacturacion)}
-                  disabled={itbisFijo != null}
-                  title={tipo === '44' ? 'El Régimen Especial va exento de ITBIS.' : tipo === '46' ? 'La exportación va a tasa 0%.' : undefined}
-                  aria-label={`ITBIS del ítem ${i + 1}`}
-                >
-                  {IND_FACT_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                {/* El rótulo (data-label) va en el contenedor: su ::before no se pinta dentro
+                    de un <select> (ver scripts/test-formularios-movil.ts). */}
+                <div className="fx-cell" data-label="ITBIS">
+                  <select
+                    className="fx-tasa"
+                    value={indFactDe(l)}
+                    onChange={(e) => setIndFact(l.id, Number(e.target.value) as IndicadorFacturacion)}
+                    disabled={itbisFijo != null}
+                    title={tipo === '44' ? 'El Régimen Especial va exento de ITBIS.' : tipo === '46' ? 'La exportación va a tasa 0%.' : undefined}
+                    aria-label={`ITBIS del ítem ${i + 1}`}
+                  >
+                    {IND_FACT_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
 
                 <div className="fx-cell" data-label="Desc%">
                   <input

@@ -1022,37 +1022,46 @@ export function SimpleInvoiceFormView({
                 aria-label={`Descripción de la línea ${i + 1}`}
               />
 
+              {/* El rótulo de cada celda (data-label) va en el contenedor: su ::before no se
+                  pinta dentro de un <input> y en el teléfono los campos quedaban sin nombre
+                  (ver scripts/test-formularios-movil.ts). */}
               {/* Paso y teclado según la unidad del producto: un producto por
                   unidad o caja se cuenta entero; uno por metro o kilo, no. */}
-              <input
-                className={'fx-field fx-num fx-cell' + marca(campoCambiado(l, 'cantidad'))
-                  + ((l.cantidad <= 0 && !estaEnBlanco(l)) || cantidadMal(l) ? ' fx-field--err' : '')} data-label="Cant."
-                type="number" min={0}
-                step={l.prodId && !admiteDecimales(l.unidadMedida, unidades) ? 1 : 'any'}
-                inputMode={l.prodId && !admiteDecimales(l.unidadMedida, unidades) ? 'numeric' : 'decimal'}
-                aria-invalid={cantidadMal(l) ? true : undefined}
-                value={l.cantidad}
-                onChange={(e) => updLinea(l.id, { cantidad: Number(e.target.value) })}
-                aria-label={`Cantidad de la línea ${i + 1}`}
-              />
+              <div className="fx-cell" data-label="Cant.">
+                <input
+                  className={'fx-field fx-num' + marca(campoCambiado(l, 'cantidad'))
+                    + ((l.cantidad <= 0 && !estaEnBlanco(l)) || cantidadMal(l) ? ' fx-field--err' : '')}
+                  type="number" min={0}
+                  step={l.prodId && !admiteDecimales(l.unidadMedida, unidades) ? 1 : 'any'}
+                  inputMode={l.prodId && !admiteDecimales(l.unidadMedida, unidades) ? 'numeric' : 'decimal'}
+                  aria-invalid={cantidadMal(l) ? true : undefined}
+                  value={l.cantidad}
+                  onChange={(e) => updLinea(l.id, { cantidad: Number(e.target.value) })}
+                  aria-label={`Cantidad de la línea ${i + 1}`}
+                />
+              </div>
 
-              <input
-                className={'fx-field fx-num fx-cell' + marca(campoCambiado(l, 'precio'))
-                  + (sinPrecio(l) ? ' fx-field--err' : '')} data-label="Precio"
-                type="number" min={0} step="any" inputMode="decimal"
-                aria-invalid={sinPrecio(l) ? true : undefined}
-                value={l.precio}
-                onChange={(e) => updLinea(l.id, { precio: Number(e.target.value) })}
-                aria-label={`Precio de la línea ${i + 1}`}
-              />
+              <div className="fx-cell" data-label="Precio">
+                <input
+                  className={'fx-field fx-num' + marca(campoCambiado(l, 'precio'))
+                    + (sinPrecio(l) ? ' fx-field--err' : '')}
+                  type="number" min={0} step="any" inputMode="decimal"
+                  aria-invalid={sinPrecio(l) ? true : undefined}
+                  value={l.precio}
+                  onChange={(e) => updLinea(l.id, { precio: Number(e.target.value) })}
+                  aria-label={`Precio de la línea ${i + 1}`}
+                />
+              </div>
 
-              <input
-                className={'fx-field fx-num fx-cell' + marca(campoCambiado(l, 'desc'))} data-label="Desc.%"
-                type="number" min={0} max={100} step="any" inputMode="decimal"
-                value={l.desc}
-                onChange={(e) => updLinea(l.id, { desc: Math.max(0, Math.min(100, Number(e.target.value))) })}
-                aria-label={`Descuento en porcentaje de la línea ${i + 1}`}
-              />
+              <div className="fx-cell" data-label="Desc.%">
+                <input
+                  className={'fx-field fx-num' + marca(campoCambiado(l, 'desc'))}
+                  type="number" min={0} max={100} step="any" inputMode="decimal"
+                  value={l.desc}
+                  onChange={(e) => updLinea(l.id, { desc: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                  aria-label={`Descuento en porcentaje de la línea ${i + 1}`}
+                />
+              </div>
 
               <span className="fx-importe fx-cell" data-label="Importe">
                 <Money value={subtotalDe(l)} cur={false} />

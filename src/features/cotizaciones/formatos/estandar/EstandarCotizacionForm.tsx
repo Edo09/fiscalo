@@ -651,14 +651,18 @@ export function EstandarCotizacionForm({ nav, cotizacionId }: { nav: Nav; cotiza
                     {le?.precio && <span className="fx-err">{le.precio}</span>}
                   </div>
 
-                  <select
-                    className={'fx-tasa fx-cell' + marca(cambios.campoCambiado(l, 'indFact'))} data-label="ITBIS"
-                    value={l.indFact}
-                    onChange={(e) => updLinea(l.id, { indFact: Number(e.target.value) as IndicadorFacturacion })}
-                    aria-label={`ITBIS de la línea ${i + 1}`}
-                  >
-                    {IND_FACT_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  {/* El rótulo (data-label) va en el contenedor: su ::before no se pinta dentro
+                      de un <select> (ver scripts/test-formularios-movil.ts). */}
+                  <div className="fx-cell" data-label="ITBIS">
+                    <select
+                      className={'fx-tasa' + marca(cambios.campoCambiado(l, 'indFact'))}
+                      value={l.indFact}
+                      onChange={(e) => updLinea(l.id, { indFact: Number(e.target.value) as IndicadorFacturacion })}
+                      aria-label={`ITBIS de la línea ${i + 1}`}
+                    >
+                      {IND_FACT_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
 
                   {/* Importe = cantidad × precio, sin ITBIS; debajo, el ITBIS de la línea. */}
                   <span className="fx-importe fx-cell" data-label="Importe">
