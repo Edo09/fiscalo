@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   Icon, Btn, Badge, RefreshButton, Money, Card, Modal, PageHead, Pagination,
-  EmptyState, LoadingState, ErrorState,
+  EmptyState, LoadingState, ErrorState, TblWrap,
 } from '@/components/ui'
 import { ApiError, listFacturasSimples, deleteFacturaSimple, getFacturaSimplePdf } from '@/api'
 import type { FacturaSimpleRow, FormatoImpresion } from '@/api'
@@ -170,11 +170,12 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
             {query ? `Sin resultados para "${query}".` : 'Aún no has creado ninguna.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliega la fecha (pl-1): ver TblWrap. */}
               <thead>
                 <tr>
-                  <th>Número</th><th>Cliente</th><th>Fecha</th>
+                  <th>Número</th><th>Cliente</th><th className="pl-1">Fecha</th>
                   <th className="num">Total</th><th style={{ width: 108 }}></th>
                 </tr>
               </thead>
@@ -191,12 +192,12 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                         {f.description && <div className="cell-desc" title={f.description}>{f.description}</div>}
                       </td>
                       <td>
-                        <span className="cell-main">{cliente(f)}</span>
+                        <span className="cell-main" title={cliente(f)}>{cliente(f)}</span>
                         {f.company_name && f.client_name !== f.company_name && (
-                          <div className="cell-sub">{f.company_name}</div>
+                          <div className="cell-sub" title={f.company_name}>{f.company_name}</div>
                         )}
                       </td>
-                      <td className="muted text-sm">{fecha(f.date)}</td>
+                      <td className="muted text-sm pl-1">{fecha(f.date)}</td>
                       <td className="num fw6"><Money value={Number(f.total ?? 0)} cur={false} /></td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <div className="row gap-xs">
@@ -226,10 +227,12 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                 })}
               </tbody>
               <tfoot>
+                {/* Una celda por columna que se pliega (la etiqueta abarca Número y Cliente): ver TblWrap. */}
                 <tr style={{ background: 'var(--surface-2)' }}>
-                  <td colSpan={3} className="fw6 text-sm" style={{ padding: '11px 14px' }}>
+                  <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>
                     Total en esta página ({rows.length})
                   </td>
+                  <td className="pl-1"></td>
                   <td className="num fw6" style={{ padding: '11px 14px' }}>
                     <Money value={sumaPagina} cur={false} />
                   </td>
@@ -237,7 +240,7 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

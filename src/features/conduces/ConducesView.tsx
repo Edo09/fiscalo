@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import {
-  Icon, Btn, RefreshButton, Avatar, Card, PageHead, EmptyState, LoadingState, ErrorState, Dropdown, MenuItem,
+  Icon, Btn, RefreshButton, Avatar, Card, PageHead, EmptyState, LoadingState, ErrorState, Dropdown, MenuItem, TblWrap,
 } from '@/components/ui'
 import { ApiError, listConduces, getConducePdf, formatApiDate } from '@/api'
 import type { ConduceRow } from '@/api'
@@ -123,14 +123,15 @@ export function ConducesView({ nav }: { nav: Nav }) {
             {query ? `Sin resultados para "${query}".` : 'Todavía no hay conduces. Crea uno con Nuevo conduce o desde una cotización con el botón Conduce.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliegan primero la cotización (pl-1) y luego la fecha (pl-2): ver TblWrap. */}
               <thead>
                 <tr>
                   <th>Número</th>
                   <th>Cliente</th>
-                  <th>Fecha</th>
-                  <th>Cotización</th>
+                  <th className="pl-2">Fecha</th>
+                  <th className="pl-1">Cotización</th>
                   {/* PDF + Facturar ▾: el ancho de las cotizaciones de Ferretería. */}
                   <th style={{ width: 210 }}></th>
                 </tr>
@@ -142,10 +143,10 @@ export function ConducesView({ nav }: { nav: Nav }) {
                   return (
                     <tr key={c.id} onClick={() => abrir(c)}>
                       <td><span className="mono text-sm fw6">{c.code || `#${c.id}`}</span></td>
-                      <td><div className="row gap-sm"><Avatar name={cliente} size={28} /><span className="cell-main">{cliente}</span></div></td>
-                      <td className="muted text-sm">{formatApiDate(c.date)}</td>
+                      <td><div className="row gap-sm"><Avatar name={cliente} size={28} /><span className="cell-main" title={cliente}>{cliente}</span></div></td>
+                      <td className="muted text-sm pl-2">{formatApiDate(c.date)}</td>
                       {/* Sin cotización: se creó sin ella, o su cotización se eliminó (el código llega en null). */}
-                      <td>
+                      <td className="pl-1">
                         {c.cotizacion_code
                           ? <span className="mono text-sm">{c.cotizacion_code}</span>
                           : <span className="muted text-sm">Sin cotización</span>}
@@ -187,7 +188,7 @@ export function ConducesView({ nav }: { nav: Nav }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

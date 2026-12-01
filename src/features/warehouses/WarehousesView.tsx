@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon, Btn, RefreshButton, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState, TblWrap } from '@/components/ui'
 import { listWarehouses } from '@/api'
 import type { WarehouseRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -56,24 +56,25 @@ export function WarehousesView() {
             {query ? `Sin resultados para "${query}".` : 'Crea tu primer almacén para ubicar tus productos.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Nombre</th><th>Descripción</th><th>Estado</th><th style={{ width: 40 }}></th></tr></thead>
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1) y luego la descripción (pl-2): ver TblWrap. */}
+              <thead><tr><th>Nombre</th><th className="pl-2">Descripción</th><th>Estado</th><th className="pl-1" style={{ width: 40 }}></th></tr></thead>
               <tbody>
                 {rows.map((w) => {
                   const activo = w.estado === undefined || w.estado === null ? true : Boolean(Number(w.estado))
                   return (
                     <tr key={w.id} onClick={() => setModal({ warehouse: w })}>
-                      <td><div className="row gap-sm"><span className="kpi-ic" style={{ background: 'var(--neutral-soft)', color: 'var(--text-2)', width: 30, height: 30 }}><Icon name="archive" size={15} /></span><span className="cell-main">{w.nombre || '—'}</span></div></td>
-                      <td className="text-sm muted">{w.descripcion || '—'}</td>
+                      <td><div className="row gap-sm"><span className="kpi-ic" style={{ background: 'var(--neutral-soft)', color: 'var(--text-2)', width: 30, height: 30 }}><Icon name="archive" size={15} /></span><span className="cell-main" title={w.nombre || undefined}>{w.nombre || '—'}</span></div></td>
+                      <td className="text-sm muted pl-2"><span className="celda-texto" title={w.descripcion || undefined}>{w.descripcion || '—'}</span></td>
                       <td><Badge tone={activo ? 'success' : 'neutral'} dot>{activo ? 'Activo' : 'Inactivo'}</Badge></td>
-                      <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                      <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

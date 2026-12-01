@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode, type MouseEvent } from 'react'
-import { Btn, RefreshButton, Badge, Avatar, Icon, Card, Tabs, Dropdown, MenuItem, EmptyState, LoadingState, ErrorState, PageHead, type IconName } from '@/components/ui'
+import { Btn, RefreshButton, Badge, Avatar, Icon, Card, Tabs, Dropdown, MenuItem, EmptyState, LoadingState, ErrorState, PageHead, TblWrap, type IconName } from '@/components/ui'
 import { listUsers, listRoles } from '@/api'
 import type { RoleRow, UserRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -134,9 +134,10 @@ function UsersTab({ q, users, roles, search, setSearch, onNew, onEdit, onAssign 
             {search ? `Nada coincide con "${search}".` : 'Crea la primera cuenta para tu equipo.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Acceso</th><th style={{ width: 44 }}></th></tr></thead>
+              {/* En una ventana angosta se pliegan primero el acceso (pl-1) y luego el correo (pl-2): ver TblWrap. */}
+              <thead><tr><th>Usuario</th><th className="pl-2">Correo</th><th>Rol</th><th className="pl-1">Acceso</th><th style={{ width: 44 }}></th></tr></thead>
               <tbody>
                 {users.map((u) => {
                   const role = roleOf(u, roles)
@@ -153,9 +154,9 @@ function UsersTab({ q, users, roles, search, setSearch, onNew, onEdit, onAssign 
                           </div>
                         </div>
                       </td>
-                      <td className="muted text-sm">{u.email || '—'}</td>
+                      <td className="muted text-sm pl-2"><span className="celda-texto" title={u.email || undefined}>{u.email || '—'}</span></td>
                       <td><Badge tone={all ? 'accent' : 'neutral'}>{u.role || '—'}</Badge></td>
-                      <td className="text-sm muted">
+                      <td className="text-sm muted pl-1">
                         {all ? <span className="perm-chip all">Acceso total</span> : role ? `${mods} módulo${mods !== 1 ? 's' : ''}` : '—'}
                       </td>
                       <RowMenu onClick={(e) => e.stopPropagation()}>
@@ -169,7 +170,7 @@ function UsersTab({ q, users, roles, search, setSearch, onNew, onEdit, onAssign 
                 })}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
     </>

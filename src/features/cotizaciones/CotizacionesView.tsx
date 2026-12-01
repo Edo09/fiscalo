@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Icon, Btn, RefreshButton, Money, Avatar, Card, PageHead, EmptyState, LoadingState, ErrorState,
+  Icon, Btn, RefreshButton, Money, Avatar, Card, PageHead, EmptyState, LoadingState, ErrorState, TblWrap,
 } from '@/components/ui'
 import { listCotizaciones, formatApiDate } from '@/api'
 import type { CotizacionRow } from '@/api'
@@ -74,16 +74,17 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
             {query ? `Sin resultados para "${query}".` : 'Crea tu primera cotización para enviarla a un cliente.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
               {/* Ferretería: Número | Cliente | Fecha | Total (su hoja no tiene
-                  resumen de descripciones). Gratex, como siempre. */}
+                  resumen de descripciones). Gratex, como siempre.
+                  En una ventana angosta se pliegan primero la descripción (pl-1) y luego la fecha (pl-2): ver TblWrap. */}
               <thead>
                 <tr>
                   <th>{columnas === 'gratex' ? 'Código' : 'Número'}</th>
                   <th>Cliente</th>
-                  {columnas === 'gratex' && <th>Descripción</th>}
-                  <th>Fecha</th>
+                  {columnas === 'gratex' && <th className="pl-1">Descripción</th>}
+                  <th className="pl-2">Fecha</th>
                   <th className="num">Total</th>
                   {/* Ferretería con conduces lleva tres botones (PDF, Conduce, Facturar). */}
                   <th style={{ width: columnas === 'gratex' ? 190 : permisos.puedeConduce ? 320 : 210 }}></th>
@@ -93,11 +94,11 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
                 {rows.map((c) => (
                   <tr key={c.id} onClick={() => abrir(c)}>
                     <td><span className="mono text-sm fw6">{c.code || `#${c.id}`}</span></td>
-                    <td><div className="row gap-sm"><Avatar name={c.client_name || '—'} size={28} /><span className="cell-main">{c.client_name || '—'}</span></div></td>
+                    <td><div className="row gap-sm"><Avatar name={c.client_name || '—'} size={28} /><span className="cell-main" title={c.client_name || undefined}>{c.client_name || '—'}</span></div></td>
                     {columnas === 'gratex' && (
-                      <td className="text-sm muted" style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description || '—'}</td>
+                      <td className="text-sm muted pl-1"><span className="celda-texto" title={c.description || undefined}>{c.description || '—'}</span></td>
                     )}
-                    <td className="muted text-sm">{formatApiDate(c.date)}</td>
+                    <td className="muted text-sm pl-2">{formatApiDate(c.date)}</td>
                     <td className="num fw6"><Money value={Number(c.total ?? 0)} cur={false} /></td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-sm" style={{ justifyContent: 'flex-end' }}>
@@ -108,7 +109,7 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

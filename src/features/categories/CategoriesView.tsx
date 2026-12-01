@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon, Btn, RefreshButton, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState, TblWrap } from '@/components/ui'
 import { listCategories } from '@/api'
 import type { CategoryRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -57,25 +57,26 @@ export function CategoriesView() {
             {query ? `Sin resultados para "${query}".` : 'Crea tu primera categoría para clasificar productos.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Nombre</th><th>Descripción</th><th>Estado</th><th style={{ width: 40 }}></th></tr></thead>
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1) y luego la descripción (pl-2): ver TblWrap. */}
+              <thead><tr><th>Nombre</th><th className="pl-2">Descripción</th><th>Estado</th><th className="pl-1" style={{ width: 40 }}></th></tr></thead>
               <tbody>
                 {rows.map((c) => {
                   const activo = c.estado === undefined || c.estado === null ? true : Boolean(Number(c.estado))
                   return (
                     <tr key={c.id} onClick={() => setModal({ category: c })}>
                       {/* La etiqueta con el color de la categoría en el POS. */}
-                      <td><div className="row gap-sm"><span className="kpi-ic" style={{ background: 'var(--neutral-soft)', color: colorDeCategoria(c.nombre, c.color), width: 30, height: 30 }} title={c.color ?? 'Color automático'}><Icon name="tag" size={15} /></span><span className="cell-main">{c.nombre || '—'}</span></div></td>
-                      <td className="text-sm muted">{c.descripcion || '—'}</td>
+                      <td><div className="row gap-sm"><span className="kpi-ic" style={{ background: 'var(--neutral-soft)', color: colorDeCategoria(c.nombre, c.color), width: 30, height: 30 }} title={c.color ?? 'Color automático'}><Icon name="tag" size={15} /></span><span className="cell-main" title={c.nombre || undefined}>{c.nombre || '—'}</span></div></td>
+                      <td className="text-sm muted pl-2"><span className="celda-texto" title={c.descripcion || undefined}>{c.descripcion || '—'}</span></td>
                       <td><Badge tone={activo ? 'success' : 'neutral'} dot>{activo ? 'Activo' : 'Inactivo'}</Badge></td>
-                      <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                      <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  Icon, Btn, RefreshButton, Card, KPI, Drawer, EmptyState, LoadingState, ErrorState, PageHead, Pagination, Money,
+  Icon, Btn, RefreshButton, Card, KPI, Drawer, EmptyState, LoadingState, ErrorState, PageHead, Pagination, Money, TblWrap,
 } from '@/components/ui'
 import { ApiError, listAjustes, getAjuste, anularAjuste } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -91,14 +91,15 @@ export function AdjustmentsView({ nav }: { nav: Nav }) {
             El primer ajuste suele ser el conteo físico: fija la existencia real de la que parte todo lo demás.
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1), el almacén (pl-2) y las líneas (pl-3): ver TblWrap. */}
               <thead>
                 <tr>
-                  <th>Código</th><th>Fecha</th><th>Motivo</th><th>Almacén</th>
-                  <th style={{ textAlign: 'right' }}>Líneas</th>
+                  <th>Código</th><th>Fecha</th><th>Motivo</th><th className="pl-2">Almacén</th>
+                  <th className="pl-3" style={{ textAlign: 'right' }}>Líneas</th>
                   <th style={{ textAlign: 'right' }}>Valor ajustado</th>
-                  <th style={{ width: 40 }}></th>
+                  <th className="pl-1" style={{ width: 40 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -111,19 +112,19 @@ export function AdjustmentsView({ nav }: { nav: Nav }) {
                     </td>
                     <td className="muted text-sm">{fmtFecha(a.fecha)}</td>
                     <td>{motivoLabel(a.motivo)}</td>
-                    <td className="muted text-sm">{a.almacen_nombre ?? '—'}</td>
-                    <td style={{ textAlign: 'right' }}>{a.total_lineas}</td>
+                    <td className="muted text-sm pl-2"><span className="celda-texto" title={a.almacen_nombre ?? undefined}>{a.almacen_nombre ?? '—'}</span></td>
+                    <td className="pl-3" style={{ textAlign: 'right' }}>{a.total_lineas}</td>
                     <td style={{ textAlign: 'right' }}>
                       <span style={{ color: Number(a.total_valor) < 0 ? 'var(--danger)' : 'var(--success)' }}>
                         <Money value={Number(a.total_valor ?? 0)} />
                       </span>
                     </td>
-                    <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 
