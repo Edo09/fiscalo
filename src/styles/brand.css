@@ -1,0 +1,370 @@
+@import '@fontsource-variable/libre-franklin';
+
+/* ============================================================
+   FISCALO — CAPA "MARCA": hojas sobre un escritorio
+   Se carga después de styles.css y bold.css y antes de responsive.css.
+
+   Sale del logo: una pila de hojas. El contorno es navy, la hoja de atrás
+   es gris azulado, la "P" es turquesa, el punto es dorado y el recibo
+   termina en un borde rasgado. La app es lo mismo:
+     · un marco navy (sidebar y barra superior) alrededor de un escritorio,
+     · las hojas blancas (tarjetas, tablas, modales) con contorno navy y su
+       hoja de atrás asomando,
+     · la pestaña activa del menú sale de la pila y se funde con el escritorio,
+     · los indicadores son recibos con el borde rasgado,
+     · los botones son teclas: contorno navy y un filo abajo que se hunde.
+   Todo plano: sin degradados, sin brillos, sin sombras difusas.
+   ============================================================ */
+
+:root {
+  --font-sans: "Libre Franklin Variable", "Helvetica Neue", Helvetica, "Segoe UI", Arial, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+
+  --frame: #16244a;      /* el navy del logo: sidebar y barra superior */
+  --outline: #16244a;    /* contorno de hojas y teclas */
+  --desk: #e8eff2;       /* el escritorio: el tinte del logo */
+  --sheet: #ffffff;      /* las hojas */
+  --slate: #a9c2ca;      /* la hoja de atrás del logo */
+  --rule: #d6e1e6;       /* renglones */
+  --cta: #19b3c0;        /* la "P" */
+  --cta-hover: #35c6d1;
+  --point: #c89b33;      /* el punto dorado */
+
+  --bg: var(--desk);
+  --surface: var(--sheet);
+  --surface-2: #f3f7f9;
+  --surface-hover: #edf3f6;
+  --surface-active: #e1ebef;
+  --sidebar-bg: var(--frame);
+  --border: var(--rule);
+  --border-strong: #b5c6ce;
+  --text: #16244a;
+  --text-2: #4b5878;
+  --text-3: #66738f;
+  --ring: rgba(25, 179, 192, 0.45);
+
+  --r-sm: 6px; --r-md: 8px; --r-lg: 8px; --r-xl: 10px;
+  --title-fs: 28px;
+}
+
+/* Oscuro: el escritorio es el navy del logo; el marco, un navy casi negro; las hojas, un navy más claro.
+   Tres escalones bien separados (marco < escritorio < hoja), como en el claro, y la hoja de atrás
+   (--slate) más oscura que el escritorio para que su sombra dura se vea. */
+[data-theme="dark"] {
+  color-scheme: dark;    /* menús nativos de <select>, selector de fecha y barras de desplazamiento, en oscuro */
+  --frame: #070c1f;
+  --outline: rgba(232, 237, 251, 0.5);
+  --desk: #16244a;
+  --sheet: #1f2f60;
+  --slate: #04070f;
+  --rule: #2d3d74;
+  --cta: #2ec4d0;
+  --cta-hover: #4fd2dc;
+
+  --surface-2: #243670;
+  --surface-hover: #2a3c78;
+  --surface-active: #31468a;
+  --border-strong: #3b4b86;
+  --text: #e8edfb;
+  --text-2: #b9c4e3;
+  --text-3: #98a5cb;
+  --ring: rgba(46, 196, 208, 0.5);
+  /* Los "suaves" neutro e info, en navy (los de styles.css eran grises). Los comparte el POS. */
+  --info-soft: #2a3868;
+  --neutral-soft: #2a3c78;
+}
+
+::selection { background: var(--cta); color: #16244a; }
+
+/* ---- Sin entradas escalonadas ni elevaciones al pasar: solo respuestas a lo que se hace ---- */
+.page, .page-head, .kpi-grid > .kpi { animation: none; }
+.kpi:hover, .card:hover { transform: none; }
+
+/* ============================================================
+   MARCO Y ESCRITORIO
+   ============================================================ */
+.app, .main-col { background: var(--frame); }
+.content { background: var(--desk); border-top-left-radius: 22px; }
+.factura-new { background: transparent; }
+/* Sin sidebar fijo (menú deslizable): el escritorio redondea las dos esquinas de arriba. */
+@media (max-width: 860px) { .content { border-radius: 16px 16px 0 0; } }
+
+/* Foco visible sobre el navy: anillo blanco (el de acento casi no se vería). */
+.navbar .btn:focus-visible, .navbar .icon-btn:focus-visible, .navbar .user-chip:focus-visible,
+.navbar .co-switch:focus-visible, .sidebar .nav-item:focus-visible, .sidebar-brand:focus-visible {
+  outline: 2px solid #fff; outline-offset: 2px;
+}
+
+/* ============================================================
+   SIDEBAR — navy plano; la pestaña activa sale de la pila
+   ============================================================ */
+.sidebar { background: var(--frame); border-right: 0; }
+/* El logo es lo primero del sidebar: un cuadro grande en un bloque más alto que la barra (que no se agranda).
+   Antes seguía el alto de la barra y, en una ventana baja, se achicaba hasta 34px y no se notaba. */
+:root { --brand-logo: 56px; --brand-h: 76px; }
+@media (max-height: 840px) { :root { --brand-logo: 54px; --brand-h: 72px; } }
+@media (max-height: 760px) { :root { --brand-logo: 50px; --brand-h: 68px; } }
+@media (max-height: 560px) { :root { --brand-logo: 44px; --brand-h: 58px; } }
+.sidebar-brand { height: var(--brand-h); border-bottom: 0; padding-left: 16px; gap: 11px; }
+.sidebar-brand .brand-icon {
+  width: var(--brand-logo); height: var(--brand-logo);
+  padding: 2px; border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--slate);
+}
+.sidebar-brand:hover .brand-icon { transform: none; }
+.sidebar .brand-name { color: #fff; font-size: 22px; }
+
+.sidebar-scroll { padding: 6px 10px 20px; }
+/* El alto de los renglones sale de la densidad por alto de responsive.css (--nav-item-py, --nav-label-pt):
+   en un portátil de 1366×768 el menú es más compacto y se desplaza menos. */
+.sidebar .nav-group-label {
+  text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700;
+  color: #8fa2cc; padding: var(--nav-label-pt) 12px 6px;
+}
+.sidebar .nav-item { color: #d5def2; font-weight: 500; border-radius: 8px; padding: var(--nav-item-py) 12px; }
+.sidebar .nav-item .lucide { color: #8fa2cc; }
+.sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sidebar .nav-item:hover .lucide { color: #d5def2; }
+
+.sidebar .nav-item.active {
+  background: var(--desk); color: var(--text); font-weight: 700;
+  border-radius: 10px 0 0 10px;
+  margin-right: -10px; padding-right: 22px;
+}
+.sidebar .nav-item.active .lucide { color: var(--cta); }
+/* Las dos esquinas cóncavas que la unen con el escritorio. */
+.sidebar .nav-item.active::before,
+.sidebar .nav-item.active::after {
+  content: ""; position: absolute; right: 0; left: auto; width: 12px; height: 12px;
+  border-radius: 0; box-shadow: none; transform: none; pointer-events: none;
+}
+.sidebar .nav-item.active::before { top: -12px; bottom: auto; background: radial-gradient(circle at 0 0, transparent 12px, var(--desk) 12.5px); }
+.sidebar .nav-item.active::after { bottom: -12px; top: auto; background: radial-gradient(circle at 0 100%, transparent 12px, var(--desk) 12.5px); }
+
+.sidebar-foot { border-top: 0; }
+.sidebar-foot .nav-item { background: rgba(255, 255, 255, 0.08) !important; border-radius: 8px; }
+
+/* ============================================================
+   BARRA SUPERIOR — navy; dentro, los tokens se invierten
+   (los menús van en un portal, fuera de la barra: no les afecta)
+   ============================================================ */
+.navbar {
+  background: var(--frame); border-bottom: 0; backdrop-filter: none;
+  --text: #ffffff; --text-2: #cdd6ee; --text-3: #9fb0d6;
+  --surface: rgba(255, 255, 255, 0.08); --surface-2: rgba(255, 255, 255, 0.08);
+  --surface-hover: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.2); --border-strong: rgba(255, 255, 255, 0.36);
+  color: #fff;
+}
+/* bold.css le da a la barra su propio fondo en oscuro (más específico que la regla de arriba): aquí vuelve a ser el marco. */
+[data-theme="dark"] .navbar { background: var(--frame); }
+.navbar-search { background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.28); color: #cdd6ee; }
+.navbar-search:hover { border-color: rgba(255, 255, 255, 0.5); }
+.navbar .kbd { background: transparent; border-color: rgba(255, 255, 255, 0.3); color: #cdd6ee; box-shadow: none; }
+.navbar .co-switch { border: 1.5px solid rgba(255, 255, 255, 0.28); }
+.navbar .co-logo { background: var(--cta); color: #16244a; }
+.navbar .icon-btn .dot { border-color: var(--frame); background: var(--point); }
+.navbar .navbar-divider { background: rgba(255, 255, 255, 0.2); }
+.navbar .user-chip .rl { color: #9fb0d6; }
+.navbar .btn-primary { box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); border-color: var(--cta); }
+.navbar .btn-primary:active { box-shadow: 0 0 0 rgba(0, 0, 0, 0.4); }
+
+/* La llave de caja del POS: una tecla blanca con su baldosa turquesa, sin destellos. */
+.btn.navbar-pos {
+  background: #fff; color: #16244a; border: 1.5px solid #fff; letter-spacing: 0.06em;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+.btn.navbar-pos:not(:disabled):hover { filter: none; background: #eef5f7; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); }
+.btn.navbar-pos:not(:disabled):active { box-shadow: 0 0 0 rgba(0, 0, 0, 0.4); }
+.navbar-pos-ic { background: var(--cta); color: #16244a; box-shadow: none; }
+.btn.navbar-pos .navbar-pos-ic .lucide { color: #16244a; }
+.btn.navbar-pos::before { animation: none; box-shadow: 0 0 0 2px var(--frame); background: #34d399; }
+.btn.navbar-pos::after { display: none; }
+
+/* ============================================================
+   TIPOGRAFÍA
+   ============================================================ */
+h1, h2, h3, .page-title, .kpi-value, .login-headline, .login-title, .modal-head h3, .state h3 {
+  font-family: var(--font-display); letter-spacing: -0.02em;
+}
+h1, h2, h3, .page-title, .kpi-value, .login-title, .modal-head h3, .state h3 { color: var(--text); }
+.page-title { font-weight: 800; letter-spacing: -0.022em; line-height: 1.05; }
+.page-sub { color: var(--text-2); }
+.card-head h3 { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+.brand-name { font-weight: 500; }
+
+/* ============================================================
+   HOJAS — tarjetas, modales, menús
+   ============================================================ */
+.card, .modal, .menu, .empresa-fila {
+  background: var(--sheet); border: 1.5px solid var(--outline);
+}
+.card { border-radius: 8px; box-shadow: 5px 5px 0 var(--slate); }
+.modal { border-radius: 10px; box-shadow: 7px 7px 0 var(--slate); }
+.menu { border-radius: 8px; box-shadow: 4px 4px 0 var(--slate); padding: 4px; }
+.card-head { border-bottom: 1px solid var(--rule); }
+.menu-label { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text-3); }
+.menu-sep { background: var(--rule); }
+.modal-head, .modal-foot { border-color: var(--rule); }
+.overlay, .drawer-overlay { background: rgba(22, 36, 74, 0.55); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.drawer { border-left: 1.5px solid var(--outline); box-shadow: none; }
+.divider { background: var(--rule); }
+.state-ic { background: var(--slate); border: 1.5px solid var(--outline); border-radius: 10px; }
+.state-ic .lucide { color: var(--outline); }
+
+/* ============================================================
+   INDICADORES — recibos con el borde rasgado
+   ============================================================ */
+.kpi {
+  background: var(--sheet); border: 1.5px solid var(--outline); border-bottom: 0;
+  border-radius: 8px 8px 0 0; box-shadow: none; overflow: visible;
+  filter: drop-shadow(4px 4px 0 var(--slate));
+  margin-bottom: 9px; padding-bottom: calc(var(--kpi-py) + 2px);
+}
+.kpi::after {
+  content: ""; position: absolute; left: -1.5px; right: -1.5px; top: 100%; bottom: auto; height: 9px;
+  opacity: 1; transition: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%23ffffff' stroke='%2316244a' stroke-width='1.5' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-x 0 0 / 20px 9px;
+}
+[data-theme="dark"] .kpi::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%231f2f60' stroke='%23848ead' stroke-width='1.5' stroke-linejoin='miter'/%3E%3C/svg%3E");
+}
+/* Ventana baja: el borde rasgado y su hueco, más chicos (cada fila de indicadores gasta 4px menos). */
+@media (max-height: 760px) {
+  .kpi { margin-bottom: 7px; padding-bottom: var(--kpi-py); }
+  .kpi::after { height: 7px; background-size: 16px 7px; }
+}
+/* Ventana angosta (1024–1180px: un monitor de 1024×768 o un portátil con la escala de Windows al 125%): cinco
+   indicadores caben en una fila. Con la rejilla normal salían cuatro y uno solo debajo, y esa fila gasta ~115px. */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .kpi-value { font-size: clamp(15px, 1.55vw, var(--kpi-fs)); }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .kpi-value .cur { font-size: 11px; }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .kpi-ic { width: 24px; height: 24px; }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .kpi-ic .lucide { width: 13px; height: 13px; }
+}
+.kpi:hover { box-shadow: none; border-color: var(--outline); }
+.kpi-label { color: var(--text-2); font-weight: 600; }
+.kpi-value { font-weight: 800; letter-spacing: -0.02em; }
+.kpi-ic { border-radius: 6px; border: 1.5px solid var(--outline); }
+.kpi-value .cur { font-weight: 700; }
+
+/* ============================================================
+   TECLAS — botones
+   ============================================================ */
+.btn {
+  border: 1.5px solid var(--outline); border-radius: 6px; font-weight: 700;
+  box-shadow: 0 2px 0 var(--outline);
+  transition: background .1s, color .1s, box-shadow .06s, transform .06s;
+}
+.btn:not(:disabled):hover { transform: none; }
+.btn:not(:disabled):active { transform: translateY(2px); box-shadow: 0 0 0 var(--outline); }
+.btn-primary { background: var(--cta); color: #16244a; border-color: var(--outline); }
+.btn-primary:hover { background: var(--cta-hover); }
+.btn-primary:active { background: var(--cta); }
+.btn-secondary { background: var(--sheet); color: var(--text); border-color: var(--outline); }
+.btn-secondary:hover { background: var(--surface-hover); border-color: var(--outline); }
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--outline); }
+.btn-danger:hover { filter: none; background: color-mix(in oklab, var(--danger) 88%, #000); }
+.btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text); }
+.btn-ghost:hover { background: var(--surface-active); }
+.btn-ghost:not(:disabled):active { transform: none; }
+.btn:disabled { opacity: 0.45; box-shadow: none; }
+[data-theme="dark"] .btn-primary { color: #0a1129; }
+
+/* ============================================================
+   CAMPOS
+   ============================================================ */
+.input, .select, .textarea, .search-input {
+  border: 1.5px solid color-mix(in oklab, var(--outline) 45%, transparent);
+  border-radius: 6px; background: var(--sheet);
+}
+.input:hover, .select:hover, .textarea:hover { border-color: var(--outline); }
+.input:focus, .select:focus, .textarea:focus, .search-input:focus-within {
+  border-color: var(--outline); box-shadow: 0 0 0 3px var(--ring);
+}
+.field label, .label { font-weight: 700; }
+.input[readonly] { background: var(--surface-2); }
+.checkbox { border: 1.5px solid var(--outline); border-radius: 4px; }
+.checkbox.on { background: var(--cta); border-color: var(--outline); }
+.checkbox.on .lucide { color: #16244a; }
+.switch { background: var(--sheet); border: 1.5px solid var(--outline); }
+.switch::after { background: var(--outline); box-shadow: none; top: 2px; left: 2px; width: 15px; height: 15px; }
+.switch.on { background: var(--cta); }
+.switch.on::after { transform: translateX(16px); }
+
+/* ============================================================
+   TABLAS — papel de libro contable
+   ============================================================ */
+.tbl thead th {
+  text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 700; color: var(--text);
+  background: var(--surface-2); border-bottom: 1.5px solid var(--outline);
+}
+.tbl tbody td { border-bottom: 1px solid var(--rule); }
+.tbl tbody tr:hover { background: var(--surface-hover); }
+.tbl tfoot td { border-top: 3px double var(--outline); }
+.tbl tfoot.tbl-total td { background: var(--surface-2); border-top: 3px double var(--outline); }
+.cell-main { font-weight: 700; }
+.ecf-tag { background: var(--surface-active); color: var(--text); border: 1px solid var(--border-strong); }
+
+/* ============================================================
+   FILTROS, PESTAÑAS, ETIQUETAS
+   ============================================================ */
+.filter-chip { border: 1.5px solid color-mix(in oklab, var(--outline) 45%, transparent); font-weight: 600; color: var(--text); }
+.filter-chip:hover { border-color: var(--outline); background: var(--surface-hover); }
+.filter-chip.active { background: var(--cta); border-color: var(--outline); color: #16244a; }
+.seg { background: var(--sheet); border: 1.5px solid var(--outline); border-radius: 6px; padding: 2px; }
+.seg button { border-radius: 4px; color: var(--text-2); font-weight: 600; }
+.seg button.on { background: var(--cta); color: #16244a; box-shadow: none; font-weight: 700; }
+/* El renglón va como sombra interior: la raya turquesa de la pestaña activa queda encima y el
+   overflow del contenedor no la recorta. */
+.tabs { border-bottom: 0; box-shadow: inset 0 -1.5px 0 var(--outline); }
+.tab { font-weight: 600; color: var(--text-2); border-bottom-width: 3px; margin-bottom: 0; }
+.tab.on { color: var(--text); border-bottom-color: var(--cta); font-weight: 700; }
+.badge { border: 1.5px solid color-mix(in oklab, currentColor 80%, transparent); border-radius: 4px; font-weight: 700; padding: 1px 8px; }
+.progress { height: 10px; background: var(--sheet); border: 1.5px solid var(--outline); }
+
+/* ============================================================
+   INICIO DE SESIÓN — el panel de marca y un recibo
+   ============================================================ */
+.login-aside { background: var(--frame); }
+.login-aside-grid, .login-aside-glow { display: none; }
+.login-aside .brand-name { font-size: 26px; }
+.login-ecf-badge { background: transparent; border: 1.5px solid rgba(255, 255, 255, 0.5); color: #fff; border-radius: 4px; }
+.login-ecf-dot { background: var(--point); box-shadow: none; }
+.login-headline { font-size: 40px; line-height: 1.04; font-weight: 800; letter-spacing: -0.022em; }
+.login-tagline { color: #cdd6ee; }
+.login-feats {
+  position: relative; gap: 0; margin-bottom: 9px;
+  background: #fff; padding: 8px 20px 20px; border-radius: 0;
+  filter: drop-shadow(6px 6px 0 var(--slate));
+}
+.login-feats::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0h20L10 9z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 50% 0 / 20px 9px;
+}
+.login-feats li { color: #16244a; font-weight: 600; padding: 11px 0; border-bottom: 2px dotted rgba(22, 36, 74, 0.35); }
+.login-feats li:last-child { border-bottom: 0; }
+.login-feat-ic { background: var(--cta); border: 1.5px solid #16244a; color: #16244a; border-radius: 6px; }
+.login-aside-foot { color: #9fb0d6; }
+.login-main { background: var(--desk); }
+.login-card {
+  background: var(--sheet); border: 1.5px solid var(--outline); border-radius: 10px;
+  box-shadow: 7px 7px 0 var(--slate); padding: 28px 28px 24px;
+}
+.login-title { font-weight: 800; letter-spacing: -0.022em; }
+
+/* Ventana baja (portátil de 1366×768: ~650px de alto): sin esto el panel de marca queda sin aire,
+   con la insignia pegada al logo y el borde rasgado pegado al pie. */
+@media (max-height: 700px) {
+  .login-aside { padding: 26px 44px; }
+  .login-aside .brand-icon, .login-card .brand-icon { width: 48px; height: 48px; }
+  .login-aside .brand-name { font-size: 22px; }
+  .login-ecf-badge { margin-bottom: 14px; }
+  .login-headline { font-size: 32px; margin-bottom: 10px; }
+  .login-tagline { margin-bottom: 18px; font-size: 14px; }
+  .login-feats { padding: 4px 18px 14px; }
+  .login-feats li { padding: 8px 0; }
+  .login-main { padding: 20px 28px; }
+  .login-card { padding: 20px 24px 18px; }
+}

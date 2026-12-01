@@ -9,6 +9,9 @@ import './styles/styles.css'
 // Capa "Bold": restyle global (sidebar ink, tipografía display, KPIs, login).
 // Debe importarse DESPUÉS de styles.css: gana por cascada.
 import './styles/bold.css'
+// Capa "Marca": hojas sobre un escritorio (el logo hecho interfaz). Después de bold.css,
+// antes de responsive.css (que sigue ganando en el layout).
+import './styles/brand.css'
 // Capa responsive: adapta el layout a tablet/móvil/teléfono. Va al final para
 // ganar por cascada sobre el layout base de escritorio.
 import './styles/responsive.css'

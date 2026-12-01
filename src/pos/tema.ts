@@ -1,10 +1,10 @@
-// Tema del POS: claro (el de siempre) o "gris oscuro". Es preferencia de ESTE
-// equipo: se guarda en el localStorage de pos.* (otro dominio que app.*, así que
-// no se mezcla con el tema de la app).
+// Tema del POS: claro (el de siempre) u oscuro. Es preferencia de ESTE equipo: se
+// guarda en el localStorage de pos.* (otro dominio que app.*, así que no se mezcla
+// con el tema de la app).
 //
-// El oscuro del POS se monta sobre el modo oscuro del sistema de diseño
-// (data-theme="dark", que ya conocen los componentes compartidos) con su propia
-// paleta, más clara: data-pos-tema="gris" (ver pos.css, "Tema gris oscuro").
+// El oscuro del POS es el modo oscuro del sistema de diseño (data-theme="dark",
+// que ya conocen los componentes compartidos), con la misma paleta que app.*
+// (brand.css). data-pos-tema="gris" lo siguen usando unas pocas reglas de pos.css.
 import { create } from 'zustand'
 
 export type TemaPos = 'claro' | 'oscuro'

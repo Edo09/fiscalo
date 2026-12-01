@@ -7,15 +7,16 @@
 :root {
   --font-display: "Space Grotesk", "Helvetica Neue", Helvetica, sans-serif;
 
-  /* Paleta "ink" del panel de marca (login) llevada al shell */
-  --ink: #1a2034;
-  --ink-1: #232a44;
-  --ink-2: #1d2338;
+  /* Paleta "ink" del panel de marca (login) llevada al shell: el navy del logo (#16244a),
+     casi plano, un poco más oscuro hacia abajo. */
+  --ink: #111b3a;
+  --ink-1: #16244a;
+  --ink-2: #16244a;
   --ink-line: rgba(255,255,255,0.08);
   --ink-line-2: rgba(255,255,255,0.05);
   --ink-text: #cdd6e6;
-  --ink-text-2: #8a96b3;
-  --ink-text-3: #5d6685;
+  --ink-text-2: #94a0bf;
+  --ink-text-3: #7e8bb0;
 
   /* radios un poco más definidos */
   --r-lg: 14px;
@@ -37,15 +38,12 @@ h1, h2, h3,
 }
 .page-title { font-size: var(--title-fs); font-weight: 600; }
 .kpi-value { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
-.brand-name { font-weight: 600; }
+.brand-name { font-weight: 500; }
 
 /* ============================================================
    SHELL — fondo y aire
    ============================================================ */
-.content { background:
-  radial-gradient(120% 60% at 100% 0%, color-mix(in oklab, var(--accent) 5%, transparent), transparent 60%),
-  var(--bg);
-}
+.content { background: var(--bg); }
 
 /* ============================================================
    SIDEBAR — ink por defecto (lleva el panel de marca al shell)
@@ -56,38 +54,29 @@ h1, h2, h3,
   border-right: 1px solid rgba(0,0,0,0.4);
   position: relative;
 }
-.sidebar::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image:
-    linear-gradient(var(--ink-line-2) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ink-line-2) 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: radial-gradient(120% 70% at 50% 0%, #000 10%, transparent 70%);
-  opacity: 0.7;
-}
 .sidebar > * { position: relative; z-index: 1; }
 
 .sidebar-brand { border-bottom: 1px solid var(--ink-line); }
-.sidebar .brand-name { color: #f3f6fc; }
-.sidebar .brand-name b { color: color-mix(in oklab, var(--accent) 65%, #fff); }
+.sidebar .brand-name { color: #fff; }
+.sidebar .brand-name b { color: inherit; }
 .sidebar .brand-mark { box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
 
-.sidebar .nav-group-label { color: #6f7a96; letter-spacing: 0.09em; }
+.sidebar .nav-group-label { color: var(--ink-text-3); letter-spacing: 0.09em; }
 .sidebar .nav-item { color: var(--ink-text); font-weight: 500; border-radius: var(--r-sm); }
-.sidebar .nav-item .lucide { color: #6f7a96; }
+.sidebar .nav-item .lucide { color: var(--ink-text-3); }
 .sidebar .nav-item:hover { background: rgba(255,255,255,0.055); color: #fff; }
 .sidebar .nav-item:hover .lucide { color: var(--ink-text); }
 
+/* Activo: el turquesa del logo sobre el navy, plano (sin brillo). */
 .sidebar .nav-item.active {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 26%, transparent), color-mix(in oklab, var(--accent) 10%, transparent));
+  background: color-mix(in oklab, var(--accent-bright) 20%, transparent);
   color: #fff; font-weight: 600;
 }
-.sidebar .nav-item.active .lucide { color: color-mix(in oklab, var(--accent) 55%, #fff); }
+.sidebar .nav-item.active .lucide { color: color-mix(in oklab, var(--accent-bright) 60%, #fff); }
 .sidebar .nav-item.active::before {
   content: ""; position: absolute; left: -10px; top: 50%; transform: translateY(-50%);
   width: 3px; height: 18px; border-radius: 0 3px 3px 0;
-  background: color-mix(in oklab, var(--accent) 70%, #fff);
-  box-shadow: 0 0 10px color-mix(in oklab, var(--accent) 60%, transparent);
+  background: var(--accent-bright);
 }
 .sidebar .nav-item { position: relative; }
 
@@ -107,7 +96,7 @@ h1, h2, h3,
 .sidebar.sb-contrast .sidebar-brand,
 .sidebar.sb-contrast .sidebar-foot { border-color: var(--border); }
 .sidebar.sb-contrast .brand-name { color: var(--text); }
-.sidebar.sb-contrast .brand-name b { color: var(--accent); }
+.sidebar.sb-contrast .brand-name b { color: inherit; }
 .sidebar.sb-contrast .nav-group-label { color: var(--text-3); }
 .sidebar.sb-contrast .nav-item { color: var(--text-2); }
 .sidebar.sb-contrast .nav-item .lucide { color: var(--text-3); }
@@ -243,7 +232,7 @@ h1, h2, h3,
   --pos-brillo: rgba(255, 255, 255, 0.95);
   --pos-destello: color-mix(in oklab, var(--accent) 50%, transparent);
   --pos-halo: color-mix(in oklab, var(--accent) 75%, transparent);
-  --pos-baldosa: linear-gradient(150deg, #4f8be6, #2459b8);
+  --pos-baldosa: linear-gradient(150deg, #3cc6d1, #09808b);
   --pos-hover: none;
   color: var(--ink);
 }
@@ -285,12 +274,12 @@ h1, h2, h3,
    ============================================================ */
 .btn { border-radius: var(--r-sm); font-weight: 600; }
 .btn-primary {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 92%, #fff) 0%, var(--accent) 55%, var(--accent-active) 100%);
-  box-shadow: 0 1px 2px rgba(15,20,40,0.18), inset 0 1px 0 rgba(255,255,255,0.22);
-  border-color: color-mix(in oklab, var(--accent-active) 80%, #000);
+  background: var(--accent);
+  box-shadow: 0 1px 2px rgba(15,20,40,0.16);
+  border-color: var(--accent-active);
 }
-.btn-primary:hover { filter: brightness(1.04); }
-.btn-primary:active { filter: brightness(0.96); }
+.btn-primary:hover { background: var(--accent-hover); filter: none; }
+.btn-primary:active { background: var(--accent-active); filter: none; }
 
 /* ============================================================
    TABLES — encabezado y hover con acento
@@ -340,9 +329,7 @@ h1, h2, h3,
   --sh-lg: 0 16px 40px rgba(0, 0, 0, 0.4), 0 5px 12px rgba(0, 0, 0, 0.2);
 }
 [data-theme="dark"] .sidebar { background: var(--sidebar-bg); border-right-color: var(--border); }
-[data-theme="dark"] .content { background:
-  radial-gradient(120% 60% at 100% 0%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 60%),
-  var(--bg); }
+[data-theme="dark"] .content { background: var(--bg); }
 [data-theme="dark"] .navbar { background: color-mix(in oklab, var(--surface) 82%, transparent); }
 
 /* ============================================================
