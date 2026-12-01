@@ -4,7 +4,7 @@
 // GET /api/gastos?categoria=... + /api/gastos/stats (KPIs acotados a la categoría).
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, type IconName } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap, type IconName } from '@/components/ui'
 import { listGastos, getGastoStats } from '@/api'
 import type { GastoCategoria, GastoRow, GastoTipo } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -126,38 +126,43 @@ export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew =
             {query ? `Sin resultados para "${query}".` : 'Aún no se ha registrado nada en esta sección.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1), luego el ITBIS (pl-2) y el NCF (pl-3): ver TblWrap. */}
               <thead>
                 <tr>
-                  <th>Tipo</th><th>Proveedor</th><th>NCF</th><th>Fecha</th>
-                  <th className="num">ITBIS</th><th className="num">Total</th><th>Estado</th><th style={{ width: 40 }}></th>
+                  <th>Tipo</th><th>Proveedor</th><th className="pl-3">NCF</th><th>Fecha</th>
+                  <th className="num pl-2">ITBIS</th><th className="num">Total</th><th>Estado</th><th className="pl-1" style={{ width: 40 }}></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((g) => (
                   <tr key={g.id} onClick={() => setDetail(g)}>
                     <td><span className="ecf-tag">{g.tipo_gasto}</span><div className="cell-sub">{tipoLabel(g.tipo_gasto)}</div></td>
-                    <td><span className="cell-main">{g.nombre_proveedor ?? '—'}</span><div className="cell-sub mono">{g.rnc_proveedor ?? '—'}</div></td>
-                    <td className="mono text-xs muted">{g.ncf ?? '—'}</td>
+                    <td><span className="cell-main" title={g.nombre_proveedor ?? undefined}>{g.nombre_proveedor ?? '—'}</span><div className="cell-sub mono">{g.rnc_proveedor ?? '—'}</div></td>
+                    <td className="mono text-xs muted pl-3">{g.ncf ?? '—'}</td>
                     <td className="muted text-sm">{g.fecha ?? '—'}</td>
-                    <td className="num muted"><Money value={Number(g.itbis ?? 0)} cur={false} /></td>
+                    <td className="num muted pl-2"><Money value={Number(g.itbis ?? 0)} cur={false} /></td>
                     <td className="num fw6"><Money value={Number(g.total ?? 0)} cur={false} /></td>
                     <td>{g.estado_dgii ? <EstadoBadge estado={gastoEstadoLabel(g.estado_dgii)} /> : <span className="muted-3">—</span>}</td>
-                    <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
+                {/* Una celda por columna que se pliega (la etiqueta abarca Tipo y Proveedor): ver TblWrap. */}
                 <tr style={{ background: 'var(--surface-2)' }}>
-                  <td colSpan={4} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
-                  <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
+                  <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
+                  <td className="pl-3"></td>
+                  <td></td>
+                  <td className="num fw6 pl-2" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
                   <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={totalSum} cur={false} /></td>
-                  <td colSpan={2}></td>
+                  <td></td>
+                  <td className="pl-1"></td>
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

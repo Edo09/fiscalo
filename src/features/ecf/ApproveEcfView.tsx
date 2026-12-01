@@ -4,7 +4,7 @@
 // Ver docs/aprobacion-comercial-recibidos.md.
 import { useState } from 'react'
 import {
-  Icon, Btn, RefreshButton, Money, Badge, EstadoBadge, Card, LoadingState, ErrorState, EmptyState, PageHead, Pagination,
+  Icon, Btn, RefreshButton, Money, Badge, EstadoBadge, Card, LoadingState, ErrorState, EmptyState, PageHead, Pagination, TblWrap,
 } from '@/components/ui'
 import { listEcfRecibidos, dgiiLabel, formatApiDate } from '@/api'
 import type { EcfRecibidoRow } from '@/api'
@@ -84,12 +84,13 @@ export function ApproveEcfView() {
             {search ? `Sin resultados para "${search}" en esta página.` : 'Aún no has recibido comprobantes de otros emisores.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliegan primero el RNC (pl-1), el tipo (pl-2), la recepción (pl-3) y la fecha (pl-4): ver TblWrap. */}
               <thead>
                 <tr>
-                  <th>NCF</th><th>Emisor</th><th>RNC emisor</th><th>Tipo</th><th>Fecha</th>
-                  <th>Recepción</th><th>Aprobación</th><th className="num">Total</th><th style={{ width: 110 }}></th>
+                  <th>NCF</th><th>Emisor</th><th className="pl-1">RNC emisor</th><th className="pl-2">Tipo</th><th className="pl-4">Fecha</th>
+                  <th className="pl-3">Recepción</th><th>Aprobación</th><th className="num">Total</th><th style={{ width: 110 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -99,11 +100,11 @@ export function ApproveEcfView() {
                   return (
                     <tr key={e.track_id} style={{ cursor: 'default' }}>
                       <td className="mono text-sm fw6">{e.e_ncf}</td>
-                      <td><span className="cell-main">{e.razon_social_emisor || '—'}</span></td>
-                      <td className="mono text-xs muted">{e.rnc_emisor}</td>
-                      <td><span className="ecf-tag">{e.tipo_ecf}</span></td>
-                      <td className="muted text-sm">{formatApiDate(e.fecha_emision)}</td>
-                      <td>{e.estado ? <EstadoBadge estado={dgiiLabel(e.estado)} /> : <span className="muted-3">—</span>}</td>
+                      <td><span className="cell-main" title={e.razon_social_emisor || undefined}>{e.razon_social_emisor || '—'}</span></td>
+                      <td className="mono text-xs muted pl-1">{e.rnc_emisor}</td>
+                      <td className="pl-2"><span className="ecf-tag">{e.tipo_ecf}</span></td>
+                      <td className="muted text-sm pl-4">{formatApiDate(e.fecha_emision)}</td>
+                      <td className="pl-3">{e.estado ? <EstadoBadge estado={dgiiLabel(e.estado)} /> : <span className="muted-3">—</span>}</td>
                       <td>
                         {pendiente ? (
                           <Badge tone="warning" dot>Pendiente</Badge>
@@ -127,7 +128,7 @@ export function ApproveEcfView() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

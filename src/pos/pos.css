@@ -1,53 +1,13 @@
 /* FISCALO — POS (pos.fiscalpoint.com.do). Pantalla tactil primero: zonas
    tocables de 56 px o mas, nada que dependa del hover. Usa los tokens de
-   styles.css; el unico tema propio es el gris oscuro de abajo. */
+   styles.css y brand.css: el mismo claro y el mismo oscuro que app.*. */
 
-/* ---- Tema gris oscuro (tema.ts) --------------------------------------------
-   El modo oscuro del POS se monta sobre el del sistema (data-theme="dark") con
-   una paleta mas clara: gris frio en vez de casi negro, el mismo azul de acento
-   y los mismos semanticos, aclarados lo justo para leer bien sobre gris (texto
-   secundario y estados con contraste de 4.5:1 o mas). Solo en el POS: app.* no
-   carga este archivo. */
-[data-theme="dark"][data-pos-tema="gris"] {
-  --accent: #649cf3;
-  --accent-hover: #72a6f4;
-  --accent-active: #80aff5;
-  --accent-soft: #2e3b52;
-  --accent-soft-2: #34445f;
-  --accent-text: #a6c5f8;
-  --on-accent: #0d1626;
-
-  --bg: #24272d;
-  --surface: #2c3037;
-  --surface-2: #282b32;
-  --surface-hover: #343941;
-  --surface-active: #3b4049;
-  --sidebar-bg: #262a30;
-  --border: #3b4049;
-  --border-strong: #4b515c;
-  --ring: rgba(100, 156, 243, 0.45);
-
-  --text: #eceef2;
-  --text-2: #bcc2cb;
-  --text-3: #979eaa;
-  --text-inverse: #24272d;
-
-  --success: #43c089;
-  --success-soft: #26392f;
-  --warning: #e4aa45;
-  --warning-soft: #3c3424;
-  --danger: #f17d7d;
-  --danger-soft: #45292c;
-  --info: #649cf3;
-  --info-soft: #2e3b52;
-  --neutral-soft: #353a42;
-
-  --sh-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
-  --sh-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
-  --sh-md: 0 4px 14px rgba(0, 0, 0, 0.32);
-  --sh-lg: 0 14px 36px rgba(0, 0, 0, 0.4);
-  --sh-pop: 0 18px 48px rgba(0, 0, 0, 0.48);
-}
+/* ---- Tema oscuro (tema.ts) -------------------------------------------------
+   El oscuro del POS es el de la app: data-theme="dark" (styles.css y brand.css),
+   sin paleta propia. Antes llevaba aqui un gris frio (data-pos-tema="gris"); era
+   el mismo que styles.css ya traia y, con la capa de marca, app.* paso a un navy:
+   dos paletas de la misma marca eran una de mas. tema.ts sigue poniendo
+   data-pos-tema="gris" y las reglas de abajo lo usan para unos pocos ajustes. */
 /* Franjas rojas con texto blanco: el rojo claro del gris no da contraste con
    blanco; ahi va un rojo mas profundo. */
 [data-pos-tema="gris"] :is(.pos-alerta, .pos-sin-red) { background: #b23b3b; }

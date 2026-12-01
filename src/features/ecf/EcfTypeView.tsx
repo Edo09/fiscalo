@@ -1,4 +1,4 @@
-import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, LoadingState, ErrorState, EmptyState, PageHead } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, LoadingState, ErrorState, EmptyState, PageHead, TblWrap } from '@/components/ui'
 import { listFacturas, mapFacturaRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { ECF_TIPOS } from '@/config/ecf'
@@ -51,23 +51,24 @@ export function EcfTypeView({ tipo, nav }: { tipo: EcfTipo | null; nav: Nav }) {
             Aún no se han emitido comprobantes de este tipo.
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>e-CF</th><th>Cliente</th><th>Fecha</th><th>Estado DGII</th><th className="num">Total</th><th style={{ width: 40 }}></th></tr></thead>
+              {/* En una ventana angosta se pliega primero el chevron (pl-1): ver TblWrap. */}
+              <thead><tr><th>e-CF</th><th>Cliente</th><th>Fecha</th><th>Estado DGII</th><th className="num">Total</th><th className="pl-1" style={{ width: 40 }}></th></tr></thead>
               <tbody>
                 {rows.map((f) => (
                   <tr key={f.id} onClick={() => nav('factura-ver', f)}>
                     <td className="mono text-sm fw6">{f.ncf}</td>
-                    <td><span className="cell-main">{f.cliente}</span></td>
+                    <td><span className="cell-main" title={f.cliente}>{f.cliente}</span></td>
                     <td className="muted text-sm">{f.fecha}</td>
                     <td>{f.dgii !== '—' ? <EstadoBadge estado={f.dgii} /> : <span className="muted-3">—</span>}</td>
                     <td className="num fw6"><Money value={f.total} cur={false} /></td>
-                    <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

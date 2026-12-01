@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap } from '@/components/ui'
 import { listFacturas, mapFacturaRow, getStats, isAceptado, isRechazo } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useFacturasList } from '@/stores/facturasList'
@@ -194,12 +194,14 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
                 : 'Aún no se han emitido comprobantes.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* Orden en que se pliegan las columnas en una ventana angosta (TblWrap): pl-1 el chevron, pl-2 el tipo
+                  (E31…, que ya va en el e-NCF) y pl-3 el ITBIS. Llevan la clase en todas las filas, pie incluido. */}
               <thead>
                 <tr>
-                  <th>Comprobante</th><th>Cliente</th><th>Tipo</th><th>Fecha</th><th>Estado DGII</th>
-                  <th className="num">ITBIS</th><th className="num">Total</th><th style={{ width: 40 }}></th>
+                  <th>Comprobante</th><th>Cliente</th><th className="pl-2">Tipo</th><th>Fecha</th><th>Estado DGII</th>
+                  <th className="num pl-3">ITBIS</th><th className="num">Total</th><th className="pl-1" style={{ width: 40 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -224,30 +226,34 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
                       <span className="cell-main">{f.cliente}</span>
                       {f.empresa && <div className="cell-sub">{f.empresa}</div>}
                     </td>
-                    <td><span className="ecf-tag">E{f.tipo}</span></td>
+                    <td className="pl-2"><span className="ecf-tag">E{f.tipo}</span></td>
                     <td className="muted text-sm">{f.fecha}</td>
                     <td>{f.dgii !== '—' ? <EstadoBadge estado={f.dgii} /> : <span className="muted-3">—</span>}</td>
                     {/* La nota de crédito (E34) va en negativo y en rojo: resta. */}
-                    <td className="num text-sm muted" style={esNotaCredito(f.tipo) ? { color: 'var(--danger)' } : undefined}>
+                    <td className="num text-sm muted pl-3" style={esNotaCredito(f.tipo) ? { color: 'var(--danger)' } : undefined}>
                       <Money value={conSigno(f.tipo, f.itbis)} cur={false} />
                     </td>
                     <td className="num fw6" style={esNotaCredito(f.tipo) ? { color: 'var(--danger)' } : undefined}>
                       <Money value={conSigno(f.tipo, f.total)} cur={false} />
                     </td>
-                    <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
+                {/* Una celda por columna (la etiqueta abarca Comprobante y Cliente): al plegarse una columna se oculta su
+                    celda en todas las filas y el pie sigue cuadrando. */}
                 <tr style={{ background: 'var(--surface-2)' }}>
-                  <td colSpan={5} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
-                  <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
+                  <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
+                  <td className="pl-2"></td>
+                  <td colSpan={2}></td>
+                  <td className="num fw6 pl-3" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
                   <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={totalSum} cur={false} /></td>
-                  <td></td>
+                  <td className="pl-1"></td>
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

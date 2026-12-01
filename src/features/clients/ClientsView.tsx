@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Icon, Btn, RefreshButton, Avatar, Card, KPI, Drawer, EmptyState, LoadingState, ErrorState, PageHead, Pagination } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Avatar, Card, KPI, Drawer, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap } from '@/components/ui'
 import { ApiError, listClients, updateClient, deleteClient, mapClientRow, listUbicaciones } from '@/api'
 import type { ClientRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -111,16 +111,17 @@ export function ClientsView({ nav }: { nav: Nav }) {
         ) : rows.length === 0 ? (
           <EmptyState icon="users" title="No hay clientes">{query ? `Sin resultados para "${query}".` : 'Aún no hay clientes registrados.'}</EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Cliente</th><th>RNC / Cédula</th><th>Ciudad</th><th>Correo</th><th>Teléfono</th><th style={{ width: 96 }}></th></tr></thead>
+              {/* En una ventana angosta se pliegan primero la ciudad (pl-1) y luego el correo (pl-2): ver TblWrap. */}
+              <thead><tr><th>Cliente</th><th>RNC / Cédula</th><th className="pl-1">Ciudad</th><th className="pl-2">Correo</th><th>Teléfono</th><th style={{ width: 96 }}></th></tr></thead>
               <tbody>
                 {rows.map((c, i) => (
                   <tr key={c.id} onClick={() => setPerfil(raws[i])}>
                     <td><div className="row gap-sm"><Avatar name={c.nombre} size={30} /><div><span className="cell-main">{c.nombre}</span>{c.contacto && c.contacto !== c.nombre && <div className="cell-sub">{c.contacto}</div>}</div></div></td>
                     <td>{c.doc ? <><span className="mono text-sm">{c.doc}</span><div className="cell-sub">{c.tipo}</div></> : <span className="muted-3">—</span>}</td>
-                    <td className="muted text-sm">{c.ciudad || '—'}</td>
-                    <td className="muted text-sm">{c.email || '—'}</td>
+                    <td className="muted text-sm pl-1"><span className="celda-texto" title={c.ciudad || undefined}>{c.ciudad || '—'}</span></td>
+                    <td className="muted text-sm pl-2"><span className="celda-texto" title={c.email || undefined}>{c.email || '—'}</span></td>
                     <td className="muted text-sm">{c.tel || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       {confirmDel === raws[i].id ? (
@@ -141,7 +142,7 @@ export function ClientsView({ nav }: { nav: Nav }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

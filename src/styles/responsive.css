@@ -220,6 +220,33 @@
 }
 
 /* ============================================================
+   TABLAS QUE SE AJUSTAN — <TblWrap> (src/components/ui/TblWrap.tsx)
+   En una ventana angosta (un monitor de 1024×768, o un portátil con la escala de Windows al 125 %) una tabla
+   de listado partía el texto en varios renglones y cada fila crecía (la de Facturación pasaba de 53 a 71px).
+   Ahora el texto va en una línea y se corta con "…" y, si aun así la tabla se pasa del ancho, TblWrap sube de
+   nivel hasta que cabe. Lo MIDE (no hay anchos de ventana fijos), así que sirve con cualquier dato:
+     nivel 1    los textos largos se acortan                              data-compacto
+     nivel 2-5  se pliegan las columnas pl-1, luego pl-2, pl-3 y pl-4      data-plegado (cuántos grupos)
+                (en el 5 los textos se acortan aún más)                    data-compacto="2"
+   Si ni así cabe, la tabla hace scroll horizontal dentro de su tarjeta, como siempre.
+   Cada columna que puede plegarse lleva su clase pl-N en el <th> y en TODAS sus celdas, el pie incluido, y se
+   oculta con display: none: así la tabla reparte el espacio libre entre las demás (con visibility: collapse
+   en su <col> se encogía). El texto libre de una celda va en un <span class="celda-texto" title="…">.
+   ============================================================ */
+.tbl-ajusta td, .tbl-ajusta th { white-space: nowrap; }
+.tbl-ajusta :is(.cell-main, .cell-sub, .cell-desc, .celda-texto) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.tbl-ajusta :is(.cell-main, .cell-sub) { max-width: 260px; }
+.tbl-ajusta .cell-desc { max-width: 280px; }
+.tbl-ajusta .celda-texto { max-width: 320px; }
+.tbl-ajusta[data-compacto] :is(.cell-main, .cell-sub) { max-width: 170px; }
+.tbl-ajusta[data-compacto] :is(.cell-desc, .celda-texto) { max-width: 150px; }
+.tbl-ajusta[data-compacto="2"] :is(.cell-main, .cell-sub, .cell-desc, .celda-texto) { max-width: 120px; }
+.tbl-ajusta[data-plegado="1"] .pl-1,
+.tbl-ajusta[data-plegado="2"] :is(.pl-1, .pl-2),
+.tbl-ajusta[data-plegado="3"] :is(.pl-1, .pl-2, .pl-3),
+.tbl-ajusta[data-plegado="4"] :is(.pl-1, .pl-2, .pl-3, .pl-4) { display: none; }
+
+/* ============================================================
    DENSIDAD POR ALTO — portátil ≤840px · compacto ≤760px
    Reasigna las variables VERTICALES de styles.css. Es la causa real del scroll en un
    portátil de 1366×768: la ventana mide ~620–720px de alto y el diseño de escritorio

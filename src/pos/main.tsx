@@ -9,7 +9,12 @@ import { aplicarTema, leerTema } from './tema'
 import { aplicarTamano, leerTamano } from './tamano'
 import '../styles/styles.css'
 import '../styles/bold.css'
+// Capa "Marca" (hojas sobre un escritorio), la misma de app.*: tokens, letra y teclas.
+import '../styles/brand.css'
 import './pos.css'
+// El POS con esa capa: mecánica de caja registradora sobre las hojas. Después de pos.css: gana por cascada.
+// Para volver al POS anterior basta quitar este import y el de brand.css.
+import './pos-brand.css'
 
 // El tema del equipo antes de pintar nada: con el oscuro, la página no destella en blanco.
 aplicarTema(leerTema())

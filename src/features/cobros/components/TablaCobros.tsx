@@ -1,7 +1,7 @@
 // La tabla principal de cobros: cliente, descripción y periodo, monto original, pagado, saldo, vencimiento,
 // estado y acciones. Un clic en la fila abre el historial del cliente; "Cobrar" abre el pago.
 import { toast } from 'sonner'
-import { Avatar, Btn, Dropdown, Icon, MenuItem, Money } from '@/components/ui'
+import { Avatar, Btn, Dropdown, Icon, MenuItem, Money, TblWrap } from '@/components/ui'
 import { ApiError, type Cobro } from '@/api'
 import { aCentavos } from '@/api/schemas/cobros'
 import { admitePago, conceptoCobro, fechaCorta, periodoCorto, textoVencimiento } from '../format'
@@ -56,11 +56,12 @@ export function TablaCobros({ cobros }: { cobros: Cobro[] }) {
   const saldoPagina = cobros.reduce((a, c) => a + aCentavos(c.saldo), 0) / 100
 
   return (
-    <div className="tbl-wrap">
+    <TblWrap>
       <table className="tbl">
+        {/* En una ventana angosta se pliegan primero lo pagado (pl-1), el monto (pl-2) y la descripción (pl-3): ver TblWrap. */}
         <thead>
           <tr>
-            <th>Cliente</th><th>Descripción</th><th className="num">Monto</th><th className="num">Pagado</th>
+            <th>Cliente</th><th className="pl-3">Descripción</th><th className="num pl-2">Monto</th><th className="num pl-1">Pagado</th>
             <th className="num">Saldo</th><th>Vencimiento</th><th>Estado</th><th style={{ width: 150 }}></th>
           </tr>
         </thead>
@@ -73,20 +74,20 @@ export function TablaCobros({ cobros }: { cobros: Cobro[] }) {
                   <div className="row gap-sm">
                     <Avatar name={c.cliente.nombre} size={30} />
                     <div>
-                      <span className="cell-main">{c.cliente.nombre}</span>
-                      {c.cliente.contacto && c.cliente.contacto !== c.cliente.nombre && <div className="cell-sub">{c.cliente.contacto}</div>}
+                      <span className="cell-main" title={c.cliente.nombre}>{c.cliente.nombre}</span>
+                      {c.cliente.contacto && c.cliente.contacto !== c.cliente.nombre && <div className="cell-sub" title={c.cliente.contacto}>{c.cliente.contacto}</div>}
                     </div>
                   </div>
                 </td>
-                <td>
-                  <span className="cell-main" style={{ fontWeight: 550 }}>{conceptoCobro(c)}</span>
+                <td className="pl-3">
+                  <span className="cell-main" style={{ fontWeight: 550 }} title={conceptoCobro(c)}>{conceptoCobro(c)}</span>
                   <div className="cell-sub">
                     {periodoCorto(c.periodo)}
                     {c.generado_de_cobro_id !== null && <> · <Icon name="repeat" size={11} style={{ verticalAlign: '-1px' }} /> automático</>}
                   </div>
                 </td>
-                <td className="num muted"><Money value={c.monto} cur={false} /></td>
-                <td className="num muted"><Money value={c.monto_pagado} cur={false} /></td>
+                <td className="num muted pl-2"><Money value={c.monto} cur={false} /></td>
+                <td className="num muted pl-1"><Money value={c.monto_pagado} cur={false} /></td>
                 <td className="num fw6" style={c.estado === 'Vencido' ? { color: 'var(--danger)' } : undefined}>
                   <Money value={c.saldo} cur={false} />
                 </td>
@@ -104,13 +105,17 @@ export function TablaCobros({ cobros }: { cobros: Cobro[] }) {
           })}
         </tbody>
         <tfoot>
+          {/* Una celda por columna que se pliega: ver TblWrap. */}
           <tr style={{ background: 'var(--surface-2)' }}>
-            <td colSpan={4} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Saldo de esta página ({cobros.length})</td>
+            <td className="fw6 text-sm" style={{ padding: '11px 14px' }}>Saldo de esta página ({cobros.length})</td>
+            <td className="pl-3"></td>
+            <td className="pl-2"></td>
+            <td className="pl-1"></td>
             <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={saldoPagina} cur={false} /></td>
             <td colSpan={3}></td>
           </tr>
         </tfoot>
       </table>
-    </div>
+    </TblWrap>
   )
 }

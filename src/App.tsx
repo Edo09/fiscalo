@@ -60,7 +60,8 @@ import type { EcfTipo, Factura } from '@/types/domain'
 
 // Apariencia fija del prototipo (en producción saldría de Configuración).
 // Sin `as const`: las propiedades son `string`, así las comparaciones siguen siendo válidas.
-const THEME = { accent: 'blue', sidebarStyle: 'espaciado', dashLayout: 'completo', density: 'comodo' }
+// accent: 'brand' = el turquesa del logo (los tokens de :root). Hay variantes: 'blue' (el de antes), 'green', 'violet', 'teal'.
+const THEME = { accent: 'brand', sidebarStyle: 'espaciado', dashLayout: 'completo', density: 'comodo' }
 
 type ThemeMode = 'light' | 'dark'
 

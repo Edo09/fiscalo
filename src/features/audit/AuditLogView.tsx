@@ -2,7 +2,7 @@
 // Solo para el rol admin (lo exige el backend; el menú solo lo esconde).
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Badge, Card, EmptyState, ErrorState, Icon, KPI, LoadingState, PageHead, Pagination, RefreshButton,
+  Badge, Card, EmptyState, ErrorState, Icon, KPI, LoadingState, PageHead, Pagination, RefreshButton, TblWrap,
 } from '@/components/ui'
 import { getAuditFacetas, getAuditResumen, listAuditLogs } from '@/api'
 import type { AuditLogFiltros, AuditLogRow } from '@/api'
@@ -264,17 +264,18 @@ export function AuditLogView({ nav }: { nav: Nav }) {
               : 'Todavía no hay actividad registrada.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1), el origen (pl-2) y el módulo (pl-3): ver TblWrap. */}
               <thead>
                 <tr>
                   <th style={{ width: 150 }}>Fecha</th>
                   <th>Usuario</th>
-                  <th>Módulo</th>
+                  <th className="pl-3">Módulo</th>
                   <th>Acción</th>
                   <th>Descripción</th>
-                  <th>Origen</th>
-                  <th style={{ width: 32 }}></th>
+                  <th className="pl-2">Origen</th>
+                  <th className="pl-1" style={{ width: 32 }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -283,28 +284,28 @@ export function AuditLogView({ nav }: { nav: Nav }) {
                     <td className="mono text-sm">{fechaHora(row.created_at)}</td>
                     <td className="text-sm">
                       {quien(row)}
-                      {row.email && row.username && <div className="cell-sub">{row.email}</div>}
+                      {row.email && row.username && <div className="cell-sub" title={row.email}>{row.email}</div>}
                     </td>
-                    <td className="text-sm">{etiquetaModulo(row.module)}</td>
+                    <td className="text-sm pl-3">{etiquetaModulo(row.module)}</td>
                     <td><Badge tone={tonoAccion(row)} dot>{etiquetaAccion(row.action)}</Badge></td>
-                    <td className="text-sm" style={{ maxWidth: 360 }}>
-                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.description ?? '—'}</div>
+                    <td className="text-sm">
+                      <div className="celda-texto" title={row.description ?? undefined}>{row.description ?? '—'}</div>
                       {!row.success && row.error_message && (
-                        <div className="cell-sub" style={{ color: 'var(--danger)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div className="cell-sub" style={{ color: 'var(--danger)' }} title={row.error_message}>
                           {row.error_message}
                         </div>
                       )}
                     </td>
-                    <td className="text-sm">
+                    <td className="text-sm pl-2">
                       <span className="mono">{row.ip_address ?? '—'}</span>
                       {(row.browser || row.os) && <div className="cell-sub">{[row.browser, row.os].filter(Boolean).join(' · ')}</div>}
                     </td>
-                    <td><Icon name="chevron-right" size={16} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

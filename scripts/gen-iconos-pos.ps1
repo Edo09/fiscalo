@@ -1,6 +1,6 @@
 # FISCALPOINT - Genera los iconos del POS (public/icons/pos-*.png).
 # Parte de los iconos de la app (public/icons/app-*.png) y les pone debajo de la marca una
-# pastilla azul con "POS", para distinguir las dos apps cuando estan instaladas en la misma PC.
+# pastilla azul marino con "POS", para distinguir las dos apps cuando estan instaladas en la misma PC.
 # Diseno: docs/superpowers/specs/2026-11-17-app-instalable-design.md
 #
 # Los iconos "any" de la app son una placa blanca de esquinas redondeadas con la marca al
@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $carpeta = Join-Path (Split-Path -Parent $PSScriptRoot) 'public\icons'
-$azul    = [System.Drawing.ColorTranslator]::FromHtml('#0b5be0')
+$azul    = [System.Drawing.ColorTranslator]::FromHtml('#16244a')   # el navy del logo
 
 # Recorre los pixeles de un bitmap (bytes B, G, R, A) dentro de [margen, lado - margen).
 # Visible = alfa > 16 y no casi blanco. Devuelve la caja de lo visible (x0, y0, x1, y1) y la

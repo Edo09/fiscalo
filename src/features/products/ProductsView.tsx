@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, PageHead, LoadingState, ErrorState, EmptyState } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, PageHead, LoadingState, ErrorState, EmptyState, TblWrap } from '@/components/ui'
 import { listCategories, listProducts, mapProductRowConRegla } from '@/api'
 import type { Nav } from '@/config/navigation'
 import { useInventarioEstricto } from '@/features/inventory/useInventarioEstricto'
@@ -112,16 +112,17 @@ export function ProductsView({ nav }: { nav: Nav }) {
                 : 'Aún no hay productos en el catálogo.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Producto</th><th>SKU</th><th>Categoría</th><th className="num">Costo</th><th className="num">Precio</th><th className="num">Existencia</th><th>Estado</th></tr></thead>
+              {/* En una ventana angosta se pliegan primero la categoría (pl-1), luego el costo (pl-2) y el SKU (pl-3): ver TblWrap. */}
+              <thead><tr><th>Producto</th><th className="pl-3">SKU</th><th className="pl-1">Categoría</th><th className="num pl-2">Costo</th><th className="num">Precio</th><th className="num">Existencia</th><th>Estado</th></tr></thead>
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setModal({ product: p })}>
                     <td><div className="row gap-sm"><FotoMini key={p.imagen ?? ''} p={p} /><div><span className="cell-main">{p.nombre}</span><div className="cell-sub">{p.tipo} · {p.itbis > 0 ? `ITBIS ${p.itbis}%` : 'Exento'}</div></div></div></td>
-                    <td className="mono text-sm muted">{p.sku || '—'}</td>
-                    <td className="text-sm">{p.cat}</td>
-                    <td className="num muted">{p.costo ? <Money value={p.costo} cur={false} /> : '—'}</td>
+                    <td className="mono text-sm muted pl-3">{p.sku || '—'}</td>
+                    <td className="text-sm pl-1"><span className="celda-texto" title={p.cat || undefined}>{p.cat}</span></td>
+                    <td className="num muted pl-2">{p.costo ? <Money value={p.costo} cur={false} /> : '—'}</td>
                     <td className="num fw6"><Money value={p.precio} cur={false} /></td>
                     <td className="num">{p.stock === null ? <span className="muted-3">N/A</span> : fmtCantidad(p.stock)}</td>
                     <td><EstadoBadge estado={p.estado} /></td>
@@ -129,7 +130,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

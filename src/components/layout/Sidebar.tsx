@@ -24,7 +24,7 @@ export function Sidebar({ nav, activeTop, sbClass, mobileOpen, onCloseMobile, fo
       <aside className={'sidebar' + sbClass + (mobileOpen ? ' mobile-open' : '')}>
         <div className="sidebar-brand" onClick={() => nav('dashboard')}>
           <Image className="brand-icon" src="/assets/logos/fiscalpoit-notext.png" alt="" />
-          <span className="brand-name">FiscalPoint<b>.</b></span>
+          <span className="brand-name">Fiscal<b>Point</b></span>
         </div>
         <div className="sidebar-scroll">
           {NAV.map((g) => {

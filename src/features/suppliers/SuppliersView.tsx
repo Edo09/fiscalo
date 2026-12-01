@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon, Btn, RefreshButton, Avatar, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Avatar, Badge, Card, PageHead, EmptyState, LoadingState, ErrorState, TblWrap } from '@/components/ui'
 import { listProveedores, mapProveedorRow } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { ProveedorFormModal } from './ProveedorFormModal'
@@ -55,25 +55,26 @@ export function SuppliersView() {
             {query ? `Sin resultados para "${query}".` : 'Registra tu primer proveedor para usarlo en compras y gastos.'}
           </EmptyState>
         ) : (
-          <div className="tbl-wrap">
+          <TblWrap>
             <table className="tbl">
-              <thead><tr><th>Proveedor</th><th>RNC</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th className="num">Compras</th><th>Estado</th><th style={{ width: 40 }}></th></tr></thead>
+              {/* En una ventana angosta se pliegan primero el chevron (pl-1), el correo (pl-2), el contacto (pl-3) y las compras (pl-4): ver TblWrap. */}
+              <thead><tr><th>Proveedor</th><th>RNC</th><th className="pl-3">Contacto</th><th>Teléfono</th><th className="pl-2">Correo</th><th className="num pl-4">Compras</th><th>Estado</th><th className="pl-1" style={{ width: 40 }}></th></tr></thead>
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} onClick={() => setModal({ proveedor: p })}>
-                    <td><div className="row gap-sm"><Avatar name={p.nombre} size={30} /><span className="cell-main">{p.nombre}</span></div></td>
+                    <td><div className="row gap-sm"><Avatar name={p.nombre} size={30} /><span className="cell-main" title={p.nombre}>{p.nombre}</span></div></td>
                     <td className="mono text-sm muted">{p.rnc || '—'}</td>
-                    <td className="text-sm">{p.contacto || '—'}</td>
+                    <td className="text-sm pl-3"><span className="celda-texto" title={p.contacto || undefined}>{p.contacto || '—'}</span></td>
                     <td className="text-sm muted">{p.tel || '—'}</td>
-                    <td className="text-sm muted">{p.correo || '—'}</td>
-                    <td className="num">{p.compras}</td>
+                    <td className="text-sm muted pl-2"><span className="celda-texto" title={p.correo || undefined}>{p.correo || '—'}</span></td>
+                    <td className="num pl-4">{p.compras}</td>
                     <td><Badge tone={p.activo ? 'success' : 'neutral'} dot>{p.activo ? 'Activo' : 'Inactivo'}</Badge></td>
-                    <td><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </TblWrap>
         )}
       </Card>
 

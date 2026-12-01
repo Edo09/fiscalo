@@ -1,0 +1,513 @@
+/* ============================================================
+   FISCALO — POS · CAPA "MARCA"
+   La misma de app.* (src/styles/brand.css): hojas sobre un escritorio.
+   Se carga DESPUÉS de pos.css (ver main.tsx) y solo cambia lo que se ve; el
+   comportamiento y la mecánica de caja registradora (movimiento) son los de pos.css.
+
+     · un marco navy (la barra y el fondo de las pantallas centradas) alrededor de
+       un escritorio claro,
+     · hojas blancas con contorno navy y su hoja de atrás asomando,
+     · el carrito es el recibo: renglones punteados, doble raya sobre el total y el
+       borde de abajo rasgado,
+     · las teclas llevan un filo abajo y se hunden al pulsar,
+     · los visores de monto son pantallas navy, como en una caja registradora.
+   Todo plano: sin degradados, sin brillos, sin sombras difusas.
+
+   Para volver al POS anterior: quitar este import y el de brand.css de main.tsx.
+   ============================================================ */
+
+/* ---- Tema oscuro -----------------------------------------------------------------
+   El de la app (brand.css): marco, escritorio, hojas y hoja de atrás salen de sus
+   tokens, sin paleta propia. Aquí solo lo que es del POS. */
+[data-pos-tema="gris"] .pos-overlay, [data-pos-tema="gris"] .pos-confirmar-capa { background: rgba(7, 10, 24, 0.62); }
+
+.pos-root, .pos-sel-menu {
+  /* Los renglones punteados del recibo. */
+  --perf: color-mix(in oklab, var(--outline) 42%, transparent);
+}
+
+/* ============================================================
+   MARCO Y ESCRITORIO
+   ============================================================ */
+.pos-root { background: var(--frame); }
+/* La pantalla de venta es un container de tamaño (tiene alto fijo): las reglas de "alturas bajas" la miden a ella y no a la ventana. */
+.pos-root.en-venta { container: venta / size; }
+.pos-venta { background: var(--desk); }
+/* Con la barra justo encima, el escritorio redondea sus dos esquinas de arriba. */
+.pos-barra + .pos-venta { border-radius: 16px 16px 0 0; }
+/* Cargando: el anillo sobre el marco navy. */
+.pos-centro > .spinner { border-color: rgba(255, 255, 255, 0.25); border-top-color: var(--cta); }
+
+/* ============================================================
+   PANTALLAS CENTRADAS — una hoja sobre el marco navy (el logo mismo)
+   ============================================================ */
+.pos-panel {
+  background: var(--sheet); border: 1.5px solid var(--outline); border-radius: 10px;
+  box-shadow: 7px 7px 0 var(--slate);
+}
+/* En oscuro el marco ya es casi negro y la hoja de atrás (--slate, más oscura aún) no se vería: aquí es el escritorio. */
+[data-theme="dark"] .pos-panel { box-shadow: 7px 7px 0 var(--desk); }
+.pos-titulo { font-weight: 800; letter-spacing: -0.022em; line-height: 1.1; }
+.pos-pin-caja { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.pos-campo label { font-weight: 700; color: var(--text); }
+.pos-root .pos-campo input {
+  border: 1.5px solid var(--outline); border-radius: 6px; background: var(--sheet);
+}
+.pos-root .pos-campo input:focus { outline: 0; border-color: var(--outline); box-shadow: 0 0 0 3px var(--ring); }
+.pos-error, .pos-aviso, .pos-info { border: 1.5px solid currentColor; border-radius: 8px; font-weight: 600; }
+.pos-info { color: var(--text); background: color-mix(in oklab, var(--cta) 16%, var(--sheet)); }
+.pos-enlace { color: var(--text-2); }
+.pos-enlace.acento, .pos-enlace-linea { color: var(--text); }
+
+/* El PIN: puntos y teclado */
+.pos-punto { width: 20px; height: 20px; border: 1.5px solid var(--outline); background: var(--sheet); }
+.pos-punto.lleno { background: var(--cta); border-color: var(--outline); }
+.pos-mensaje-pin { font-weight: 600; }
+
+/* ============================================================
+   BARRA DE LA CAJA — navy; dentro, los tokens se invierten
+   ============================================================ */
+.pos-barra {
+  background: var(--frame); border-bottom: 0; color: #fff;
+  --text: #ffffff; --text-2: #cdd6ee; --text-3: #9fb0d6;
+  --surface: rgba(255, 255, 255, 0.08); --surface-hover: rgba(255, 255, 255, 0.16);
+  --border: rgba(255, 255, 255, 0.22); --border-strong: rgba(255, 255, 255, 0.4);
+}
+/* La tienda del logo, en el turquesa (el inline de VentaView trae el acento oscuro). */
+.pos-barra .pos-barra-logo { color: var(--cta) !important; }
+.pos-barra-dato small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #9fb0d6; }
+.pos-barra-dato b { color: #fff; font-weight: 700; }
+.pos-reloj { color: #cdd6ee; font-weight: 700; }
+.pos-barra .btn {
+  background: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.38);
+}
+.pos-barra .btn:not(:disabled):hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.6); }
+.pos-barra .btn:not(:disabled):active { box-shadow: 0 0 0 rgba(0, 0, 0, 0.38); }
+/* Turno en dorado (el punto del logo) y Bloquear en rojo, suaves para no gritar. */
+.pos-barra .btn.pos-btn-turno { background: rgba(200, 155, 51, 0.16); color: #f1d081; border-color: var(--point); }
+.pos-barra .btn.pos-btn-bloquear { background: rgba(241, 125, 125, 0.14); color: #ffb4b4; border-color: #f08a8a; }
+.pos-barra .btn.pos-btn-turno:hover:not(:disabled), .pos-barra .btn.pos-btn-bloquear:hover:not(:disabled) { filter: none; }
+.pos-barra .btn.pos-btn-turno:hover:not(:disabled) { background: rgba(200, 155, 51, 0.28); }
+.pos-barra .btn.pos-btn-bloquear:hover:not(:disabled) { background: rgba(241, 125, 125, 0.26); }
+.pos-barra :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pos-tamano {
+  border: 1.5px solid rgba(255, 255, 255, 0.42); border-radius: 6px; background: rgba(255, 255, 255, 0.08); box-shadow: none;
+}
+.pos-tamano button { color: #fff; }
+.pos-tamano button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.pos-tamano button:disabled { color: #7f90ba; }
+.pos-tamano .pos-tamano-valor { color: #cdd6ee; }
+.pos-tamano :focus-visible { box-shadow: inset 0 0 0 2px #fff; outline: none; }
+/* Envíos pendientes: un sello, no una píldora. */
+.pos-pendientes { border: 1.5px solid currentColor; border-radius: 6px; font-weight: 700; }
+
+/* ============================================================
+   CATÁLOGO
+   ============================================================ */
+.pos-catalogo { gap: 14px; padding: 16px 16px 0; }
+.pos-buscador input {
+  border: 1.5px solid var(--outline); border-radius: 8px; background: var(--sheet); font-weight: 500;
+}
+.pos-buscador input::placeholder { color: var(--text-3); }
+.pos-root .pos-buscador input:focus { outline: 0; border-color: var(--outline); box-shadow: 0 0 0 3px var(--ring); }
+.pos-buscador-limpiar { border-radius: 6px; }
+
+/* Vistas: un grupo con la vista elegida en turquesa. */
+.pos-vistas { border: 1.5px solid var(--outline); border-radius: 8px; background: var(--sheet); }
+.pos-vistas button { border-radius: 5px; }
+.pos-vistas button.on { background: var(--cta); color: #16244a; }
+[data-theme="dark"] .pos-vistas button.on { color: #0a1129; }
+
+/* Orden y cuántos: el icono va en una baldosa del color de la hoja de atrás. */
+.pos-sel { padding: 0 12px 0 8px; }
+.pos-sel-ic { background: var(--slate); color: var(--text); border-radius: 6px; }
+[data-theme="dark"] .pos-sel-ic { background: var(--surface-active); }
+.pos-sel-txt small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.pos-sel-txt b { font-weight: 700; }
+.pos-sel-flecha { color: var(--text-2); }
+.pos-sel.abierto .pos-sel-flecha { color: var(--text); }
+.pos-recargar { color: var(--text); }
+
+/* Categorías: teclas; la elegida, turquesa. El filo de las teclas necesita aire abajo (la fila se desliza). */
+.pos-chips { gap: 10px; padding: 2px 2px 6px; }
+.pos-chip { gap: 8px; font-weight: 700; padding: 0 16px; }
+.pos-chip span { color: var(--text-2); font-weight: 600; }
+.pos-chip i { box-shadow: 0 0 0 1.5px var(--outline); }
+.pos-chips-mas {
+  height: 44px; border: 1.5px dashed var(--outline); border-radius: 8px; background: transparent; color: var(--text); font-weight: 700;
+}
+
+/* El menú de la caja (portal, fuera de .pos-root): una hoja. */
+.pos-sel-menu {
+  border: 1.5px solid var(--outline); border-radius: 8px; background: var(--sheet); box-shadow: 4px 4px 0 var(--slate);
+  padding: 4px;
+}
+.pos-sel-titulo { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.pos-sel-op { border-radius: 6px; }
+.pos-sel-op.on { background: color-mix(in oklab, var(--cta) 22%, var(--sheet)); }
+.pos-sel-glifo { border-radius: 6px; background: var(--surface-active); color: var(--text); }
+.pos-sel-op.on .pos-sel-glifo { background: var(--cta); color: #16244a; border: 1.5px solid var(--outline); }
+.pos-sel-op.on .pos-sel-op-txt b { color: var(--text); font-weight: 800; }
+.pos-sel-check { color: var(--text); }
+
+/* ============================================================
+   PRODUCTOS — hojas con su hoja de atrás; al tocar se hunden
+   ============================================================ */
+.pos-root .pos-producto {
+  background: var(--sheet); border: 1.5px solid var(--outline); border-radius: 8px;
+  box-shadow: 3px 3px 0 var(--slate);
+}
+.pos-root .pos-producto.en-carrito { border-color: var(--outline); box-shadow: 4px 4px 0 var(--cta); }
+.pos-producto-nombre { font-weight: 700; }
+.pos-producto-precio { font-weight: 800; letter-spacing: -0.01em; }
+.pos-exist.bajo, .pos-exist.agotado { font-weight: 700; }
+.pos-producto-listas { border: 1.5px solid currentColor; border-radius: 4px; background: transparent; font-weight: 700; line-height: 1.45; }
+.pos-ini { border: 1.5px solid var(--outline); border-radius: 6px; font-weight: 800; }
+.vista-tarjetas .pos-ini, .vista-compacta .pos-ini { border-radius: 8px; }
+.pos-ini.con-foto { box-shadow: none; }
+
+/* Los botones que sobresalen de las esquinas: pegatinas con contorno. */
+.pos-producto-cant, .pos-billete-cuenta {
+  background: var(--cta); color: #16244a; border: 1.5px solid var(--outline); border-radius: 8px; font-weight: 800;
+}
+[data-theme="dark"] .pos-producto-cant, [data-theme="dark"] .pos-billete-cuenta { color: #0a1129; }
+.pos-producto-menos, .pos-producto-quitar, .pos-billete-menos {
+  background: var(--sheet); color: var(--danger); border: 1.5px solid var(--outline);
+}
+.pos-producto-menos:active, .pos-producto-quitar:active, .pos-billete-menos:active { background: var(--danger); color: #fff; }
+.pos-producto-estrella { background: var(--sheet); color: var(--text-2); border: 1.5px solid var(--outline); }
+.pos-producto-estrella.on, [data-pos-tema="gris"] .pos-producto-estrella.on { color: var(--text); border-color: var(--outline); }
+.pos-producto-estrella.on svg { fill: #f5c518; }
+
+/* Cargando: hojas fantasma, con el contorno discontinuo. */
+.pos-esqueleto { border: 1.5px dashed var(--perf); border-radius: 8px; background: var(--surface-2); }
+
+/* ============================================================
+   VENTAS ABIERTAS — pestañas colgando de la raya, como las hojas de una planilla
+   ============================================================ */
+.pos-ventas-tabs { background: transparent; border-top: 1.5px solid var(--outline); padding: 0 16px 10px; gap: 6px; }
+.pos-venta-tab {
+  margin-top: -1.5px; border: 1.5px solid var(--outline); border-top: 0; border-radius: 0 0 8px 8px; background: var(--slate);
+}
+[data-theme="dark"] .pos-venta-tab { background: var(--surface-2); }
+.pos-venta-tab.on { background: var(--sheet); border-color: var(--outline); box-shadow: inset 0 -4px 0 var(--cta); }
+.pos-venta-tab-btn { font-weight: 700; color: var(--text-2); }
+.pos-venta-tab.on .pos-venta-tab-btn { color: var(--text); }
+.pos-venta-tab-n { background: var(--cta); color: #16244a; border: 1.5px solid var(--outline); border-radius: 6px; font-weight: 800; }
+[data-theme="dark"] .pos-venta-tab-n { color: #0a1129; }
+.pos-venta-tab.duda .pos-venta-tab-btn { color: var(--warning); }
+.pos-venta-tab-nueva { border: 1.5px dashed var(--outline); border-top: 0; border-radius: 0 0 8px 8px; color: var(--text); }
+.pos-ventas-tabs :focus-visible { box-shadow: 0 0 0 3px var(--ring); }
+
+/* ============================================================
+   EL CARRITO ES EL RECIBO
+   Hoja con contorno y su hoja de atrás (drop-shadow: sigue el borde rasgado de abajo),
+   renglones punteados, doble raya sobre el total y la tecla de cobrar.
+   ============================================================ */
+.pos-carrito {
+  position: relative; margin: 16px 16px 25px 2px;
+  background: var(--sheet); border: 1.5px solid var(--outline); border-bottom: 0; border-radius: 8px 8px 0 0;
+  filter: drop-shadow(5px 5px 0 var(--slate));
+}
+.pos-carrito::after {
+  content: ""; position: absolute; left: -1.5px; right: -1.5px; top: 100%; height: 9px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%23ffffff' stroke='%2316244a' stroke-width='1.5' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-x 0 0 / 20px 9px;
+}
+[data-theme="dark"] .pos-carrito::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%231f2f60' stroke='%23848ead' stroke-width='1.5' stroke-linejoin='miter'/%3E%3C/svg%3E");
+}
+.pos-carrito-cab { padding: 14px 12px 12px 18px; border-bottom: 2px dotted var(--perf); }
+.pos-carrito-cab b { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.pos-carrito-cab small { color: var(--text-2); font-weight: 500; }
+.pos-lineas-vacio { color: var(--text-2); }
+.pos-linea { padding: 12px 18px; border-bottom: 2px dotted var(--perf); }
+.pos-linea-info b { font-weight: 700; }
+.pos-linea-importe { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.pos-moneda { font-weight: 700; color: var(--text-2); }
+
+/* Cantidad de la línea: teclas chicas; el número, en un visor claro. */
+.pos-cant .pos-cant-valor { background: var(--surface-2); box-shadow: none; font-weight: 800; }
+.pos-root .pos-cant .pos-quitar { background: transparent; border-color: transparent; box-shadow: none; color: var(--danger); }
+.pos-linea-lista { border-radius: 6px; font-weight: 700; }
+
+.pos-totales { background: transparent; border-top: 2px dashed var(--perf); padding: 14px 18px 18px; }
+.pos-cliente-boton { height: 48px; }
+.pos-cliente-barra {
+  border: 1.5px solid var(--outline); border-radius: 8px; color: var(--text);
+  background: color-mix(in oklab, var(--cta) 16%, var(--sheet));
+}
+.pos-cliente-barra > div > small:first-child { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; color: var(--text); }
+.pos-cliente-barra small { color: var(--text-2); }
+.pos-cliente-barra b { font-weight: 800; }
+.pos-cliente-ficha { border: 1.5px solid var(--outline); border-radius: 8px; }
+
+/* Renglones del recibo: concepto, puntos guía y monto. */
+.pos-total-fila { align-items: baseline; gap: 6px; font-weight: 600; justify-content: flex-start; }
+.pos-total-fila > span:first-child { order: 0; }
+.pos-total-fila::before {
+  content: ""; order: 1; flex: 1; min-width: 12px; align-self: flex-end; margin-bottom: 4px;
+  border-bottom: 2px dotted var(--perf);
+}
+.pos-total-fila > span:last-child { order: 2; }
+.pos-total-fila.pos-total {
+  margin: 10px 0 14px; padding-top: 10px; border-top: 3px double var(--outline);
+  font-size: 30px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.1;
+}
+.pos-total-fila.pos-total::before { margin-bottom: 7px; }
+.pos-resumen .pos-total-fila.pos-total { font-size: 22px; margin: 4px 0 0; padding-top: 8px; }
+
+/* Cobrar: la tecla grande, con su filo más alto. */
+.pos-cobrar { --edge: 4px; height: 64px; font-size: 21px; font-weight: 800; box-shadow: 0 4px 0 var(--outline); margin-bottom: 4px; }
+.pos-cobrar:not(:disabled):active { transform: translateY(4px); box-shadow: 0 0 0 var(--outline); }
+.pos-cobrar-nota { color: var(--text-2); margin-top: 10px; }
+
+/* ============================================================
+   TECLAS — contorno y filo abajo; al pulsar se hunden (sin escala)
+   ============================================================ */
+.pos-root :is(.pos-tecla, .pos-chip, .pos-forma, .pos-billete, .pos-caja, .pos-precio-op, .pos-sel, .pos-recargar) {
+  --edge: 3px;
+  background: var(--sheet); color: var(--text);
+  border: 1.5px solid var(--outline); border-radius: 8px;
+  box-shadow: 0 var(--edge) 0 var(--outline);
+}
+.pos-root .pos-cant button, .pos-root .pos-linea-lista {
+  --edge: 2px;
+  background: var(--sheet); color: var(--text);
+  border: 1.5px solid var(--outline); border-radius: 8px;
+  box-shadow: 0 var(--edge) 0 var(--outline);
+}
+.pos-root :is(.pos-tecla, .pos-chip, .pos-forma, .pos-billete, .pos-caja, .pos-precio-op, .pos-sel, .pos-recargar):disabled,
+.pos-root .pos-cant button:disabled, .pos-root .pos-linea-lista:disabled { box-shadow: none; }
+.pos-root .pos-tecla { font-weight: 700; }
+.pos-root .pos-billete { font-weight: 700; }
+.pos-root .pos-billete.moneda { border-radius: 99px; }
+
+/* Con mouse: el fondo cambia; el contorno no. */
+@media (hover: hover) and (pointer: fine) {
+  .pos-root :is(.pos-tecla, .pos-billete, .pos-forma, .pos-caja, .pos-chip, .pos-precio-op, .pos-sel, .pos-recargar, .pos-cant button, .pos-linea-lista):not(.on):not(.usado):not(.secundaria):not(.pos-tecla-c):not(:disabled):hover {
+    background-color: var(--surface-hover); border-color: var(--outline);
+  }
+  .pos-root .pos-chips-mas:hover { border-color: var(--outline); color: var(--text); background: var(--surface-hover); }
+  .pos-root .pos-producto:not(:disabled):hover { background: var(--surface-2); box-shadow: 3px 3px 0 var(--slate); }
+  .pos-root .pos-producto.en-carrito:not(:disabled):hover { box-shadow: 4px 4px 0 var(--cta); }
+  .pos-root .pos-producto:not(:disabled):not(.en-carrito):hover { border-color: var(--outline); }
+  .pos-root .pos-tecla-limpiar:hover { border-color: var(--outline); }
+}
+
+/* Elegidas: turquesa con texto navy. */
+.pos-root :is(.pos-chip, .pos-forma, .pos-billete).on, .pos-root .pos-billete.usado {
+  background: var(--cta); color: #16244a; border-color: var(--outline);
+}
+[data-theme="dark"] .pos-root :is(.pos-chip, .pos-forma, .pos-billete).on, [data-theme="dark"] .pos-root .pos-billete.usado { color: #0a1129; }
+.pos-root .pos-chip.on span, .pos-root .pos-forma.on small { color: inherit; opacity: 0.75; }
+
+/* Pulsar: la tecla baja lo que mide su filo. */
+.pos-root :is(.pos-tecla, .pos-chip, .pos-forma, .pos-billete, .pos-caja, .pos-precio-op, .pos-sel, .pos-recargar, .pos-cant button, .pos-linea-lista):not(:disabled):active {
+  transform: translateY(var(--edge)); box-shadow: 0 0 0 var(--outline); transition-duration: 40ms;
+}
+.pos-root :is(.pos-tecla, .pos-billete, .pos-forma, .pos-caja, .pos-precio-op, .pos-sel, .pos-recargar, .pos-cant button, .pos-linea-lista, .pos-chip):not(.on):not(.usado):not(.pos-tecla-c):not(.secundaria):not(:disabled):active {
+  background: var(--surface-active); border-color: var(--outline);
+}
+.pos-root .pos-producto:not(:disabled):active {
+  transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--slate); background: var(--sheet); border-color: var(--outline); transition-duration: 40ms;
+}
+.pos-root .pos-producto.en-carrito:not(:disabled):active { box-shadow: 2px 2px 0 var(--cta); }
+.pos-root .pos-tecla:not(:disabled):active:is(.pos-tecla-limpiar) { background: #ddb00f; }
+
+/* El teclado: la tecla C (amarilla) y las que no son cifras. */
+.pos-root .pos-tecla.secundaria { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); font-weight: 600; }
+.pos-root .pos-tecla.secundaria:not(:disabled):active { transform: none; }
+.pos-root .pos-tecla.pos-tecla-c { background: #f5c518; border-color: var(--outline); color: #2b2100; font-weight: 800; }
+.pos-teclado-monto { gap: 10px; }
+
+/* Foco de teclado */
+.pos-root :where(.pos-tecla, .pos-chip, .pos-chips-mas, .pos-forma, .pos-billete, .pos-caja, .pos-producto, .pos-cant button,
+  .pos-vistas button, .pos-conteo-fila, .pos-producto-menos, .pos-producto-quitar, .pos-billete-menos, .pos-linea-lista):focus-visible {
+  outline: 3px solid var(--cta); outline-offset: 2px;
+}
+.pos-root .pos-recargar:focus-visible, .pos-root .pos-sel:focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; border-color: var(--outline); box-shadow: 0 var(--edge) 0 var(--outline); }
+
+/* ============================================================
+   DIÁLOGOS — hojas sobre el velo navy
+   ============================================================ */
+.pos-overlay { background: rgba(22, 36, 74, 0.58); }
+.pos-modal {
+  background: var(--sheet); border: 1.5px solid var(--outline); border-radius: 10px;
+  box-shadow: 7px 7px 0 var(--slate); padding: 22px;
+}
+.pos-confirmar-capa { background: rgba(22, 36, 74, 0.42); border-radius: 10px; }
+.pos-modal-cab small { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.pos-modal-cab b { font-weight: 800; letter-spacing: -0.015em; }
+.pos-cobro-total { font-weight: 800; }
+.pos-modal-cab .pos-cobro-cliente { font-weight: 600; }
+
+/* Visores: pantallas navy con las cifras en blanco (la caja registradora). */
+.pos-campo-monto, .pos-cantidad-visor {
+  background: var(--frame); color: #fff; border: 1.5px solid var(--outline); border-radius: 8px;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.pos-campo-monto small { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: #9fb0d6; }
+.pos-campo-monto b { color: #fff; font-weight: 700; }
+.pos-campo-monto b.vacio, .pos-cantidad-visor.vacio { color: #8fa2cc; }
+.pos-cantidad-visor { font-weight: 700; }
+.pos-cantidad-ayuda { color: var(--text-2); }
+
+/* Devuelta: un sello con su color (verde exacto, amarillo devuelta, rojo falta). */
+.pos-devuelta { border: 1.5px solid currentColor; border-radius: 8px; }
+.pos-devuelta small { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 700; }
+.pos-devuelta b { font-weight: 800; }
+
+/* Formas de pago y billetes */
+.pos-forma { font-weight: 700; }
+.pos-forma small { font-weight: 600; color: var(--text-2); }
+.pos-precio-op b { font-weight: 800; }
+.pos-cobro-ok, .pos-cobro-mal, .pos-cobro-duda { border: 1.5px solid currentColor; }
+.pos-cobro-estado > b { font-weight: 800; letter-spacing: -0.015em; }
+.pos-resumen { border-block: 2px dotted var(--perf); }
+.pos-resumen-pago { border-top: 2px dotted var(--perf); font-weight: 700; }
+
+/* ============================================================
+   CIERRE DE TURNO Y VENTAS DEL DÍA
+   ============================================================ */
+.pos-conteo-fila { border: 1.5px solid color-mix(in oklab, var(--outline) 45%, transparent); border-radius: 6px; }
+.pos-conteo-fila.on { border-color: var(--outline); background: color-mix(in oklab, var(--cta) 22%, var(--sheet)); box-shadow: none; }
+.pos-conteo-den { font-weight: 700; }
+.pos-conteo-total { border: 1.5px solid var(--outline); border-radius: 8px; background: var(--surface-2); }
+.pos-conteo-total b { font-weight: 800; }
+.pos-cierre-cifras div, .pos-dia-resumen > div {
+  border: 1.5px solid color-mix(in oklab, var(--outline) 45%, transparent); border-radius: 6px; background: var(--sheet);
+}
+.pos-cierre-cifras small { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.pos-dia-resumen small { font-weight: 600; }
+.pos-dia-resumen .pos-dia-total { border-color: var(--outline); background: color-mix(in oklab, var(--cta) 22%, var(--sheet)); }
+.pos-dia-resumen b { font-weight: 800; }
+.pos-ventas-turno { border: 1.5px solid var(--outline); border-radius: 8px; }
+.pos-venta-fila { border-bottom: 2px dotted var(--perf); }
+.pos-venta-fila:last-child { border-bottom: 0; }
+.pos-etiqueta-cf { background: transparent; color: var(--text); border: 1.5px solid currentColor; border-radius: 4px; font-weight: 800; }
+.pos-nota { border: 1.5px solid color-mix(in oklab, var(--outline) 45%, transparent); border-radius: 6px; background: var(--sheet); }
+.pos-root .pos-nota:focus { outline: 0; border-color: var(--outline); box-shadow: 0 0 0 3px var(--ring); }
+
+/* ============================================================
+   PANTALLA ANGOSTA — el recibo baja debajo de los productos
+   ============================================================ */
+@media (max-width: 900px) {
+  .pos-catalogo { padding-top: 12px; gap: 12px; }
+  .pos-root .pos-carrito { margin: 4px 12px 20px; border-left: 1.5px solid var(--outline); border-top: 1.5px solid var(--outline); }
+}
+@media (max-width: 520px) {
+  .pos-panel { padding: 22px 18px; }
+}
+
+/* ============================================================
+   ALTURAS BAJAS — portátiles de 1366×768 y 1280×720
+   Con la barra del navegador la ventana mide ~620–700px y el diseño de 800px de alto no entra: el diálogo
+   de cobro se salía por abajo y el botón de cobrar quedaba fuera de la pantalla, y el recibo dejaba una o
+   dos líneas visibles. Tres tramos, de mayor a menor (cada uno pisa al anterior). Solo cambian tamaños:
+   nada se mueve; solo en el último desaparecen los atajos (F9, F2, F3) de las formas de pago.
+   Se miden sobre la pantalla de venta (container "venta", .pos-root.en-venta) y no sobre la ventana: con el
+   tamaño del POS en 120 % (A+) la pantalla efectiva es más baja y los tramos ya cuentan con eso.
+   Lo del PIN ya lo hace pos.css (max-height: 700px).
+   ============================================================ */
+@container venta (max-height: 760px) {
+  .pos-root .pos-barra { height: 52px; }
+  .pos-catalogo { gap: 10px; padding: 12px 14px 0; }
+  .pos-buscador input { height: 46px; font-size: 16px; }
+  .pos-vistas, .pos-sel { height: 46px; }
+  .pos-recargar { width: 46px; height: 46px; }
+  .pos-vistas button { width: 42px; }
+  .pos-sel-ic { width: 30px; height: 30px; }
+  .pos-chip, .pos-chips-mas { height: 38px; padding: 0 13px; font-size: 14px; }
+  .pos-grilla { gap: 12px 16px; padding: 10px 10px 14px; }
+  .vista-tarjetas .pos-ini { width: 62%; }
+  .pos-ventas-tabs { padding: 0 14px 8px; }
+  .pos-venta-tab-btn, .pos-venta-tab-cerrar { height: 38px; }
+  .pos-venta-tab-nueva { width: 38px; height: 38px; }
+  .pos-carrito { margin: 10px 14px 22px 2px; }
+  .pos-carrito-cab { padding: 10px 10px 8px 16px; }
+  .pos-carrito-cab b { font-size: 18px; }
+  .pos-carrito-cab .btn { height: 38px; }
+  .pos-linea { padding: 8px 16px; }
+  .pos-cant button { height: 38px; min-width: 38px; }
+  .pos-linea-lista { height: 30px; }
+  .pos-totales { padding: 10px 16px 12px; }
+  .pos-cliente-boton { height: 40px; margin-bottom: 8px; }
+  .pos-total-fila.pos-total { font-size: 26px; margin: 8px 0 10px; padding-top: 8px; }
+  .pos-cobrar { height: 54px; font-size: 19px; }
+  .pos-cobrar-nota { margin-top: 6px; }
+  /* Diálogos */
+  .pos-overlay { padding: 10px; }
+  .pos-modal { padding: 16px 18px; max-height: calc(100dvh - 20px); }
+  .pos-modal-cab { margin-bottom: 8px; }
+  .pos-cobro-total { font-size: 26px !important; }
+  .pos-formas { margin-bottom: 10px; }
+  .pos-forma { min-height: 58px; }
+  .pos-efectivo { gap: 14px; }
+  .pos-campo-monto { padding: 7px 12px; }
+  .pos-campo-monto b { font-size: 22px; }
+  .pos-billetes { gap: 10px 14px; margin: 12px 0 8px; }
+  .pos-monedas { gap: 10px 14px; }
+  .pos-billete { height: 40px; }
+  .pos-billete.moneda { height: 34px; }
+  .pos-devuelta { padding: 7px 12px; }
+  .pos-devuelta b { font-size: 22px; }
+  .pos-devuelta.grande { padding: 10px; }
+  .pos-devuelta.grande b { font-size: 32px; }
+  .pos-teclado-monto { gap: 8px; }
+  .pos-teclado-monto .pos-tecla { height: 46px; font-size: 20px; }
+  .pos-modal-pie { margin-top: 10px; }
+  .pos-boton-grande { height: 46px; font-size: 16px; }
+  .pos-cantidad-visor { height: 52px; font-size: 28px; }
+  .pos-cantidad-ayuda { min-height: 22px; padding: 4px 2px; }
+  .pos-precio-op { min-height: 52px; }
+  .pos-conteo-fila { min-height: 38px; }
+  .pos-cobro-estado { gap: 8px; }
+}
+@container venta (max-height: 640px) {
+  .pos-root .pos-barra { height: 48px; }
+  .pos-catalogo { gap: 8px; padding: 10px 12px 0; }
+  .pos-buscador input { height: 42px; }
+  .pos-vistas, .pos-sel { height: 42px; }
+  .pos-recargar { width: 42px; height: 42px; }
+  .pos-vistas button { width: 38px; }
+  .pos-sel-ic { width: 26px; height: 26px; }
+  .pos-chip, .pos-chips-mas { height: 34px; padding: 0 11px; }
+  .pos-grilla { gap: 10px 14px; padding: 9px 9px 12px; }
+  .vista-tarjetas .pos-ini { width: 52%; }
+  .pos-venta-tab-btn, .pos-venta-tab-cerrar { height: 34px; }
+  .pos-venta-tab-nueva { width: 34px; height: 34px; }
+  .pos-carrito { margin: 8px 12px 20px 2px; }
+  .pos-carrito-cab { padding: 8px 8px 6px 14px; }
+  .pos-carrito-cab .btn { height: 34px; }
+  .pos-linea { padding: 6px 14px; }
+  .pos-cant button { height: 34px; min-width: 34px; }
+  .pos-totales { padding: 8px 14px 10px; }
+  .pos-cliente-boton { height: 36px; margin-bottom: 6px; }
+  .pos-total-fila.pos-total { font-size: 24px; margin: 6px 0 8px; padding-top: 6px; }
+  .pos-cobrar { height: 48px; font-size: 18px; }
+  .pos-cobrar-nota { margin-top: 4px; font-size: 11px; }
+  /* Diálogos */
+  .pos-modal { padding: 12px 14px; }
+  .pos-cobro-total { font-size: 24px !important; }
+  .pos-formas { margin-bottom: 8px; }
+  .pos-forma { min-height: 50px; gap: 2px; }
+  .pos-forma small { display: none; }
+  .pos-billetes { gap: 8px 12px; margin: 10px 0 6px; }
+  .pos-monedas { gap: 8px 12px; }
+  .pos-billete { height: 36px; }
+  .pos-billete.moneda { height: 30px; }
+  .pos-campo-monto b, .pos-devuelta b { font-size: 20px; }
+  .pos-teclado-monto { gap: 6px; }
+  .pos-teclado-monto .pos-tecla { height: 40px; font-size: 18px; }
+  .pos-boton-grande { height: 42px; }
+  .pos-cantidad-visor { height: 46px; font-size: 24px; }
+  .pos-precio-op { min-height: 46px; }
+}
+/* Ventana angosta y baja (un monitor de 800×600): apilar el recibo debajo de los productos dejaba 35px para ellos
+   y ninguna para las líneas de la venta. Ahí van lado a lado, con el recibo más angosto. Apilado queda solo en
+   vertical (una tableta de pie), que sí tiene alto. */
+@media (max-width: 900px) and (max-height: 700px) and (orientation: landscape) {
+  .pos-venta { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: none; }
+  .pos-root .pos-carrito { max-height: none; margin: 8px 10px 20px 2px; }
+}
