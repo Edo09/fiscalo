@@ -1,23 +1,16 @@
 /* ============================================================
    FISCALPOINT EXPRESS — Login
-   La marca de FiscalPoint (la del logo: nube azul tinta y un documento con la esquina doblada) y, encima, la hoja del formulario.
-   Teléfono: una franja de marca arriba (el logo y el nombre) y la hoja debajo, subida sobre la franja con la esquina de arriba a la derecha doblada, como
-   el documento del logo. Pegada arriba y no centrada en vertical: con el teclado abierto el alto visible baja a unos 480px y el «Entrar» tiene que seguir a
+   La marca de FiscalPoint (la del logo: una pila de hojas, la "P" turquesa y el punto dorado) y, encima, la hoja del formulario.
+   Teléfono: una franja navy arriba (el logo y el nombre) y la hoja debajo, subida sobre la franja con la esquina de arriba a la derecha doblada, como
+   el recibo del logo. Pegada arriba y no centrada en vertical: con el teclado abierto el alto visible baja a unos 480px y el «Entrar» tiene que seguir a
    la vista. Desde 900px: dos columnas, el panel de marca (titular, texto y tres ventajas) y, a la derecha, la hoja como una tarjeta. La franja y el panel
    son el mismo elemento (.login__marca).
+   El marco es el navy de la marca en los dos temas (--frame): los textos de encima son los --on-frame de tokens.css, cuyo contraste vigila tokens.test.ts.
    ============================================================ */
 
-/* La marca es azul tinta en los dos temas, como el panel de la app completa: sus colores no cambian con el tema y por eso viven aquí y no en tokens.css.
-   Los textos sobre ella dan 4.5:1 o más sobre el tramo más claro del fondo (--marca-brillo): lo vigila tests/login-marca.test.ts. */
 .login {
-  --marca-brillo: #1c4487;
-  --marca-texto: #ffffff;
-  --marca-texto-2: #b4bfd6;
-  --marca-texto-3: #d7e0f1;
-  --marca-cian: #5cc8f6;
-  --marca-borde: rgba(255, 255, 255, 0.18);
   --pliegue: 28px; /* el lado de la esquina doblada de la hoja; la franja se mete bajo la hoja otro tanto */
-
+  --tras-la-hoja: var(--frame); /* lo que se ve por el recorte de la esquina doblada: la franja */
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -32,10 +25,8 @@
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   padding-bottom: calc(var(--pliegue) + var(--sp-5));
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  color: var(--marca-texto);
-  background:
-    radial-gradient(120% 160% at 6% 0%, var(--marca-brillo) 0%, transparent 60%),
-    linear-gradient(155deg, #11162a 0%, #0c1020 60%, #090c18 100%);
+  background: var(--frame);
+  color: var(--on-frame);
 }
 
 .login__firma {
@@ -49,19 +40,19 @@
   margin: 0 auto;
 }
 
-/* El logo ya trae su baldosa blanca (icons/mark.svg): sobre el azul tinta se lee a cualquier tamaño. */
+/* El logo ya trae su baldosa blanca (icons/mark.svg), con la hoja de atrás asomando como en el logo de la barra lateral de la app completa. */
 .login__logo {
   display: block;
   flex: none;
   width: 52px;
   height: 52px;
   border-radius: 13px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 3px 3px 0 var(--slate);
 }
 
-/* «FiscalPoint.»: el punto va en el cian del borde del documento del logo. */
+/* «FiscalPoint.»: el punto va en el turquesa de la "P" del logo. */
 .login__nombre {
-  color: var(--marca-texto);
+  color: var(--on-frame);
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
@@ -70,18 +61,17 @@
 }
 
 .login__punto {
-  color: var(--marca-cian);
+  color: var(--cta);
   font-weight: 900;
 }
 
 .login__edicion {
   padding: 3px 10px;
-  border: 1px solid var(--marca-borde);
-  border-radius: var(--r-full);
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--marca-texto-3);
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-radius: var(--r-xs);
+  color: var(--on-frame);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;
 }
 
@@ -90,8 +80,8 @@
   display: none;
 }
 
-/* ---- La hoja: sube sobre la franja. El recorte quita el triángulo de arriba a la derecha (se ve lo que hay detrás: la franja) y el ::after dibuja la
-   solapa doblada en el triángulo que queda, con su sombra sobre el papel. ---- */
+/* ---- La hoja: sube sobre la franja, con su contorno navy. La esquina de arriba a la derecha está doblada: el ::after es un cuadrado con dos mitades (arriba a la
+   derecha, lo que hay detrás de la hoja, que se ve por el recorte; abajo a la izquierda, la solapa doblada) y el contorno de la solapa en sus dos lados. ---- */
 .login__hoja {
   position: relative;
   display: flex;
@@ -102,20 +92,22 @@
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   padding-bottom: calc(var(--sp-6) + var(--safe-b));
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  border: var(--hoja-borde);
+  border-bottom: 0;
   border-radius: var(--r-xl) 0 0 0;
-  background: var(--surface);
-  clip-path: polygon(0 0, calc(100% - var(--pliegue)) 0, 100% var(--pliegue), 100% 100%, 0 100%);
+  background: var(--sheet);
 }
 
 .login__hoja::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -1.5px;
+  right: -1.5px;
   width: var(--pliegue);
   height: var(--pliegue);
-  background: rgba(40, 161, 219, 0.3); /* el cian del borde del documento del logo, translúcido: queda claro sobre la hoja blanca y azulado sobre la oscura */
-  box-shadow: -2px 2px 5px rgba(15, 20, 40, 0.22);
+  border-bottom: var(--hoja-borde);
+  border-left: var(--hoja-borde);
+  background: linear-gradient(to top right, var(--surface-active) 50%, var(--tras-la-hoja) 50%);
   pointer-events: none;
 }
 
@@ -134,7 +126,7 @@
   color: var(--text);
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -185,7 +177,7 @@
 .login__hoja input:-webkit-autofill,
 .login__hoja input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--text);
-  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--sheet) inset;
   caret-color: var(--text);
 }
 
@@ -193,7 +185,7 @@
 @media (min-width: 900px) {
   .login {
     --pliegue: 32px;
-
+    --tras-la-hoja: var(--desk); /* ya no sube sobre la franja: detrás de la tarjeta está el escritorio */
     display: grid;
     grid-template-columns: 1.05fr 1fr;
     background: var(--bg);
@@ -204,21 +196,6 @@
     flex-direction: column;
     overflow: hidden;
     padding: 44px clamp(40px, 5vw, 72px);
-  }
-
-  /* El resplandor del acento abajo a la derecha, como en el panel de la app completa (sin su cuadrícula: el CSS de Express tiene presupuesto). */
-  .login__marca::after {
-    content: "";
-    position: absolute;
-    right: -140px;
-    bottom: -160px;
-    width: 460px;
-    height: 460px;
-    border-radius: var(--r-full);
-    background: radial-gradient(circle, rgba(42, 111, 219, 0.6) 0%, transparent 70%);
-    filter: blur(8px);
-    opacity: 0.5;
-    pointer-events: none;
   }
 
   .login__firma {
@@ -248,18 +225,18 @@
 
   .login__titular {
     margin: 0;
-    color: var(--marca-texto);
+    color: var(--on-frame);
     font-family: var(--font-display);
     font-size: clamp(30px, 3.2vw, 40px);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.022em;
+    line-height: 1.08;
     text-wrap: balance;
   }
 
   .login__texto {
     margin: 14px 0 28px;
-    color: var(--marca-texto-2);
+    color: var(--on-frame-2);
     font-size: 16px;
     line-height: 1.55;
   }
@@ -277,17 +254,17 @@
     display: flex;
     align-items: center;
     gap: var(--sp-3);
-    color: var(--marca-texto-3);
+    color: var(--on-frame-2);
     font-size: 15px;
     line-height: 1.35;
   }
 
   .login__ventajas .icono {
     flex: none;
-    color: var(--marca-cian);
+    color: var(--cta);
   }
 
-  /* La hoja ya no sube sobre nada: es una tarjeta en la columna de la derecha, con las esquinas redondas y la de arriba a la derecha doblada. */
+  /* La hoja ya no sube sobre nada: es una tarjeta en la columna de la derecha, con las esquinas redondas, la de arriba a la derecha doblada y su hoja de atrás. */
   .login__hoja {
     grid-column: 2;
     align-self: center;
@@ -296,8 +273,9 @@
     max-width: 440px;
     margin: 32px 0;
     padding: 36px 32px 28px;
-    border: 1px solid var(--border);
+    border-bottom: var(--hoja-borde);
     border-radius: var(--r-xl) 0 var(--r-xl) var(--r-xl);
+    box-shadow: 6px 6px 0 var(--slate);
   }
 
   .login__titulo {

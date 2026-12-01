@@ -14,7 +14,7 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--r-lg);
-  background: var(--neutral-soft);
+  background: var(--surface-active); /* --neutral-soft casi no se distingue del escritorio */
 }
 
 /* El brillo es --surface: más claro que el gris en el tema claro, más oscuro en el oscuro; en los dos se nota la franja que pasa. */

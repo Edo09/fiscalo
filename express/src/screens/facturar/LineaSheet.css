@@ -40,15 +40,13 @@
   min-height: var(--tap-lg);
   margin: 0;
   padding: 0 var(--sp-4);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--text-3);
   border-radius: var(--r-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .ls__unidad:active {
@@ -98,8 +96,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .ls__opcion[aria-pressed="true"] {

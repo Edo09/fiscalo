@@ -4,16 +4,18 @@
    --neutral-soft.
    ============================================================ */
 
-/* `min-height` y no `height`: si el texto crece por la letra del sistema, el chip crece con él y no lo corta. Una sola línea: el texto no se parte. */
+/* `min-height` y no `height`: si el texto crece por la letra del sistema, el chip crece con él y no lo corta. Una sola línea: el texto no se parte. Como las
+   etiquetas de la app completa: contorno de 1.5px en el color pleno del tono (la marca no deja un estado solo en color de relleno) y esquinas de 5px. */
 .chip-estado {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
   min-height: 28px;
   padding: 2px var(--sp-3) 2px var(--sp-2);
-  border-radius: var(--r-full);
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-xs);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -33,10 +35,10 @@
   color: var(--danger-text);
 }
 
-/* --info-soft es el mismo color que --accent-soft, y --accent-text sobre él es una de las parejas que vigila tokens.test.ts. */
+/* --info sobre --info-soft: una de las parejas que vigila tokens.test.ts (5.7:1 en el claro, 4.5:1 en el oscuro). */
 .chip-estado--info {
   background: var(--info-soft);
-  color: var(--accent-text);
+  color: var(--info);
 }
 
 .chip-estado--neutral {

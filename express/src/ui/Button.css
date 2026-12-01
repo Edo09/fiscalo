@@ -1,6 +1,8 @@
 /* ============================================================
    FISCALPOINT EXPRESS — Button
-   Primario 52px (--tap-lg), los demás 48px (--tap). Rótulo 16/600, radio 14.
+   Primario 52px (--tap-lg), los demás 48px (--tap). Rótulo 16/700, radio 8 (--r-md).
+   Las teclas de la marca: contorno navy de 1.5px y un filo de 2px debajo que se hunde al pulsar (translateY). El primario es el turquesa del logo (--cta)
+   con texto navy; el secundario, una hoja blanca; el de texto no lleva contorno ni filo.
    ============================================================ */
 
 /* `min-height` y no `height`: con la letra del sistema al 200% el rótulo crece y el botón con él. El borde existe en todas las variantes (transparente
@@ -15,20 +17,18 @@
   min-height: var(--tap);
   margin: 0;
   padding: var(--sp-2) var(--sp-4);
-  border: 1px solid transparent;
-  border-radius: var(--r-lg);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--text);
   font-family: inherit;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: transform var(--mov-rapido);
+  transition: transform 60ms, box-shadow 60ms;
 }
 
 /* El anillo de foco es el de base.css; aquí solo se separa del relleno para que no se funda con él (sobre el botón de acento, el anillo de acento
@@ -50,30 +50,34 @@
 }
 
 /* ---- Variantes ---- */
+/* --on-cta (navy) sobre --cta: más de 6:1 en los dos temas. */
 .boton--primario {
   min-height: var(--tap-lg);
   padding-right: var(--sp-5);
   padding-left: var(--sp-5);
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--sh-xs);
+  border-color: var(--outline);
+  background: var(--cta);
+  color: var(--on-cta);
+  box-shadow: var(--tecla-filo);
 }
 
 .boton--secundario {
   padding-right: var(--sp-5);
   padding-left: var(--sp-5);
-  border-color: var(--border-strong);
-  background: var(--surface);
+  border-color: var(--outline);
+  background: var(--sheet);
   color: var(--text);
-  box-shadow: var(--sh-xs);
+  box-shadow: var(--tecla-filo);
 }
 
 /* --on-accent sobre --danger: 4.57:1 en el claro y 6.87:1 en el oscuro. */
 .boton--peligro {
   padding-right: var(--sp-5);
   padding-left: var(--sp-5);
+  border-color: var(--outline);
   background: var(--danger);
   color: var(--on-accent);
+  box-shadow: var(--tecla-filo);
 }
 
 .boton--texto {
@@ -84,11 +88,10 @@
 /* ---- Sobre el puntero fino (ratón): en un teléfono el :hover se queda pegado tras el toque ---- */
 @media (hover: hover) and (pointer: fine) {
   .boton--primario:hover:not(:disabled):not([aria-busy="true"]) {
-    background: var(--accent-hover);
+    background: var(--cta-hover);
   }
 
   .boton--secundario:hover:not(:disabled):not([aria-busy="true"]) {
-    border-color: var(--text-3);
     background: var(--surface-hover);
   }
 
@@ -103,11 +106,17 @@
 
 /* ---- Pulsado: después del :hover, para que gane cuando el puntero está encima ---- */
 .boton:active:not(:disabled):not([aria-busy="true"]) {
-  transform: scale(0.98);
+  box-shadow: 0 0 0 var(--outline);
+  transform: translateY(2px);
+}
+
+/* El de texto no tiene filo: no se hunde. */
+.boton--texto:active:not(:disabled):not([aria-busy="true"]) {
+  transform: none;
 }
 
 .boton--primario:active:not(:disabled):not([aria-busy="true"]) {
-  background: var(--accent-active);
+  background: var(--cta);
 }
 
 .boton--secundario:active:not(:disabled):not([aria-busy="true"]),

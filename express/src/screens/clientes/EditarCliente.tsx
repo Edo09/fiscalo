@@ -122,12 +122,12 @@ export function EditarCliente(p: { ficha: FichaCliente; foco?: 'rnc'; onCerrar()
             error={ver('correo')}
           />
           <TextField etiqueta="Dirección" valor={f.direccion} onCambio={(v) => poner('direccion', v)} autoComplete="street-address" enterkeyhint="done" error={ver('direccion')} />
-          <button type="button" className="plegable" aria-expanded={condiciones} onClick={() => setCondiciones((a) => !a)}>
+          <button type="button" className="cliente-plegable" aria-expanded={condiciones} onClick={() => setCondiciones((a) => !a)}>
             <Icon name={condiciones ? 'chevron-down' : 'chevron-right'} />
             Condiciones comerciales
           </button>
           {condiciones && (
-            <div className="plegable__cuerpo">
+            <div className="cliente-plegable__cuerpo">
               <NumericField etiqueta="Descuento (%)" decimales={2} valor={f.descuento} onCambio={(v) => poner('descuento', v)} autoComplete="off" enterkeyhint="done" error={ver('descuento')} />
               <Interruptor etiqueta="Permitir crédito" ayuda="Si lo apagas, solo se le factura de contado." activo={f.permiteCredito} onCambio={(v) => poner('permiteCredito', v)} />
             </div>

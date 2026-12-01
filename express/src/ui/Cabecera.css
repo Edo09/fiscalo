@@ -5,7 +5,9 @@
    (el «Volver» de la izquierda, el de actualizar de la derecha) deja su icono casi a la altura del margen de 16px.
    ============================================================ */
 
-/* La línea de abajo es una sombra interior y no un borde: los botones de 48px ya llenan el alto, y con un borde de 1px la cabecera mediría 49. */
+/* El marco navy de la marca (el de la barra superior de la app completa): sin raya de abajo, porque debajo viene el escritorio. Las dos esquinas de arriba del
+   escritorio salen redondeadas con un cuarto de círculo navy a cada lado (`::after`, colgando de la cabecera: se queda pegada al desplazar). Dentro, los tokens
+   de texto pasan a los de sobre el marco. */
 .cabecera {
   position: sticky;
   top: 0;
@@ -15,37 +17,69 @@
   gap: var(--sp-2);
   min-height: calc(var(--top-h) + env(safe-area-inset-top, 0px));
   padding: env(safe-area-inset-top, 0px) var(--sp-2) 0 var(--gutter);
-  background: var(--bg);
-  box-shadow: inset 0 -1px 0 var(--border);
+  background: var(--frame);
+  color: var(--on-frame);
+}
+
+.cabecera::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 14px;
+  background:
+    radial-gradient(circle at 100% 100%, #0000 13.5px, var(--frame) 14px) left top / 14px 14px no-repeat,
+    radial-gradient(circle at 0 100%, #0000 13.5px, var(--frame) 14px) right top / 14px 14px no-repeat;
+  pointer-events: none;
 }
 
 /* Con «Volver», su caja de 48px arranca a 8px del borde: se le quita al margen izquierdo la diferencia con el margen de 16px. */
-.cabecera__atras {
+/* El botón redondo de 48px de la cabecera: Volver, actualizar (Facturas), salir del asistente (Paso) y cerrar el selector (FullScreenPicker). Icono claro sobre el navy, con
+   un velo blanco al pulsar. Es uno solo porque el presupuesto del CSS es un total y repetirlo en cuatro archivos lo pagaba cuatro veces. */
+.cabecera__atras,
+.facturas__refrescar,
+.paso__salir,
+.selector__cerrar {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: var(--tap);
   height: var(--tap);
-  margin: 0 0 0 calc(var(--sp-2) - var(--gutter));
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
-  color: var(--text);
+  color: var(--on-frame);
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
-.cabecera__atras:active {
-  background: var(--surface-active);
+/* Con «Volver», su caja de 48px arranca a 8px del borde: se le quita al margen izquierdo la diferencia con el margen de 16px. */
+.cabecera__atras {
+  margin: 0 0 0 calc(var(--sp-2) - var(--gutter));
+}
+
+.cabecera__atras:active,
+.facturas__refrescar:active,
+.paso__salir:active,
+.selector__cerrar:active {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .cabecera__atras:hover {
-    background: var(--surface-hover);
+  .cabecera__atras:hover,
+  .facturas__refrescar:hover,
+  .paso__salir:hover,
+  .selector__cerrar:hover {
+    background: rgba(255, 255, 255, 0.1);
   }
+}
+
+/* Sobre el navy el anillo de foco del acento casi no se ve: blanco, como en la barra superior de la app completa. */
+.cabecera :focus {
+  outline-color: #ffffff;
 }
 
 /* Una línea: si el título no cabe se corta con puntos suspensivos y no empuja ni baja lo de la derecha. */
@@ -54,10 +88,11 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: var(--text);
+  color: var(--on-frame);
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;

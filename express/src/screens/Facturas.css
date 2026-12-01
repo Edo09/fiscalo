@@ -16,33 +16,6 @@
 /* ---- Cabecera: actualizar, verificar y el ambiente ---- */
 
 /* El botón de actualizar: 48x48, redondo, con el icono centrado. Mientras se pide algo, el icono gira (solo `transform`; con movimiento reducido, base.css lo deja quieto). */
-.facturas__refrescar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-full);
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.facturas__refrescar:active {
-  background: var(--surface-active);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .facturas__refrescar:hover {
-    background: var(--surface-hover);
-  }
-}
 
 .facturas__refrescar--girando .icono {
   animation: facturas-giro 0.9s linear infinite;
@@ -58,18 +31,20 @@
    quepa en 320px. Dos clases para ganarle a `.boton`, que se carga antes. */
 .facturas__verificar.boton {
   padding: 0 var(--sp-2);
+  color: var(--cta); /* sobre el navy de la cabecera: el turquesa del logo */
   font-size: 14px;
 }
 
-/* La etiqueta del ambiente (solo cuando no es producción): color, texto y borde, nunca solo color. --warning-text sobre --warning-soft: 4.5:1 en los dos temas. */
+/* La etiqueta del ambiente (solo cuando no es producción), sobre el navy de la cabecera: el dorado del logo (--point) en contorno y en letra, nunca solo color.
+   --point sobre --frame: más de 5:1 en los dos temas. */
 .facturas__ambiente {
   display: inline-flex;
   flex: none;
   align-items: center;
   min-height: 24px;
   padding: 0 var(--sp-2);
-  border: 1px solid transparent;
-  border-radius: var(--r-full);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-xs);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -78,16 +53,16 @@
 }
 
 .facturas__ambiente--warn {
-  border-color: var(--warning);
-  background: var(--warning-soft);
-  color: var(--warning-text);
+  border-color: var(--point);
+  background: transparent;
+  color: var(--point);
 }
 
 /* ---- Los tiles: dos columnas iguales ---- */
 .tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 /* Cargando, el sitio ya está guardado: el esqueleto no se dibuja en los primeros 150 ms y, sin esto, la sección mediría cero y la lista de abajo bajaría 96px al aparecer el tile. */
@@ -97,22 +72,36 @@
 
 /* `min-height` y no `height`: con la letra del sistema al 200% el tile crece. El mismo alto que el esqueleto (ALTO_DEL_TILE, Tiles.tsx). `min-width: 0` para que una cifra larga
    no ensanche la columna. */
+/* Un recibo, como los indicadores de la app completa: hoja con contorno, sin borde abajo, y en su lugar el borde rasgado (--rasgado) con la hoja de atrás asomando. La
+   sombra va con filter y no con box-shadow para seguir los dientes. El margin-bottom deja sitio a los dientes (8px). */
 .tile {
+  position: relative;
   min-width: 0;
   min-height: 96px;
-  padding: var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--sh-xs);
+  margin-bottom: 8px;
+  padding: var(--sp-3) var(--sp-3) calc(var(--sp-3) + 2px);
+  border: var(--hoja-borde);
+  border-bottom: 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: var(--sheet);
+  filter: drop-shadow(3px 3px 0 var(--slate));
+}
+
+.tile::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: -1.5px;
+  left: -1.5px;
+  height: 8px;
+  background: var(--rasgado) repeat-x 0 0 / 18px 8px;
 }
 
 .tile__rotulo {
   margin: 0;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
   line-height: 1.3;
 }
 
@@ -123,7 +112,8 @@
   color: var(--text);
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -164,16 +154,14 @@
   min-height: var(--tap);
   margin: 0;
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid transparent;
-  border-radius: var(--r-lg);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-md);
   font-family: inherit;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .alerta--danger {
@@ -188,11 +176,11 @@
   color: var(--warning-text);
 }
 
-/* --accent-text sobre --info-soft (el mismo color que --accent-soft): una de las parejas que vigila tokens.test.ts. */
+/* --info sobre --info-soft: una de las parejas que vigila tokens.test.ts. */
 .alerta--info {
   border-color: var(--info);
   background: var(--info-soft);
-  color: var(--accent-text);
+  color: var(--info);
 }
 
 .alerta:active {
@@ -252,9 +240,9 @@
   gap: var(--sp-1);
   min-height: var(--tap);
   padding: 0 var(--sp-4);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--text-3);
   border-radius: var(--r-full);
-  background: var(--surface);
+  background: var(--sheet);
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
@@ -263,12 +251,11 @@
   cursor: pointer;
 }
 
-/* El elegido: fondo suave, borde y texto de acento (--accent-text sobre --accent-soft: más de 4.5:1 en los dos temas), un aro más por dentro y la marca de verificación. */
+/* El elegido: la tecla turquesa del logo con su contorno navy (--on-cta sobre --cta: más de 6:1 en los dos temas) y la marca de verificación. */
 .chip__radio:checked + .chip__etiqueta {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent-text);
+  border-color: var(--outline);
+  background: var(--cta);
+  color: var(--on-cta);
   font-weight: 700;
 }
 
@@ -300,7 +287,7 @@
 .tarjetas {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -312,18 +299,13 @@
   width: 100%;
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--sh-xs);
   color: var(--text);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
+/* Pulsada, la hoja se asienta sobre la de atrás: se corre 2px y la sombra se achica. */
 .tarjeta:active {
   background: var(--surface-active);
 }
@@ -343,7 +325,7 @@
 .tarjeta__cliente {
   display: block;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -405,11 +387,9 @@
   align-items: center;
   min-height: 22px;
   padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
   background: var(--neutral-soft);
   color: var(--text-2);
   font-size: 12px;
-  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
 }

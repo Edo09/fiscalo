@@ -152,8 +152,8 @@ test('index.html', () => {
   assert.deepEqual(
     meta('theme-color').map((m) => [atributo(m, 'content'), atributo(m, 'media')]),
     [
-      ['#f7f8fa', '(prefers-color-scheme: light)'],
-      ['#24272d', '(prefers-color-scheme: dark)'],
+      ['#16244a', '(prefers-color-scheme: light)'], // el marco navy de la marca (--frame): la cabecera y la barra de abajo
+      ['#070c1f', '(prefers-color-scheme: dark)'], // y su versión oscura
     ],
   )
   assert.ok(etiquetas('link').some((l) => atributo(l, 'rel') === 'apple-touch-icon' && atributo(l, 'href') === '/icons/apple-touch-icon.png'))

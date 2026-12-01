@@ -39,7 +39,7 @@
   flex: none;
   width: 52px;
   height: 32px;
-  border: 1px solid var(--text-3);
+  border: 1.5px solid var(--text-3);
   border-radius: var(--r-full);
   background: var(--neutral-soft);
 }
@@ -56,12 +56,12 @@
 }
 
 .interruptor__entrada:checked + .interruptor__pista {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--outline);
+  background: var(--cta);
 }
 
 .interruptor__entrada:checked + .interruptor__pista .interruptor__bola {
-  background: var(--on-accent);
+  background: var(--on-cta);
   transform: translateX(20px);
 }
 

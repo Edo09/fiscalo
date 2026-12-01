@@ -13,7 +13,7 @@
   margin: 0 0 var(--sp-2);
   color: var(--text);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 
@@ -22,17 +22,17 @@
 }
 
 /* La letra de 16px no es negociable: con menos, Safari de iOS acerca la página al enfocar el campo. El borde es --text-3 y no --border-strong: el del
-   campo es lo que lo distingue del fondo y pide 3:1 (WCAG 1.4.11), que --text-3 da en los dos temas y --border-strong no. El anillo de foco es el de
-   base.css. */
+   campo es lo que lo distingue del fondo y pide 3:1 (WCAG 1.4.11), que --text-3 da en los dos temas y --border-strong no. Con foco pasa a ser el
+   contorno de la marca (--outline). El anillo de foco es el de base.css. */
 .campo__entrada {
   display: block;
   width: 100%;
   min-height: var(--tap-lg);
   margin: 0;
   padding: 0 var(--sp-4);
-  border: 1px solid var(--text-3);
-  border-radius: var(--r-lg);
-  background: var(--surface);
+  border: 1.5px solid var(--text-3);
+  border-radius: var(--r-md);
+  background: var(--sheet);
   color: var(--text);
   font-family: inherit;
   font-size: 16px;
@@ -47,7 +47,7 @@
 }
 
 .campo__entrada:focus {
-  border-color: var(--accent);
+  border-color: var(--outline);
 }
 
 .campo__entrada:disabled {
@@ -103,8 +103,6 @@
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .campo__borrar:active {

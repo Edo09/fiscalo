@@ -125,12 +125,12 @@ export function Acciones(p: { f: FacturaVista; acciones: AccionesDe; pdf: Estado
         )}
       </StickyActionBar>
       <BottomSheet abierto={masAbierto} onCerrar={() => setMasAbierto(false)} titulo="Más acciones" cerrarConFondo>
-        <ul className="mas">
+        <ul className="acciones-lista">
           {mas.map((id) => (
             <li key={id}>
               <button
                 type="button"
-                className="mas__fila"
+                className="acciones-lista__fila"
                 onClick={() => {
                   setMasAbierto(false)
                   void ejecutar(id)

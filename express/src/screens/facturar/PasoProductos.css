@@ -7,7 +7,7 @@
 .pp-fichas {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -27,15 +27,10 @@
   min-height: 72px;
   margin: 0;
   padding: var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .pp-ficha:active {
@@ -49,7 +44,7 @@
 }
 
 .pp-ficha__nombre {
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -64,11 +59,12 @@
 .pp-ficha__cant {
   align-self: flex-start;
   padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  border-radius: var(--r-xs);
+  background: var(--cta);
+  color: var(--on-cta);
   font-size: 13px;
   font-weight: 700;
+  border: 1.5px solid var(--outline);
 }
 
 /* Las líneas de la factura. */
@@ -102,8 +98,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .pp-linea__nombre {
@@ -141,20 +135,22 @@
   height: var(--tap);
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-full);
-  background: var(--surface);
+  border: 1.5px solid var(--outline);
+  border-radius: var(--r-md);
+  background: var(--sheet);
   color: var(--text);
   font: inherit;
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
+  box-shadow: var(--tecla-filo);
+  transition: transform 60ms, box-shadow 60ms;
 }
 
 .pp-paso__boton:active {
   background: var(--surface-active);
+  box-shadow: 0 0 0 var(--outline);
+  transform: translateY(2px);
 }
 
 .pp-paso__cantidad {

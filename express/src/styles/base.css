@@ -5,6 +5,16 @@
    tokens.css.
    ============================================================ */
 
+/* La letra de la marca: Libre Franklin, un solo archivo variable (el subconjunto latino, que cubre el español; lo que no trae cae a la pila del sistema, así que no hace
+   falta `unicode-range`) servido desde public/fonts/. `swap`: mientras
+   baja se ve la pila del sistema (tokens.css, --font-sans) y el texto nunca queda invisible. Cuenta en el presupuesto de la carga en frío (dev/presupuesto.mjs). */
+@font-face {
+  font-family: "Libre Franklin Variable";
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/libre-franklin-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 *,
 *::before,
 *::after {
@@ -13,6 +23,12 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+}
+
+/* La selección con el turquesa del logo. */
+::selection {
+  background: var(--cta);
+  color: var(--on-cta);
 }
 
 /* Sin el margen de 8px del navegador: con él, una pantalla de alto completo desbordaría y habría scroll de más. */
@@ -46,6 +62,12 @@ summary,
 [role="tab"] {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+/* Los botones sin el aspecto nativo del sistema: todos llevan el suyo (antes lo repetía cada regla de botón). */
+button {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Foco: anillo de 3px con --focus, el acento sólido (con --ring, translúcido, no llegaba a los 3:1 que WCAG 1.4.11 pide al indicador de
@@ -88,4 +110,45 @@ summary,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Las hojas de la marca: contorno navy, esquinas chicas, fondo blanco y la hoja de atrás asomando (sombra dura). Es lo común de todas las tarjetas y secciones; cada
+   pantalla pone su relleno, su diseño y lo suyo. Va aquí y no en cada CSS porque el presupuesto del CSS es un total y repetirlo en diez archivos lo pagaba diez veces.
+   Si se agrega una tarjeta nueva, se suma a este selector. Pulsada, la hoja se asienta sobre la de atrás: se corre 2px y la sombra se achica. */
+.tarjeta,
+.cliente-tarjeta,
+.producto-tarjeta,
+.plegable,
+.tiempo,
+.datos,
+.numeracion__tarjeta,
+.paso__tarjeta,
+.pc-fila,
+.pp-ficha {
+  border: var(--hoja-borde);
+  border-radius: var(--r-md);
+  background: var(--sheet);
+  box-shadow: var(--hoja-sombra);
+}
+
+.tarjeta:active,
+.cliente-tarjeta:active,
+.producto-tarjeta:active,
+.pc-fila:active:not(:disabled),
+.pp-ficha:active {
+  box-shadow: 1px 1px 0 var(--slate);
+  transform: translate(2px, 2px);
+}
+
+/* Las etiquetas neutras de la marca: contorno de 1.5px, esquinas de 5px y letra en negrita (cada una pone su tamaño y su relleno). Una sola regla por el mismo motivo que
+   la de las hojas: el presupuesto del CSS es un total. */
+.cliente-chip,
+.producto-chip,
+.tarjeta__etiqueta,
+.linea__chip,
+.encabezado__etiqueta,
+.unidad__etiqueta {
+  border: 1.5px solid var(--text-3);
+  border-radius: var(--r-xs);
+  font-weight: 700;
 }

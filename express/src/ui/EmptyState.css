@@ -11,15 +11,17 @@
   text-align: center;
 }
 
+/* La ficha de la marca: la hoja de atrás (--slate) con contorno navy y el icono en navy, como el de la app completa. */
 .vacio__icono {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 64px;
   height: 64px;
-  border-radius: var(--r-full);
-  background: var(--neutral-soft);
-  color: var(--text-2);
+  border: var(--hoja-borde);
+  border-radius: var(--r-xl);
+  background: var(--slate);
+  color: var(--outline);
 }
 
 .vacio__titulo {
@@ -27,7 +29,8 @@
   color: var(--text);
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.3;
 }
 

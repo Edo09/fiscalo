@@ -1,9 +1,16 @@
-// Genera los PNG provisionales del icono (color liso #2a6fdb), sin dependencias.
-// Uso, desde fiscalo/: node express/dev/gen-iconos-png.mjs
-// El arte final los reemplaza en P7; mientras tanto el manifiesto y el apple-touch-icon no apuntan a nada roto.
+// Genera los PNG PROVISIONALES del icono (color liso #2a6fdb), sin dependencias.
+// YA NO SE USA: el arte final llegó. Los PNG de express/public/icons son el logo de la marca (la pila de hojas con la "P" turquesa), sacados de los iconos de la
+// app completa (public/icons/app-*.png) sobre blanco liso, y mark.svg es el mismo logo en una ficha blanca. Correr esto los pisaría con un cuadrado azul liso, así que
+// no hace nada sin --forzar.
+// Uso, desde fiscalo/: node express/dev/gen-iconos-png.mjs --forzar
 // `crc32` de node:zlib existe desde Node 22.2, y el proyecto exige 22.18.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
+
+if (!process.argv.includes('--forzar')) {
+  console.error('gen-iconos-png.mjs: los iconos de express/public/icons ya son el logo de la marca; esto los cambiaría por un cuadrado liso. Si de verdad lo quieres, pasa --forzar.')
+  process.exit(1)
+}
 
 const COLOR = [0x2a, 0x6f, 0xdb]
 const CARPETA = new URL('../public/icons/', import.meta.url)

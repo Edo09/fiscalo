@@ -9,8 +9,8 @@
   align-items: flex-start;
   gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
-  border: 1px solid transparent;
-  border-radius: var(--r-lg);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-md);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -18,7 +18,7 @@
 .banner--info {
   border-color: var(--info);
   background: var(--info-soft);
-  color: var(--accent-text);
+  color: var(--info);
 }
 
 .banner--warning {
@@ -49,7 +49,7 @@
 .banner__titulo {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 

@@ -1,6 +1,6 @@
 /* ============================================================
    FISCALPOINT EXPRESS — StickyActionBar
-   Fija abajo, sobre el teclado (--kb-inset), con fondo sólido y una raya arriba. Los hijos van en una columna a 8px.
+   Fija abajo, sobre el teclado (--kb-inset), con fondo sólido, contorno arriba y la hoja de atrás asomando. Los hijos van en una columna a 8px.
    ============================================================ */
 
 /* `bottom: var(--kb-inset)` y no `0`: con el teclado en pantalla la barra se sube lo que él tapa, y nunca queda detrás. El área segura de abajo (el
@@ -17,8 +17,9 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + max(0px, var(--safe-b) - var(--kb-inset)));
-  background: var(--surface);
-  box-shadow: 0 -1px 0 var(--border);
+  border-top: var(--hoja-borde);
+  background: var(--sheet);
+  box-shadow: var(--hoja-sombra-alta);
 }
 
 /* El hueco en el flujo: lo mide el componente. Sin él, lo último de la pantalla quedaría bajo la barra. */

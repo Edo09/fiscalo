@@ -1,6 +1,7 @@
 /* ============================================================
    FISCALPOINT EXPRESS — BottomSheet
-   Hasta 85 dvh (85 vh donde dvh no existe), radio 20 arriba, asa de 48px, cuerpo con scroll propio y pie fijo. Sube con el teclado (--kb-inset).
+   Hasta 85 dvh (85 vh donde dvh no existe), radio 10 arriba, asa de 48px, cuerpo con scroll propio y pie fijo. Sube con el teclado (--kb-inset).
+   Una hoja de la marca: contorno navy y, asomando por arriba, la hoja de atrás (--hoja-sombra-alta).
    ============================================================ */
 
 /* La raíz de la capa: llena la ventana, hasta donde empieza el teclado (--kb-inset es 0 sin él), así la hoja y su pie nunca quedan detrás. Es una capa
@@ -24,7 +25,7 @@
   bottom: 0;
   left: 0;
   z-index: var(--z-fondo);
-  background: rgba(15, 20, 40, 0.5);
+  background: rgba(22, 36, 74, 0.55);
   cursor: pointer;
   touch-action: none;
   animation: capa-fondo-entra var(--mov) ease-out;
@@ -44,9 +45,11 @@
   max-height: calc(85vh - var(--kb-inset));
   max-height: calc(85dvh - var(--kb-inset));
   overflow: hidden;
+  border: var(--hoja-borde);
+  border-bottom: 0;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  background: var(--surface);
-  box-shadow: var(--sh-lg);
+  background: var(--sheet);
+  box-shadow: var(--hoja-sombra-alta);
   color: var(--text);
   transition: transform var(--mov-rapido) ease-out;
   animation: hoja-entra var(--mov) ease-out;
@@ -102,7 +105,8 @@
   color: var(--text);
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -132,6 +136,6 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + max(0px, var(--safe-b) - var(--kb-inset)));
-  background: var(--surface);
-  box-shadow: 0 -1px 0 var(--border);
+  background: var(--sheet);
+  box-shadow: 0 -1.5px 0 var(--rule);
 }

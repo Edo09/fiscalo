@@ -1,10 +1,14 @@
 // Tokens de diseño de Express (express/src/styles/tokens.css). Cinco garantías: los colores, radios y sombras que Express toma de la app
-// completa valen lo mismo que allá (el valor efectivo tras bold.css) en los dos temas; la paleta oscura, que tiene que estar dos veces (por
-// el sistema y por el atributo), es idéntica en las dos; los tokens nuevos del móvil tienen los valores del contrato; las parejas de texto
-// y fondo dan 4.5:1 en el claro y en el oscuro; y el anillo de foco del teclado (base.css, con --focus) da 3:1 sobre los fondos en los dos
-// temas. Los CSS se leen desde la ubicación de esta prueba, no desde el directorio de trabajo.
+// completa valen lo mismo que allá (el valor efectivo tras styles.css, bold.css y la capa de marca brand.css) en los dos temas; la paleta oscura, que
+// tiene que estar dos veces (por el sistema y por el atributo), es idéntica en las dos; los tokens nuevos del móvil tienen los valores del contrato; las
+// parejas de texto y fondo dan 4.5:1 en el claro y en el oscuro (también sobre el marco navy); y el anillo de foco del teclado (base.css, con --focus) da
+// 3:1 sobre los fondos en los dos temas. Los CSS se leen desde la ubicación de esta prueba, no desde el directorio de trabajo.
+//
+// La marca vive en src/styles/brand.css de la app completa. Esa capa no está en todas las ramas, así que la tabla MARCA_* de abajo guarda sus valores
+// efectivos y es la que Express tiene que igualar; cuando brand.css está en el árbol (tras unir esta rama con la de la app completa), otra prueba
+// comprueba que la tabla sigue siendo la de la app. Para cambiar un color de la marca: se cambia en la app, en la tabla y en tokens.css.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const leer = (ruta: string): string => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8') // ruta desde fiscalo/
@@ -101,16 +105,21 @@ function resolver(tema: Mapa, token: string, visitados: string[] = []): string {
 
 const styles = analizar(leer('src/styles/styles.css'))
 const bold = analizar(leer('src/styles/bold.css'))
+const hayMarca = existsSync(new URL('../../src/styles/brand.css', import.meta.url))
+const brand = hayMarca ? analizar(leer('src/styles/brand.css')) : []
 const stylesClaro = bloquesDe(styles, ':root')
 const stylesOscuro = bloquesDe(styles, '[data-theme="dark"]')
 const boldClaro = bloquesDe(bold, ':root')
 const boldOscuro = bloquesDe(bold, '[data-theme="dark"]')
+const brandClaro = bloquesDe(brand, ':root')
+const brandOscuro = bloquesDe(brand, '[data-theme="dark"]')
 
-// styles.css carga antes que bold.css y, a igual especificidad, gana la última declaración. Con data-theme="dark" valen los cuatro bloques en
-// el orden en que cargan: el :root de bold.css les gana a las sombras oscuras de styles.css, y por eso bold.css las repite en su propio
-// [data-theme="dark"]. Lo efectivo es esto, no cada archivo por separado.
-const appClaro = mapa(...stylesClaro, ...boldClaro)
-const appOscuro = mapa(...stylesClaro, ...stylesOscuro, ...boldClaro, ...boldOscuro)
+// styles.css carga antes que bold.css, y brand.css después de los dos; a igual especificidad, gana la última declaración. Con data-theme="dark" valen
+// todos los bloques en el orden en que cargan: el :root de bold.css les gana a las sombras oscuras de styles.css, y por eso bold.css las repite en su propio
+// [data-theme="dark"]; y el :root de brand.css (que usa var(--desk), var(--sheet)...) está antes que su [data-theme="dark"]. Lo efectivo es esto, no
+// cada archivo por separado.
+const appClaro = mapa(...stylesClaro, ...boldClaro, ...brandClaro)
+const appOscuro = mapa(...stylesClaro, ...stylesOscuro, ...boldClaro, ...boldOscuro, ...brandClaro, ...brandOscuro)
 
 const tokensCss = analizar(leer('express/src/styles/tokens.css'))
 const bloqueMedia = unico(
@@ -126,31 +135,129 @@ const oscuro: Mapa = { ...claro, ...mapa(bloqueAtributo) }
 
 // Lo que Express toma de la app completa con el mismo valor (el plan lo escribe con comodines: `--accent*`, `--r-xs..--r-full`).
 const DE_LA_APP = [
-  '--accent', '--accent-hover', '--accent-active', '--accent-soft', '--accent-soft-2', '--accent-text', '--on-accent',
+  '--accent', '--accent-soft', '--accent-text', '--on-accent',
   '--bg', '--surface', '--surface-2', '--surface-hover', '--surface-active',
-  '--border', '--border-strong', '--ring',
+  '--border', '--border-strong',
   '--text', '--text-2', '--text-3',
   '--success', '--success-soft', '--warning', '--warning-soft', '--danger', '--danger-soft', '--info', '--info-soft', '--neutral-soft',
   '--r-xs', '--r-sm', '--r-md', '--r-lg', '--r-xl', '--r-full',
-  '--sh-xs', '--sh-sm', '--sh-md', '--sh-lg', '--sh-pop',
+  // La marca (brand.css): el marco, el escritorio, las hojas, la hoja de atras, los renglones, la tecla turquesa y el punto dorado.
+  '--frame', '--outline', '--desk', '--sheet', '--slate', '--rule', '--cta', '--cta-hover', '--point',
 ]
 
-test('paridad con la app completa: mismo valor en el tema claro y en el oscuro', () => {
-  // El modo oscuro de la app existe y cambia los colores: si el lector no lo hubiera encontrado, appOscuro seria igual a appClaro y la
-  // comparacion oscura de abajo no probaria nada.
-  for (const token of ['--bg', '--text', '--accent']) assert.notEqual(appOscuro[token], appClaro[token], `la app completa no cambia ${token} en oscuro`)
+// El valor efectivo de DE_LA_APP en la app completa con su capa de marca (los valores que Express tiene que igualar), tal como los calcula el lector de
+// arriba sobre styles.css, bold.css y brand.css. Con var(...) donde la app los escribe asi (--bg es var(--desk)).
+const MARCA_CLARO: Mapa = {
+    '--accent': '#09808b',
+    '--accent-soft': '#e4f4f6',
+    '--accent-text': '#07646d',
+    '--on-accent': '#ffffff',
+    '--bg': 'var(--desk)',
+    '--surface': 'var(--sheet)',
+    '--surface-2': '#f3f7f9',
+    '--surface-hover': '#edf3f6',
+    '--surface-active': '#e1ebef',
+    '--border': 'var(--rule)',
+    '--border-strong': '#b5c6ce',
+    '--text': '#16244a',
+    '--text-2': '#4b5878',
+    '--text-3': '#66738f',
+    '--success': '#1f8a5b',
+    '--success-soft': '#e6f4ec',
+    '--warning': '#c47f12',
+    '--warning-soft': '#fbf1dd',
+    '--danger': '#d14343',
+    '--danger-soft': '#fce8e8',
+    '--info': '#3a58a8',
+    '--info-soft': '#e8edf8',
+    '--neutral-soft': '#eef0f3',
+    '--r-xs': '5px',
+    '--r-sm': '6px',
+    '--r-md': '8px',
+    '--r-lg': '8px',
+    '--r-xl': '10px',
+    '--r-full': '999px',
+    '--frame': '#16244a',
+    '--outline': '#16244a',
+    '--desk': '#e8eff2',
+    '--sheet': '#ffffff',
+    '--slate': '#a9c2ca',
+    '--rule': '#d6e1e6',
+    '--cta': '#19b3c0',
+    '--cta-hover': '#35c6d1',
+    '--point': '#c89b33',
+  }
+const MARCA_OSCURO: Mapa = {
+    '--accent': '#3cc6d1',
+    '--accent-soft': '#1d3a41',
+    '--accent-text': '#8fe0e8',
+    '--on-accent': '#0b1d2b',
+    '--bg': 'var(--desk)',
+    '--surface': 'var(--sheet)',
+    '--surface-2': '#243670',
+    '--surface-hover': '#2a3c78',
+    '--surface-active': '#31468a',
+    '--border': 'var(--rule)',
+    '--border-strong': '#3b4b86',
+    '--text': '#e8edfb',
+    '--text-2': '#b9c4e3',
+    '--text-3': '#98a5cb',
+    '--success': '#43c089',
+    '--success-soft': '#26392f',
+    '--warning': '#e4aa45',
+    '--warning-soft': '#3c3424',
+    '--danger': '#f17d7d',
+    '--danger-soft': '#45292c',
+    '--info': '#8aa3e6',
+    '--info-soft': '#2a3868',
+    '--neutral-soft': '#2a3c78',
+    '--r-xs': '5px',
+    '--r-sm': '6px',
+    '--r-md': '8px',
+    '--r-lg': '8px',
+    '--r-xl': '10px',
+    '--r-full': '999px',
+    '--frame': '#070c1f',
+    '--outline': 'rgba(232, 237, 251, 0.5)',
+    '--desk': '#16244a',
+    '--sheet': '#1f2f60',
+    '--slate': '#04070f',
+    '--rule': '#2d3d74',
+    '--cta': '#2ec4d0',
+    '--cta-hover': '#4fd2dc',
+    '--point': '#c89b33',
+  }
+
+test('paridad con la marca de la app completa: mismo valor en el tema claro y en el oscuro', () => {
   for (const token of DE_LA_APP) {
-    assert.notEqual(appClaro[token], undefined, `${token} ya no esta en la app completa: la lista de esta prueba quedo vieja`)
-    assert.equal(claro[token], appClaro[token], `claro ${token}`)
-    assert.equal(oscuro[token], appOscuro[token], `oscuro ${token}`)
+    assert.notEqual(MARCA_CLARO[token], undefined, `${token} no esta en la tabla de la marca`)
+    assert.equal(claro[token], MARCA_CLARO[token], `claro ${token}`)
+    assert.equal(oscuro[token], MARCA_OSCURO[token], `oscuro ${token}`)
   }
 })
 
-test('la pila de fuentes del cuerpo es la del sistema, distinta a proposito de la app completa', () => {
-  assert.notEqual(claro['--font-sans'], appClaro['--font-sans'])
-  assert.match(claro['--font-sans'], /^system-ui, .*, sans-serif$/)
-  // Los titulos piden Space Grotesk y, mientras no haya woff2 o si no carga, caen a la pila del cuerpo.
-  assert.equal(claro['--font-display'], '"Space Grotesk", var(--font-sans)')
+test('la tabla de la marca sigue siendo la de la app completa (solo con src/styles/brand.css en el arbol)', (t) => {
+  if (!hayMarca) return t.skip('esta rama no trae src/styles/brand.css: la comprobacion corre al unirla con la app completa')
+  // El modo oscuro de la app existe y cambia los colores: si el lector no lo hubiera encontrado, appOscuro seria igual a appClaro y la
+  // comparacion oscura de abajo no probaria nada.
+  for (const token of ['--bg', '--text', '--accent', '--frame']) assert.notEqual(appOscuro[token], appClaro[token], `la app completa no cambia ${token} en oscuro`)
+  for (const token of DE_LA_APP) {
+    assert.notEqual(appClaro[token], undefined, `${token} ya no esta en la app completa: la lista de esta prueba quedo vieja`)
+    assert.equal(MARCA_CLARO[token], appClaro[token], `la app completa cambio ${token} en claro: actualiza MARCA_CLARO y tokens.css`)
+    assert.equal(MARCA_OSCURO[token], appOscuro[token], `la app completa cambio ${token} en oscuro: actualiza MARCA_OSCURO y tokens.css`)
+  }
+})
+
+test('la letra de la marca: Libre Franklin primero y la pila del sistema de respaldo; los titulos usan la misma', () => {
+  assert.match(claro['--font-sans'], /^"Libre Franklin Variable", system-ui, .*, sans-serif$/)
+  assert.equal(claro['--font-display'], 'var(--font-sans)')
+  // Su archivo (el subconjunto latino, que cubre el español) esta en public/fonts/ y base.css lo declara; sin ese @font-face la pila caeria al sistema sin avisar.
+  const archivo = 'libre-franklin-latin-wght-normal.woff2'
+  assert.ok(existsSync(new URL(`../../express/public/fonts/${archivo}`, import.meta.url)), `falta express/public/fonts/${archivo}`)
+  const base = leer('express/src/styles/base.css')
+  assert.match(base, /@font-face\s*\{[^}]*font-family:\s*"Libre Franklin Variable"/)
+  assert.ok(base.includes(`/fonts/${archivo}`), 'base.css no declara el archivo de la letra')
+  assert.match(base, /font-display:\s*swap/)
 })
 
 test('no trae lo del escritorio: --sidebar-*, --navbar-h ni --density', () => {
@@ -177,6 +284,10 @@ test('tokens nuevos', () => {
     ['--mov-rapido', '150ms'], ['--mov', '200ms'],
     ['--warning-text', '#8a5608'], ['--success-text', '#17694a'], ['--danger-text', '#a82a2a'],
     ['--focus', 'var(--accent)'], // sin repetirlo en los bloques oscuros: --accent ya cambia allí y --focus lo sigue
+    // La marca en el móvil: el texto sobre la tecla turquesa y sobre el marco navy, y las medidas de la hoja y de la tecla.
+    ['--on-cta', '#16244a'], ['--on-frame', '#ffffff'], ['--on-frame-2', '#cdd6ee'], ['--on-frame-3', '#9fb0d6'],
+    ['--hoja-borde', '1.5px solid var(--outline)'], ['--hoja-sombra', '3px 3px 0 var(--slate)'], ['--hoja-sombra-alta', '0 -3px 0 var(--slate)'],
+    ['--tecla-filo', '0 2px 0 var(--outline)'],
   ]
   for (const [token, valor] of nuevos) assert.equal(claro[token], valor, token)
 })
@@ -185,12 +296,25 @@ test('contraste 4.5:1 en los dos temas', () => {
   const parejas = [
     ['--text', '--bg'], ['--text', '--surface'], ['--text-2', '--bg'], ['--text-2', '--surface'], ['--on-accent', '--accent'],
     ['--accent-text', '--accent-soft'], ['--warning-text', '--warning-soft'], ['--success-text', '--success-soft'], ['--danger-text', '--danger-soft'],
-    ['--text-2', '--neutral-soft'],
+    ['--info', '--info-soft'], ['--text-2', '--neutral-soft'],
+    // La marca: el texto de las teclas turquesa, y todo lo que se escribe sobre el marco navy (la cabecera y la barra de abajo).
+    ['--on-cta', '--cta'], ['--on-frame', '--frame'], ['--on-frame-2', '--frame'], ['--on-frame-3', '--frame'], ['--cta', '--frame'], ['--point', '--frame'],
   ]
   for (const [texto, fondo] of parejas) {
     for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
-      const relacion = ratio(tema[texto], tema[fondo])
-      assert.ok(relacion >= 4.5, `${nombre}: ${texto} ${tema[texto]} sobre ${fondo} ${tema[fondo]} da ${relacion.toFixed(2)}:1`)
+      const [color, base] = [resolver(tema, texto), resolver(tema, fondo)]
+      const relacion = ratio(color, base)
+      assert.ok(relacion >= 4.5, `${nombre}: ${texto} ${color} sobre ${fondo} ${base} da ${relacion.toFixed(2)}:1`)
+    }
+  }
+})
+
+// WCAG 1.4.11: el borde de un campo es lo que lo distingue del fondo y pide 3:1: el de Express es --text-3 (TextField.css), sobre la hoja y sobre el escritorio.
+test('el borde de los campos y de los chips (--text-3) da 3:1 sobre la hoja y el escritorio en los dos temas', () => {
+  for (const fondo of ['--sheet', '--desk']) {
+    for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
+      const relacion = ratio(resolver(tema, '--text-3'), resolver(tema, fondo))
+      assert.ok(relacion >= 3, `${nombre}: --text-3 sobre ${fondo} da ${relacion.toFixed(2)}:1`)
     }
   }
 })
@@ -211,8 +335,8 @@ test('el anillo de foco: base.css usa --focus y --focus da 3:1 sobre los fondos 
     // Un color sin transparencia: con rgba() `ratio` falla, porque sin conocer el fondo no hay contraste que medir.
     const anillo = resolver(tema, '--focus')
     for (const fondo of fondos) {
-      const relacion = ratio(anillo, tema[fondo])
-      assert.ok(relacion >= 3, `${nombre}: --focus ${anillo} sobre ${fondo} ${tema[fondo]} da ${relacion.toFixed(2)}:1`)
+      const relacion = ratio(anillo, resolver(tema, fondo))
+      assert.ok(relacion >= 3, `${nombre}: --focus ${anillo} sobre ${fondo} ${resolver(tema, fondo)} da ${relacion.toFixed(2)}:1`)
     }
   }
 })

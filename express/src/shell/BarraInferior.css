@@ -1,7 +1,9 @@
 /* ============================================================
    FISCALPOINT EXPRESS — Barra inferior
    56px (--bar-h) más el área segura, fija abajo, en la capa 10 (bajo la acción anclada, los avisos en banda, las hojas y el aviso emergente). Dos mitades de
-   igual ancho alrededor del botón central, que sobresale 12px.
+   igual ancho alrededor del botón central, que sobresale 14px.
+   El marco navy de la marca, igual que la cabecera: el escritorio queda entre los dos. La pestaña activa se marca con la raya turquesa de abajo, el icono
+   turquesa y la letra blanca en negrita (nunca solo con el color); las demás van en azul claro apagado.
    ============================================================ */
 
 /* Los márgenes laterales respetan el área segura (la muesca, con el teléfono de lado); abajo, la barra de inicio de iOS. `box-sizing: border-box` (base.css): el
@@ -16,8 +18,7 @@
   align-items: stretch;
   height: calc(var(--bar-h) + var(--safe-b));
   padding: 0 env(safe-area-inset-right, 0px) var(--safe-b) env(safe-area-inset-left, 0px);
-  background: var(--surface);
-  box-shadow: 0 -1px 0 var(--border);
+  background: var(--frame);
   animation: barra-entra var(--mov-rapido) ease-out;
 }
 
@@ -50,21 +51,20 @@
   min-width: var(--tap);
   height: var(--bar-h);
   margin: 0;
-  padding: 0 var(--sp-1);
+  padding: 0 1px;
   border: 0;
   background: transparent;
-  color: var(--text-2);
+  color: var(--on-frame-3);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
-/* El anillo de foco del teclado se dibuja por dentro: la pestaña llena la barra y por fuera se recortaría. */
+/* El anillo de foco del teclado se dibuja por dentro: la pestaña llena la barra y por fuera se recortaría. Blanco: sobre el navy el de acento no se ve. */
 .barra__tab:focus {
+  outline-color: #ffffff;
   outline-offset: -3px;
 }
 
@@ -87,7 +87,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 4px;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--frame);
   border-radius: var(--r-full);
   color: var(--on-accent);
   font-size: 11px;
@@ -100,7 +100,8 @@
 }
 
 .barra__insignia--info {
-  background: var(--accent);
+  background: var(--cta);
+  color: var(--on-cta);
 }
 
 /* Una línea, con puntos suspensivos si no cabe (el nombre completo va en el `aria-label` del botón). */
@@ -112,10 +113,14 @@
   white-space: nowrap;
 }
 
-/* --accent-text sobre --surface: más de 4.5:1 en los dos temas. La negrita y el indicador acompañan al color: nunca va solo. */
+/* Blanco sobre el navy: más de 15:1. La raya, la negrita y el icono turquesa acompañan al color: nunca va solo. La raya va abajo: arriba la taparía la acción anclada de Clientes y Productos. */
 .barra__tab--activa {
-  color: var(--accent-text);
+  color: var(--on-frame);
   font-weight: 700;
+}
+
+.barra__tab--activa .barra__icono {
+  color: var(--cta);
 }
 
 .barra__tab--activa::after {
@@ -123,25 +128,25 @@
   position: absolute;
   bottom: 0;
   left: 50%;
-  width: 24px;
+  width: 28px;
   height: 3px;
-  margin-left: -12px;
+  margin-left: -14px;
   border-radius: 3px 3px 0 0;
-  background: var(--accent);
+  background: var(--cta);
 }
 
 .barra__tab:active {
-  background: var(--surface-active);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .barra__tab:hover {
-    background: var(--surface-hover);
+    background: rgba(255, 255, 255, 0.08);
   }
 }
 
-/* ---- El botón central: un círculo de acento de 56px que sobresale 12px de la barra ---- */
-/* La columna del centro mide 72px: el círculo y 8px a cada lado, para que ninguna pestaña quede a menos de 8px de él. */
+/* ---- El botón central: una tecla turquesa de 56px que sobresale 14px de la barra ---- */
+/* La columna del centro mide 72px: la tecla y 8px a cada lado, para que ninguna pestaña quede a menos de 8px de ella. */
 .barra__centro {
   position: relative;
   flex: none;
@@ -150,7 +155,7 @@
 
 .barra__central {
   position: absolute;
-  top: -12px;
+  top: -14px;
   left: 50%;
   display: flex;
   align-items: center;
@@ -159,15 +164,13 @@
   height: 56px;
   margin: 0 0 0 -28px;
   padding: 0;
-  border: 0;
-  border-radius: var(--r-full);
-  background: var(--accent);
-  box-shadow: var(--sh-md);
-  color: var(--on-accent);
+  border: var(--hoja-borde);
+  border-radius: 14px;
+  background: var(--cta);
+  box-shadow: 0 3px 0 var(--outline);
+  color: var(--on-cta);
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: transform var(--mov-rapido);
+  transition: transform 60ms, box-shadow 60ms;
 }
 
 .barra__central:focus {
@@ -175,26 +178,26 @@
 }
 
 .barra__central:active {
-  background: var(--accent-active);
-  transform: scale(0.96);
+  box-shadow: 0 0 0 var(--outline);
+  transform: translateY(3px);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .barra__central:hover {
-    background: var(--accent-hover);
+    background: var(--cta-hover);
   }
 }
 
-/* El punto del borrador (--warning), arriba a la derecha del círculo, con un borde del color de la barra que lo separa del acento. */
+/* El punto del borrador (el dorado del logo, --point), arriba a la derecha de la tecla, con un borde del color de la barra que lo separa del turquesa. */
 .barra__punto {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: -4px;
+  right: -4px;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--frame);
   border-radius: var(--r-full);
-  background: var(--warning);
+  background: var(--point);
 }
 
 /* El mismo punto sobre el icono de Más (hay un aviso de numeración, un certificado en mal estado o una versión nueva): más chico y pegado a la esquina del icono de 24px. Su texto
@@ -216,7 +219,7 @@
   bottom: -6px;
   left: -6px;
   border: 3px solid transparent;
-  border-top-color: var(--accent);
+  border-top-color: var(--cta);
   border-radius: var(--r-full);
   animation: barra-giro 0.9s linear infinite;
 }

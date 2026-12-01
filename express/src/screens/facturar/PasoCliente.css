@@ -37,7 +37,7 @@
 .pc-lista {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -52,15 +52,10 @@
   min-height: 64px;
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
 }
 
 .pc-fila:active:not(:disabled) {
@@ -68,9 +63,9 @@
 }
 
 .pc-fila[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--outline);
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: 3px 3px 0 var(--cta);
 }
 
 .pc-fila:disabled {
@@ -92,7 +87,7 @@
 }
 
 .pc-fila__nombre {
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 

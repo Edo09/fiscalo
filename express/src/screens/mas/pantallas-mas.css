@@ -17,9 +17,6 @@
 .datos {
   margin: 0;
   padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
 }
 
 .datos__fila {
@@ -52,7 +49,7 @@
 .numeracion {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -63,9 +60,6 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
 }
 
 .numeracion__cabeza {
@@ -78,16 +72,17 @@
 .numeracion__nombre {
   margin: 0;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .numeracion__estado {
   flex: none;
   padding: 4px var(--sp-3);
-  border-radius: var(--r-full);
+  border-radius: var(--r-xs);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
+  border: 1.5px solid currentColor;
 }
 
 .numeracion__estado--ok {
