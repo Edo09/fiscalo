@@ -1,7 +1,7 @@
 // Las filas de chips de Facturas (anexo 6.2): el estado (Todas, Pendientes, Por revisar, Aceptadas) y, solo en una cuenta con varios tipos de venta, el tipo de comprobante.
 // Qué chips hay y qué valor lleva cada uno lo decide la pantalla (Facturas.tsx: de ahí sale también el texto de «No hay facturas en ...»); aquí solo se dibujan.
 // Cada fila es un grupo de radios de verdad (la misma técnica de ui/SegmentedControl): el lector de pantalla lo lee como grupo con su nombre, las flechas del teclado cambian
-// de chip sin código nuestro y tocar el chip elegido no hace nada. Miden 48 px y la fila se desplaza en horizontal cuando no caben: el chip elegido se ve por el fondo,
+// de chip sin código nuestro y tocar el chip elegido no hace nada. Miden 36 px a la vista y 48 px de zona táctil; la fila se parte en líneas con ratón y en un teléfono se desplaza en horizontal: el chip elegido se ve por el fondo,
 // el borde, la negrita y una marca de verificación, nunca solo por el color.
 import { useId } from 'react'
 import { Icon } from '~/ui/Icon'

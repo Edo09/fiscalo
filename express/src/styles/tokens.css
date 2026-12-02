@@ -3,7 +3,7 @@
 
    La marca de la app completa: "hojas sobre un escritorio" (src/styles/brand.css). Un marco navy (la cabecera y la barra de abajo), un escritorio
    azul grisáceo, las hojas blancas con contorno navy y su hoja de atrás asomando (sombra dura, sin desenfoque), teclas con un filo abajo y el
-   turquesa del logo. Todo plano: sin degradados ni brillos.
+   turquesa del logo. Plano y sin brillos: los únicos degradados son el suave del marco (cabecera, barra de abajo, franja del login) y el del fondo de una pantalla ancha.
 
    Colores y radios: los de la app completa, con el valor efectivo tras styles.css, bold.css y brand.css (:root y [data-theme="dark"]).
    tests/tokens.test.ts vigila que sigan siendo los mismos (y los lee de esos archivos cuando están en el árbol). Lo del escritorio (--sidebar-*,
@@ -126,36 +126,36 @@
 }
 
 /* ---- Oscuro por el sistema: sin data-theme, o con uno que no sea "light". ----
-   El escritorio es el navy del logo; el marco, un navy casi negro; las hojas, un navy más claro: tres escalones bien separados, y la hoja de atrás
-   (--slate) más oscura que el escritorio para que su sombra dura se vea. Los -text oscuros son los colores base, que sobre su fondo suave oscuro
-   dan más de 4.5:1. */
+   Una app oscura normal: el escritorio y las hojas son un azul grisáceo apagado (poca saturación, ni el navy sólido del logo ni negro) y las hojas, un escalón más claras que el escritorio; los
+   contornos son un blanco azulado translúcido, suave. El navy del logo queda para el marco (la cabecera y la barra de abajo, que van del --frame-lift al --frame). La hoja de atrás (--slate) es más
+   oscura que el escritorio para que su sombra dura se vea. Los -text oscuros son los colores base, que sobre su fondo suave oscuro dan más de 4.5:1. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
     --frame: #0e1838;
     --frame-lift: #1a2a58;
-    --outline: rgba(232, 237, 251, 0.5);
-    --desk: #16244a;
-    --sheet: #1f2f60;
-    --slate: #0b1331;
-    --rule: #2d3d74;
+    --outline: rgba(226, 232, 246, 0.26);
+    --desk: #1d2435;
+    --sheet: #262f43;
+    --slate: #0f131d;
+    --rule: #2f3950;
     --cta: #28b3be;
     --cta-hover: #3fc1cb;
 
     --accent: #3cc6d1;
-    --accent-soft: #1d3a41;
+    --accent-soft: #213d43;
     --accent-text: #7ccdd6;
     --on-accent: #0b1d2b;
 
-    --surface-2: #243670;
-    --surface-hover: #2a3c78;
-    --surface-active: #31468a;
-    --border-strong: #3b4b86;
+    --surface-2: #2b354c;
+    --surface-hover: #313c56;
+    --surface-active: #364360;
+    --border-strong: #3d4964;
 
-    --text: #e8edfb;
-    --text-2: #b9c4e3;
-    --text-3: #98a5cb;
+    --text: #e8edf7;
+    --text-2: #b3bacc;
+    --text-3: #8e99b4;
 
     --success: #43c089;
     --success-soft: #26392f;
@@ -167,12 +167,12 @@
     --danger-soft: #45292c;
     --danger-text: #f17d7d;
     --info: #8aa3e6;
-    --info-soft: #2a3868;
-    --neutral-soft: #2a3c78;
+    --info-soft: #2a3863;
+    --neutral-soft: #2e384f;
 
 
     --on-cta: #0a1129;
-    --rasgado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%231f2f60' stroke='%23848ead' stroke-width='1.5'/%3E%3C/svg%3E");
+    --rasgado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%23262f43' stroke='%23575f72' stroke-width='1.5'/%3E%3C/svg%3E");
   }
 }
 
@@ -182,27 +182,27 @@
 
   --frame: #0e1838;
   --frame-lift: #1a2a58;
-  --outline: rgba(232, 237, 251, 0.5);
-  --desk: #16244a;
-  --sheet: #1f2f60;
-  --slate: #0b1331;
-  --rule: #2d3d74;
+  --outline: rgba(226, 232, 246, 0.26);
+  --desk: #1d2435;
+  --sheet: #262f43;
+  --slate: #0f131d;
+  --rule: #2f3950;
   --cta: #28b3be;
   --cta-hover: #3fc1cb;
 
   --accent: #3cc6d1;
-  --accent-soft: #1d3a41;
+  --accent-soft: #213d43;
   --accent-text: #7ccdd6;
   --on-accent: #0b1d2b;
 
-  --surface-2: #243670;
-  --surface-hover: #2a3c78;
-  --surface-active: #31468a;
-  --border-strong: #3b4b86;
+  --surface-2: #2b354c;
+  --surface-hover: #313c56;
+  --surface-active: #364360;
+  --border-strong: #3d4964;
 
-  --text: #e8edfb;
-  --text-2: #b9c4e3;
-  --text-3: #98a5cb;
+  --text: #e8edf7;
+  --text-2: #b3bacc;
+  --text-3: #8e99b4;
 
   --success: #43c089;
   --success-soft: #26392f;
@@ -214,10 +214,10 @@
   --danger-soft: #45292c;
   --danger-text: #f17d7d;
   --info: #8aa3e6;
-  --info-soft: #2a3868;
-  --neutral-soft: #2a3c78;
+  --info-soft: #2a3863;
+  --neutral-soft: #2e384f;
 
 
   --on-cta: #0a1129;
-  --rasgado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%231f2f60' stroke='%23848ead' stroke-width='1.5'/%3E%3C/svg%3E");
+  --rasgado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 0 10 8 20 0' fill='%23262f43' stroke='%23575f72' stroke-width='1.5'/%3E%3C/svg%3E");
 }

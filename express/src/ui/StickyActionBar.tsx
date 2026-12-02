@@ -8,7 +8,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTecladoAbierto } from './viewport'
-import './StickyActionBar.css'
 
 export function StickyActionBar(p: { children: ReactNode }): JSX.Element {
   useTecladoAbierto() // mantiene `--kb-inset` al día mientras la barra está en pantalla: el CSS la sube con él

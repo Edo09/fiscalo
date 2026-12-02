@@ -191,61 +191,70 @@
   padding: 0 var(--sp-3);
 }
 
-/* ---- Los chips: una fila que se desplaza en horizontal ---- */
+/* ---- Los chips: con ratón la fila se parte en líneas (no se corta nada) y en un teléfono se desplaza en horizontal ---- */
 
-/* La fila llega de borde a borde (los márgenes negativos se comen el relleno de la pantalla) y el relleno de la izquierda deja el primer chip alineado con el resto. El margen del final es
-   un elemento (el hueco de la fila más este, 16px) y no relleno: algunos motores no cuentan el relleno derecho de una fila flex que se desplaza, y el último chip quedaría pegado al
-   borde en unos y a 32px en otros. Sin la barra de desplazamiento: los chips cortados al borde ya dicen que hay más. */
 .filtros {
   display: flex;
-  gap: var(--sp-2);
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 0 0 0 var(--gutter);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
 }
 
-.filtros::-webkit-scrollbar {
-  display: none;
+/* En un teléfono la fila llega de borde a borde (los márgenes negativos se comen el relleno de la pantalla), se desplaza y se desvanece a la derecha: un chip cortado al borde ya dice que hay más. El relleno de la
+   izquierda deja el primer chip alineado con el resto. El final es un elemento (24px: libra el desvanecido) y no relleno: algunos motores no cuentan el relleno derecho de una fila flex que se desplaza, y el último
+   chip quedaría pegado al borde en unos y lejos en otros. Sin la barra de desplazamiento. Con ratón no hace falta: un desplazamiento horizontal ahí esconde los chips que se salen de la columna. */
+@media (pointer: coarse) {
+  .filtros {
+    flex-wrap: nowrap;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 0 0 var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), #0000);
+  }
+
+  .filtros::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filtros::after {
+    content: "";
+    flex: none;
+    width: 24px;
+  }
 }
 
-.filtros::after {
-  content: "";
-  flex: none;
-  width: calc(var(--gutter) - var(--sp-2));
-}
-
-/* `position: relative`: el radio es `.sr-only` (absoluto, de 1px) y debe quedar dentro del chip; si no, al enfocarlo el navegador desplazaría la página hasta donde lo ponga. */
+/* `position: relative`: el radio es `.sr-only` (absoluto, de 1px) y debe quedar dentro del chip; si no, al enfocarlo el navegador desplazaría la página hasta donde lo ponga. El relleno de arriba y de abajo
+   es de este rótulo, que es lo que se toca: el chip se ve de 36px y su zona táctil mide 48px (--tap). */
 .chip {
   position: relative;
   display: block;
   flex: none;
   margin: 0;
+  padding: 6px 0;
 }
 
 .chip__etiqueta {
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  min-height: var(--tap);
-  padding: 0 var(--sp-4);
-  border: 1.5px solid var(--text-3);
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--text-3);
   border-radius: var(--r-full);
   background: var(--sheet);
   color: var(--text);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
 }
 
-/* El elegido: la tecla turquesa del logo con su contorno navy (--on-cta sobre --cta: más de 6:1 en los dos temas) y la marca de verificación. */
+/* El elegido: un tono del acento (--accent-text sobre --accent-soft, una de las parejas que vigila tokens.test.ts) con su contorno --accent, la negrita y la marca de verificación: nunca solo el color. */
 .chip__radio:checked + .chip__etiqueta {
-  border-color: var(--outline);
-  background: var(--cta);
-  color: var(--on-cta);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-weight: 700;
 }
 

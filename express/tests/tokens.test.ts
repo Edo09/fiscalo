@@ -88,6 +88,15 @@ function luminancia(color: string): number {
   return 0.2126 * rojo + 0.7152 * verde + 0.0722 * azul
 }
 
+/** Saturación y luminosidad HSL (de 0 a 1) de un color `#rrggbb`. */
+function hsl(color: string): { saturacion: number; luminosidad: number } {
+  assert.match(String(color), /^#[0-9a-f]{6}$/i, `no es un color #rrggbb: ${color}`)
+  const [rojo, verde, azul] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+  const [mayor, menor] = [Math.max(rojo, verde, azul), Math.min(rojo, verde, azul)]
+  const luminosidad = (mayor + menor) / 2
+  return { saturacion: mayor === menor ? 0 : (mayor - menor) / (1 - Math.abs(2 * luminosidad - 1)), luminosidad }
+}
+
 /** Relación de contraste entre dos colores `#rrggbb`, de 1 a 21, vaya primero el que vaya. */
 function ratio(a: string, b: string): number {
   const [mayor, menor] = [luminancia(a), luminancia(b)].sort((x, y) => y - x)
@@ -147,9 +156,15 @@ const DE_LA_APP = [
 
 // El valor efectivo de DE_LA_APP en la app completa con su capa de marca (los valores que Express tiene que igualar), tal como los calcula el lector de
 // arriba sobre styles.css, bold.css y brand.css. Con var(...) donde la app los escribe asi (--bg es var(--desk)).
-// Lo que el oscuro de Express tiene a propósito distinto del de la app completa: un marco menos negro, la hoja de atrás (la sombra dura) y el turquesa más suaves, y el
-// texto de acento un poco menos brillante. La tabla de abajo lleva los valores de Express; la comprobación contra brand.css salta estos cuatro en oscuro.
-const DIFIERE_EN_OSCURO = ['--frame', '--slate', '--cta', '--cta-hover', '--accent-text']
+// Lo que el oscuro de Express tiene a propósito distinto del de la app completa: un marco menos negro, el turquesa y el texto de acento más suaves y, en lugar del navy
+// saturado de la app, un azul grisáceo apagado para el escritorio, las hojas, sus renglones, el texto y los fondos neutros (una app oscura normal: se pidió que no se viera
+// de colores sólidos). La tabla de abajo lleva los valores de Express; la comprobación contra brand.css salta estos tokens en oscuro.
+const DIFIERE_EN_OSCURO = [
+  '--frame', '--slate', '--cta', '--cta-hover', '--accent-text',
+  '--outline', '--desk', '--sheet', '--rule',
+  '--accent-soft', '--surface-2', '--surface-hover', '--surface-active', '--border-strong',
+  '--text', '--text-2', '--text-3', '--info-soft', '--neutral-soft',
+]
 
 const MARCA_CLARO: Mapa = {
     '--accent': '#09808b',
@@ -193,19 +208,19 @@ const MARCA_CLARO: Mapa = {
   }
 const MARCA_OSCURO: Mapa = {
     '--accent': '#3cc6d1',
-    '--accent-soft': '#1d3a41',
+    '--accent-soft': '#213d43',
     '--accent-text': '#7ccdd6',
     '--on-accent': '#0b1d2b',
     '--bg': 'var(--desk)',
     '--surface': 'var(--sheet)',
-    '--surface-2': '#243670',
-    '--surface-hover': '#2a3c78',
-    '--surface-active': '#31468a',
+    '--surface-2': '#2b354c',
+    '--surface-hover': '#313c56',
+    '--surface-active': '#364360',
     '--border': 'var(--rule)',
-    '--border-strong': '#3b4b86',
-    '--text': '#e8edfb',
-    '--text-2': '#b9c4e3',
-    '--text-3': '#98a5cb',
+    '--border-strong': '#3d4964',
+    '--text': '#e8edf7',
+    '--text-2': '#b3bacc',
+    '--text-3': '#8e99b4',
     '--success': '#43c089',
     '--success-soft': '#26392f',
     '--warning': '#e4aa45',
@@ -213,8 +228,8 @@ const MARCA_OSCURO: Mapa = {
     '--danger': '#f17d7d',
     '--danger-soft': '#45292c',
     '--info': '#8aa3e6',
-    '--info-soft': '#2a3868',
-    '--neutral-soft': '#2a3c78',
+    '--info-soft': '#2a3863',
+    '--neutral-soft': '#2e384f',
     '--r-xs': '5px',
     '--r-sm': '6px',
     '--r-md': '8px',
@@ -222,11 +237,11 @@ const MARCA_OSCURO: Mapa = {
     '--r-xl': '10px',
     '--r-full': '999px',
     '--frame': '#0e1838',
-    '--outline': 'rgba(232, 237, 251, 0.5)',
-    '--desk': '#16244a',
-    '--sheet': '#1f2f60',
-    '--slate': '#0b1331',
-    '--rule': '#2d3d74',
+    '--outline': 'rgba(226, 232, 246, 0.26)',
+    '--desk': '#1d2435',
+    '--sheet': '#262f43',
+    '--slate': '#0f131d',
+    '--rule': '#2f3950',
     '--cta': '#28b3be',
     '--cta-hover': '#3fc1cb',
     '--point': '#c89b33',
@@ -252,16 +267,24 @@ test('la tabla de la marca sigue siendo la de la app completa (solo con src/styl
   }
 })
 
-test('el oscuro de Express: un marco menos negro y acentos más suaves que los de la app completa, y el degradado del marco va de --frame-lift a --frame', () => {
+test('el oscuro de Express: una app oscura normal (escritorio y hojas en un azul grisáceo, ni el navy sólido ni negro), el marco navy y su degradado de --frame-lift a --frame', () => {
   assert.equal(oscuro['--frame'], '#0e1838')
   assert.equal(oscuro['--frame-lift'], '#1a2a58')
-  assert.equal(oscuro['--slate'], '#0b1331')
+  assert.equal(oscuro['--slate'], '#0f131d')
   // El marco sigue siendo lo más oscuro, la hoja de atrás sigue más oscura que el escritorio (si no, su sombra no se vería) y el degradado sube de verdad.
   assert.ok(luminancia(oscuro['--frame']) < luminancia(resolver(oscuro, '--desk')))
   assert.ok(luminancia(oscuro['--slate']) < luminancia(resolver(oscuro, '--desk')))
   for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
     assert.ok(luminancia(tema['--frame-lift']) > luminancia(tema['--frame']), `${nombre}: --frame-lift tiene que ser más claro que --frame`)
   }
+  // Sin colores sólidos ni negro: el escritorio y las hojas oscuros son poco saturados (el navy del logo, #16244a, llegaba al 53 %) y no tan oscuros como para pasar por negro, y la hoja es más clara
+  // que el escritorio (la jerarquía se ve por el tono, no solo por el contorno).
+  for (const token of ['--desk', '--sheet']) {
+    const { saturacion, luminosidad } = hsl(oscuro[token])
+    assert.ok(saturacion < 0.4, `${token} ${oscuro[token]} tiene ${Math.round(saturacion * 100)} % de saturación: es muy sólido`)
+    assert.ok(luminosidad >= 0.12, `${token} ${oscuro[token]} tiene ${Math.round(luminosidad * 100)} % de luminosidad: es casi negro`)
+  }
+  assert.ok(luminancia(oscuro['--sheet']) > luminancia(oscuro['--desk']), 'la hoja oscura tiene que ser más clara que el escritorio')
 })
 
 test('la letra de la marca: Libre Franklin primero y la pila del sistema de respaldo; los titulos usan la misma', () => {
