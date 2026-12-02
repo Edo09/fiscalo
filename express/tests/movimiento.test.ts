@@ -159,3 +159,39 @@ test('movimiento: la raya de la pestaña activa crece desde el centro y su icono
   assert.equal(reglaDe(barra, '.barra__tab--activa::after').transform, 'scaleX(1)')
   assert.equal(reglaDe(barra, '.barra__tab--activa .barra__icono').animation, 'pop var(--mov) ease-out')
 })
+
+// --- El resultado de una emisión ---------------------------------------------------------------------------------------------------
+
+const RESULTADO_CSS = leer('express/src/screens/facturar/Resultado.css')
+const RESULTADO_TSX = leer('express/src/screens/facturar/Resultado.tsx')
+
+test('movimiento: el recuadro del resultado se estampa, y el de un rechazo o una duda se sacude después', () => {
+  const sello = reglaDe(RESULTADO_CSS, '.rs__icono').animation ?? ''
+  assert.match(sello, /^sello 320ms cubic-bezier\([^)]*\) backwards$/)
+  for (const tono of ['danger', 'warning']) {
+    const [estampa, sacude] = partir(reglaDe(RESULTADO_CSS, `.rs__icono--${tono}`).animation ?? '', ',')
+    assert.match(estampa ?? '', /^sello 320ms cubic-bezier\([^)]*\) backwards$/, tono)
+    // La sacudida empieza cuando termina el sello (320 ms de retraso) y no lleva `backwards`: con él tomaría su primer cuadro durante la espera y le ganaría al `transform` del sello.
+    assert.equal(sacude, 'sacudida 300ms ease-in-out 320ms', tono)
+  }
+})
+
+test('movimiento: la palomita de aceptada se dibuja después del sello y el círculo no se mueve', () => {
+  const palomita = reglaDe(RESULTADO_CSS, '.rs__icono--ok path')
+  assert.equal(palomita['--largo'], '9')
+  assert.equal(palomita['stroke-dasharray'], '9')
+  assert.equal(palomita.animation, 'trazo 280ms ease-out 200ms backwards')
+  assert.deepEqual(reglaDe(RESULTADO_CSS, '.rs__icono--ok circle'), {})
+})
+
+test('movimiento: el texto del resultado llega después del sello y las acciones al final', () => {
+  for (const selector of ['.rs__titulo', '.rs__dato', '.rs__linea', '.rs__motivos']) assert.equal(reglaDe(RESULTADO_CSS, selector).animation, 'entra var(--mov) ease-out 140ms backwards', selector)
+  assert.equal(reglaDe(RESULTADO_CSS, '.rs__acciones').animation, 'entra var(--mov) ease-out 220ms backwards')
+})
+
+test('Resultado.tsx: el recuadro y el título se remontan con cada estado (así el sello y la entrada se repiten) y se vibra cuando el resultado cambia en esa pantalla', () => {
+  assert.match(RESULTADO_TSX, /<div key=\{enviando \? 'espera' : vista\.tono\} className=/)
+  assert.match(RESULTADO_TSX, /<h1 key=\{vista\.titulo\} className="rs__titulo">/)
+  assert.match(RESULTADO_TSX, /import \{ patronDeTono, vibrar \} from '~\/lib\/haptica'/)
+  assert.match(RESULTADO_TSX, /vibrar\(patron\)/)
+})

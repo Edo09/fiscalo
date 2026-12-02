@@ -2,7 +2,7 @@
 // pruebas le pasan uno de mentira; lo que importa es lo que NO debe pasar: vibrar donde no hay soporte, con movimiento reducido, o romper a quien la llama.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PATRONES, vibrar } from '~/lib/haptica'
+import { PATRONES, patronDeTono, vibrar } from '~/lib/haptica'
 import type { EntornoHaptico } from '~/lib/haptica'
 
 /** Un entorno cuyo `vibrate` anota lo que se le pide, con o sin movimiento reducido. */
@@ -77,6 +77,15 @@ test('vibrar: llama a vibrate como método de navigator, no suelto (suelto lanza
     },
   }
   assert.equal(vibrar('toque', { navigator: navegador }), true)
+})
+
+test('patronDeTono: aceptada vibra ok; rechazada y sin confirmar, error; en proceso y lo demás, nada', () => {
+  assert.equal(patronDeTono('ok'), 'ok')
+  assert.equal(patronDeTono('danger'), 'error')
+  assert.equal(patronDeTono('warning'), 'error')
+  assert.equal(patronDeTono('info'), null)
+  assert.equal(patronDeTono('neutral'), null)
+  assert.equal(patronDeTono('lo que sea'), null)
 })
 
 test('PATRONES: los tres existen y sus pulsos son positivos y cortos (a más de 100 ms ya es un zumbido, no un toque)', () => {

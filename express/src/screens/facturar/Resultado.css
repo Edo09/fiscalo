@@ -50,6 +50,40 @@
   color: var(--text-2);
 }
 
+/* El recuadro se estampa cada vez que cambia el estado (Resultado.tsx lo remonta con una llave): llega grande y torcido y se asienta, como un sello sobre la hoja. 320ms: la excepción a los
+   150-200ms de Express, porque es el único momento que se celebra o se avisa. Un rechazo o una duda, después, se sacuden (empiezan cuando el sello termina, y sin `backwards`: con él tomarían
+   su primer cuadro durante la espera y le ganarían al `transform` del sello). */
+.rs__icono {
+  animation: sello 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+
+.rs__icono--danger,
+.rs__icono--warning {
+  animation:
+    sello 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards,
+    sacudida 300ms ease-in-out 320ms;
+}
+
+/* La palomita de «aceptada» se dibuja sola después del sello; el círculo no se mueve. `--largo` es lo que mide el trazo: la palomita del icono `circle-check` (`m9 12 2 2 4-4`) mide 8.5,
+   y 9 la cubre entera. */
+.rs__icono--ok path {
+  --largo: 9;
+  stroke-dasharray: 9;
+  animation: trazo 280ms ease-out 200ms backwards;
+}
+
+/* El texto llega después del sello (140ms) y las acciones al final (220ms). Lo que no cambió entre un estado y otro no se repite: React lo conserva. */
+.rs__titulo,
+.rs__dato,
+.rs__linea,
+.rs__motivos {
+  animation: entra var(--mov) ease-out 140ms backwards;
+}
+
+.rs__acciones {
+  animation: entra var(--mov) ease-out 220ms backwards;
+}
+
 /* La espera de «Emitiendo…»: un aro que gira (solo `transform`; con movimiento reducido, base.css lo deja quieto). */
 .rs__espera {
   width: 32px;

@@ -29,3 +29,10 @@ export function vibrar(patron: Patron, entorno: EntornoHaptico = globalThis as u
     return false
   }
 }
+
+/** El patrón del resultado de una emisión según su tono (`vistaDeEnvio`, lib/envio): la aceptada vibra `ok`, lo rechazado o sin confirmar avisa con `error` y lo demás (en proceso, sin dato) no vibra. */
+export function patronDeTono(tono: string): Patron | null {
+  if (tono === 'ok') return 'ok'
+  if (tono === 'danger' || tono === 'warning') return 'error'
+  return null
+}

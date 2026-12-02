@@ -5,11 +5,12 @@
 //    hasta que la persona confirme que no se emitió. «Verificar ahora» le pregunta a la DGII cómo va la factura.
 //  - Sin un registro con esta clave (una dirección vieja, o un registro que ya se soltó) no hay nada que mostrar: «No encontramos ese resultado».
 // Lo que se dice sale de `vistaDeEnvio` (lib/envio, con sus pruebas): aquí solo se dibuja y se lleva cada acción a su sitio.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '@/api/errores'
 import { tiposVenta } from '~/entitlements'
 import { vistaDeEnvio } from '~/lib/envio'
 import type { AccionId, EnvioRecord, TonoResultado } from '~/lib/envio'
+import { patronDeTono, vibrar } from '~/lib/haptica'
 import { navegar } from '~/router'
 import type { Ruta } from '~/router'
 import { Button } from '~/ui/Button'
@@ -44,6 +45,17 @@ function Tarjeta(p: { envio: EnvioRecord; u: { tenantId: number; userId: number 
   const segundos = useSegundos(envio.creadoEn, enviando)
   const [verificando, setVerificando] = useState(false)
   const vista = vistaDeEnvio(envio, segundos)
+
+  // La vibración: cuando el resultado CAMBIA en esta pantalla (del envío a lo que contestó el servidor, o de «en proceso» a «aceptada» tras verificar), no al volver a verla. Sale del tono:
+  // `patronDeTono` (lib/haptica) vibra la aceptada y avisa de lo rechazado o sin confirmar. El recuadro se estampa a la vez: la llave de abajo lo remonta con cada estado.
+  const tonoAnterior = useRef<string | null>(null)
+  useEffect(() => {
+    const antes = tonoAnterior.current
+    tonoAnterior.current = enviando ? 'enviando' : vista.tono
+    if (enviando || antes === null || antes === vista.tono) return
+    const patron = patronDeTono(vista.tono)
+    if (patron !== null) vibrar(patron)
+  }, [enviando, vista.tono])
 
   const verificar = async (): Promise<void> => {
     if (u === null) return
@@ -105,9 +117,13 @@ function Tarjeta(p: { envio: EnvioRecord; u: { tenantId: number; userId: number 
 
   return (
     <div className="rs">
-      <div className={`rs__icono rs__icono--${vista.tono}`}>{enviando ? <span className="rs__espera" aria-hidden="true" /> : <Icon name={ICONO[vista.tono]} size={40} />}</div>
+      <div key={enviando ? 'espera' : vista.tono} className={`rs__icono rs__icono--${vista.tono}`}>
+        {enviando ? <span className="rs__espera" aria-hidden="true" /> : <Icon name={ICONO[vista.tono]} size={40} />}
+      </div>
       <div className="rs__texto" aria-live="polite">
-        <h1 className="rs__titulo">{vista.titulo}</h1>
+        <h1 key={vista.titulo} className="rs__titulo">
+          {vista.titulo}
+        </h1>
         {vista.datos.map((d, i) => (
           <p key={i} className={i === 0 && vista.datos.length > 1 ? 'rs__dato rs__dato--ncf' : 'rs__dato'}>
             {d}
