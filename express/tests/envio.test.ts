@@ -132,12 +132,32 @@ test('enviando: el texto de espera cambia a los 8 s y Seguir después sale a los
   assert.equal(vistaDeEnvio(r, 20).acciones[0].etiqueta, 'Seguir después')
 })
 
-test('aceptada: el número, el cliente y el total, y Ver factura, Nueva factura y Ver Facturas; nunca una pregunta sin salida', () => {
+test('aceptada: el número, el cliente y el total, y Ver factura, Imprimir recibo, Nueva factura y Ver Facturas; nunca una pregunta sin salida', () => {
   const v = vistaDeEnvio(registro({ fase: 'terminada', estado: 'ACEPTADO' }), 0)
   assert.equal(v.titulo, 'Factura aceptada')
   assert.deepEqual(v.datos, ['E450000000014', 'Min. de Obras', 'RD$ 11,800.00'])
-  assert.deepEqual(v.acciones.map((a) => a.id), ['verFactura', 'nueva', 'verFacturas'])
+  assert.deepEqual(v.acciones.map((a) => a.id), ['verFactura', 'imprimir', 'nueva', 'verFacturas'])
   assert.equal(v.acciones[0].primaria, true)
+})
+
+test('imprimir el recibo: solo en una aceptada con factura, como segunda acción y sin ser la principal', () => {
+  const aceptada = vistaDeEnvio(registro({ fase: 'terminada', estado: 'ACEPTADO' }), 0)
+  assert.equal(aceptada.acciones[1].id, 'imprimir')
+  assert.equal(aceptada.acciones[1].etiqueta, 'Imprimir recibo')
+  assert.equal(aceptada.acciones[1].primaria, undefined)
+  assert.equal(ids(registro({ fase: 'terminada', estado: 'ACEPTADO', facturaId: undefined })).includes('imprimir'), false) // sin factura no hay recibo que pedir
+  // Lo que la DGII no aceptó no se imprime: una tirilla de eso parece una venta de verdad sin serlo.
+  const otras = [
+    registro({ fase: 'enviando' }),
+    registro({ fase: 'enProceso' }),
+    registro({ fase: 'incierta' }),
+    registro({ fase: 'comprobando' }),
+    registro({ fase: 'noGuardada', facturaId: undefined }),
+    registro({ fase: 'terminada', estado: 'RECHAZADO' }),
+    registro({ fase: 'terminada', estado: 'NO_ENCONTRADO' }),
+    registro({ fase: 'terminada', estado: 'ERROR' }),
+  ]
+  for (const r of otras) assert.equal(ids(r, 30).includes('imprimir'), false, `${r.fase}/${r.estado}`)
 })
 
 test('lo incierto dice "No la vuelvas a emitir" y nunca ofrece Nueva factura: guardada sin confirmar y sin saber', () => {

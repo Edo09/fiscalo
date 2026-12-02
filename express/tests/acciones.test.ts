@@ -55,7 +55,7 @@ const todas = (a: Acciones): (AccionId | null)[] => [a.primaria, a.secundaria, .
 
 // --- Review Focus 1 (la prueba que fija el plan) ---------------------------------------------------------------------------------------------
 
-const compartible = (a: ReturnType<typeof accionesDe>) => [a.primaria, a.secundaria, ...a.mas].filter((x) => x === 'compartir' || x === 'copiarNcf' || x === 'abrirPdf')
+const compartible = (a: ReturnType<typeof accionesDe>) => [a.primaria, a.secundaria, ...a.mas].filter((x) => x === 'compartir' || x === 'imprimir' || x === 'copiarNcf' || x === 'abrirPdf')
 const NUEVA_EMISION = ['duplicar', 'corregir', 'anular', 'reenviar', 'reintentarAnulacion']
 
 test('no ofrece nada compartible fuera de aceptada', () => {
@@ -82,8 +82,8 @@ const N = (estado: string | null, o: object = {}) => fila(accionesDe(factura({ e
 const ANULA = [{ tipo: '34', ncf: 'E340000000001', estadoDgii: 'ACEPTADO', codigoModificacion: '1' }] as any
 
 test('tabla de acciones: ventas', () => {
-  assert.deepEqual(V('ACEPTADO'), ['compartir', 'duplicar', ['anular', 'abrirPdf', 'copiarNcf']])
-  assert.deepEqual(V('ACEPTADO', { notas: ANULA }), ['compartir', null, ['abrirPdf', 'copiarNcf']])
+  assert.deepEqual(V('ACEPTADO'), ['compartir', 'duplicar', ['anular', 'imprimir', 'abrirPdf', 'copiarNcf']])
+  assert.deepEqual(V('ACEPTADO', { notas: ANULA }), ['compartir', null, ['imprimir', 'abrirPdf', 'copiarNcf']])
   assert.equal(accionesDe(factura({ estado: 'ACEPTADO', tipo: '45', notas: ANULA })).anuladaPor, 'E340000000001')
   for (const e of ['ENVIADO', 'EN_PROCESO']) assert.deepEqual(V(e), ['verificar', null, ['duplicar']], e)
   for (const e of ['PENDIENTE_ENVIO', 'ENVIO_INCIERTO']) assert.deepEqual(V(e), ['verificar', 'soporte', []], e)
@@ -98,7 +98,7 @@ test('tabla de acciones: ventas', () => {
 })
 
 test('tabla de acciones: notas E34', () => {
-  assert.deepEqual(N('ACEPTADO'), ['compartir', 'verOriginal', ['abrirPdf', 'copiarNcf']])
+  assert.deepEqual(N('ACEPTADO'), ['compartir', 'verOriginal', ['imprimir', 'abrirPdf', 'copiarNcf']])
   assert.deepEqual(N('RECHAZADO', { secuenciaUtilizada: false }), ['reenviar', 'verOriginal', []])
   assert.deepEqual(N('RECHAZADO', { secuenciaUtilizada: true }), ['reintentarAnulacion', 'verOriginal', []])
   for (const e of ['ENVIO_INCIERTO', 'ENVIADO']) assert.deepEqual(N(e), ['verificar', 'soporte', []], e)
@@ -138,7 +138,7 @@ test('los grupos de esta prueba cubren las 25 claves de DGII_LABEL, cada una una
 })
 
 test('ventas: la fila de cada estado, por sus 25 claves y por los estados que no se conocen', () => {
-  for (const e of ACEPTADAS) assert.deepEqual(V(e), ['compartir', 'duplicar', ['anular', 'abrirPdf', 'copiarNcf']], e)
+  for (const e of ACEPTADAS) assert.deepEqual(V(e), ['compartir', 'duplicar', ['anular', 'imprimir', 'abrirPdf', 'copiarNcf']], e)
   for (const e of EN_PROCESO) assert.deepEqual(V(e), ['verificar', null, ['duplicar']], e)
   for (const e of [...SIN_CONFIRMAR, ...INCIERTOS]) assert.deepEqual(V(e), ['verificar', 'soporte', []], String(e))
   for (const e of RECHAZADAS) {
@@ -158,7 +158,7 @@ test('ventas: la fila de cada estado, por sus 25 claves y por los estados que no
 })
 
 test('notas: la fila de cada estado, por sus 25 claves y por los estados que no se conocen', () => {
-  for (const e of ACEPTADAS) assert.deepEqual(N(e), ['compartir', 'verOriginal', ['abrirPdf', 'copiarNcf']], e)
+  for (const e of ACEPTADAS) assert.deepEqual(N(e), ['compartir', 'verOriginal', ['imprimir', 'abrirPdf', 'copiarNcf']], e)
   for (const e of [...EN_PROCESO, ...SIN_CONFIRMAR, ...INCIERTOS]) assert.deepEqual(N(e), ['verificar', 'soporte', []], String(e))
   for (const e of RECHAZADAS) {
     assert.deepEqual(N(e), ['reenviar', 'verOriginal', []], e)
@@ -191,15 +191,29 @@ test('E31, E32 y E45 son ventas y E33 y E34 son notas: el tipo se lee igual en t
 const TIPOS = ['31', '32', '45', '33', '34', '41', '99', '']
 const ESTADOS = [...CLAVES_DGII, ...INCIERTOS] as (string | null)[]
 
-test('en cualquier tipo, solo lo aceptado ofrece compartir, copiar el e-NCF o abrir el PDF, y solo ahí hay tarjeta de datos', () => {
+test('en cualquier tipo, solo lo aceptado ofrece compartir, imprimir, copiar el e-NCF o abrir el PDF, y solo ahí hay tarjeta de datos', () => {
   for (const tipo of TIPOS) {
     for (const estado of ESTADOS) {
       const a = accionesDe(factura({ estado, tipo }))
       const aceptada = bucketDe(estado as any) === 'aceptada'
-      assert.equal(compartible(a).length, aceptada ? 3 : 0, `${estado}/${tipo}`) // compartir, abrirPdf y copiarNcf juntos, o ninguno
+      assert.equal(compartible(a).length, aceptada ? 4 : 0, `${estado}/${tipo}`) // compartir, imprimir, abrirPdf y copiarNcf juntos, o ninguno
       assert.equal(a.mostrarDatosDgii, aceptada, `${estado}/${tipo}`)
     }
   }
+})
+
+test('imprimir el recibo: solo en una aceptada, en «Más» antes de abrir el PDF y nunca como botón principal, sea venta, nota, anulada u otro código', () => {
+  for (const tipo of TIPOS) {
+    for (const estado of ESTADOS) {
+      const a = accionesDe(factura({ estado, tipo }))
+      const aceptada = bucketDe(estado as any) === 'aceptada'
+      assert.equal(a.mas.includes('imprimir'), aceptada, `${estado}/${tipo}`)
+      if (aceptada) assert.ok(a.mas.indexOf('imprimir') < a.mas.indexOf('abrirPdf'), `${estado}/${tipo}`)
+      assert.ok(a.primaria !== 'imprimir' && a.secundaria !== 'imprimir', `${estado}/${tipo}`)
+    }
+  }
+  // Anulada, el recibo sigue sirviendo: es el de una factura que existió y la DGII aceptó.
+  assert.ok(accionesDe(factura({ estado: 'ACEPTADO', tipo: '45', notas: ANULA })).mas.includes('imprimir'))
 })
 
 test('lo incierto no ofrece ninguna emisión nueva, ni lo que dio error: en ningún tipo', () => {
@@ -230,7 +244,7 @@ test('solo una venta de Express ofrece duplicar, corregir o anular; una nota sol
 
 test('un código que Express no vende ni es una nota: nada de emisión nueva, y reenviar el mismo número solo con un rechazo o un no encontrado reenviable', () => {
   for (const tipo of ['41', '99', '']) {
-    assert.deepEqual(fila(accionesDe(factura({ estado: 'ACEPTADO', tipo }))), ['compartir', null, ['abrirPdf', 'copiarNcf']], tipo)
+    assert.deepEqual(fila(accionesDe(factura({ estado: 'ACEPTADO', tipo }))), ['compartir', null, ['imprimir', 'abrirPdf', 'copiarNcf']], tipo)
     assert.deepEqual(fila(accionesDe(factura({ estado: 'ENVIADO', tipo }))), ['verificar', null, []], tipo)
     assert.deepEqual(fila(accionesDe(factura({ estado: 'ENVIO_INCIERTO', tipo }))), ['verificar', 'soporte', []], tipo)
     assert.deepEqual(fila(accionesDe(factura({ estado: 'RECHAZADO', tipo }))), ['reenviar', null, []], tipo)
@@ -273,7 +287,7 @@ test('anulada por una E34 aceptada: no se anula, no se reenvía ni se duplica, y
   assert.deepEqual(V('RECHAZADO', { notas: ANULA, secuenciaUtilizada: false }), ['corregir', null, []])
   assert.deepEqual(V('NO_ENCONTRADO', { notas: ANULA }), ['verificar', null, []])
   assert.deepEqual(V('ENVIADO', { notas: ANULA }), ['verificar', null, []])
-  assert.deepEqual(V('ACEPTADO', { notas: ANULA }), ['compartir', null, ['abrirPdf', 'copiarNcf']])
+  assert.deepEqual(V('ACEPTADO', { notas: ANULA }), ['compartir', null, ['imprimir', 'abrirPdf', 'copiarNcf']])
 })
 
 test('anuladaPor: la E34 de código 1 que la DGII aceptó; ninguna otra nota anula', () => {
@@ -294,7 +308,7 @@ test('una anulación que no trae su e-NCF sigue anulando: anuladaPor es el texto
   // La pantalla decide con `!== null`: con un e-NCF vacío una comprobación de verdad lo daría por no anulada y volvería a ofrecer Anular y Duplicar.
   const a = accionesDe(factura({ estado: 'ACEPTADO', notas: [{ ...ANULA[0], ncf: '' }] }))
   assert.equal(a.anuladaPor, '')
-  assert.deepEqual(fila(a), ['compartir', null, ['abrirPdf', 'copiarNcf']])
+  assert.deepEqual(fila(a), ['compartir', null, ['imprimir', 'abrirPdf', 'copiarNcf']])
 })
 
 // --- aviso y mostrarDatosDgii ----------------------------------------------------------------------------------------------------------------
@@ -314,7 +328,7 @@ test('accionesDe da arreglos nuevos cada vez: quien cambie `mas` no cambia la fi
   const a = accionesDe(factura())
   a.mas.push('reenviar')
   a.mas.length = 0
-  assert.deepEqual(accionesDe(factura()).mas, ['anular', 'abrirPdf', 'copiarNcf'])
+  assert.deepEqual(accionesDe(factura()).mas, ['anular', 'imprimir', 'abrirPdf', 'copiarNcf'])
   assert.notEqual(accionesDe(factura()).mas, accionesDe(factura()).mas)
 })
 

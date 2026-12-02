@@ -10,6 +10,7 @@ import { bajarPdf, decidirCompartir, descargarBlob, textoCompartir, textoSoporte
 import type { FacturaVista } from '~/lib/filas'
 import { snapshot } from '~/lib/sesion'
 import { navegar } from '~/router'
+import { imprimirFactura } from '~/screens/imprimir-recibo'
 import { mostrarToast } from '~/ui/Toast'
 import { registrarAccionDetalle } from './acciones-registro'
 import { guardarPdf, pdfEnMano, puedeCompartirArchivos, puedeCompartirEste } from './pdf'
@@ -112,6 +113,9 @@ registrarAccionDetalle('abrirPdf', async (f) => {
   const pdf = await pdfDe(f)
   descargarBlob(pdf.blob, nombreDelPdf(f, pdf))
 })
+
+// «Imprimir recibo»: el recibo de tirilla de una factura aceptada, por el menú de impresión del equipo (screens/imprimir-recibo). No lanza: lo que falle sale como aviso.
+registrarAccionDetalle('imprimir', (f) => imprimirFactura(f.id))
 
 registrarAccionDetalle('verificar', async (f) => {
   try {

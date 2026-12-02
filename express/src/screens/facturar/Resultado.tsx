@@ -13,6 +13,7 @@ import type { AccionId, EnvioRecord, TonoResultado } from '~/lib/envio'
 import { patronDeTono, vibrar } from '~/lib/haptica'
 import { navegar } from '~/router'
 import type { Ruta } from '~/router'
+import { imprimirFactura } from '~/screens/imprimir-recibo'
 import { Button } from '~/ui/Button'
 import { Cabecera } from '~/ui/Cabecera'
 import { EmptyState } from '~/ui/EmptyState'
@@ -44,6 +45,7 @@ function Tarjeta(p: { envio: EnvioRecord; u: { tenantId: number; userId: number 
   const enviando = envio.fase === 'enviando'
   const segundos = useSegundos(envio.creadoEn, enviando)
   const [verificando, setVerificando] = useState(false)
+  const [imprimiendo, setImprimiendo] = useState(false)
   const vista = vistaDeEnvio(envio, segundos)
 
   // La vibración: cuando el resultado CAMBIA en esta pantalla (del envío a lo que contestó el servidor, o de «en proceso» a «aceptada» tras verificar), no al volver a verla. Sale del tono:
@@ -85,6 +87,12 @@ function Tarjeta(p: { envio: EnvioRecord; u: { tenantId: number; userId: number 
         break
       case 'verFactura':
         if (envio.facturaId !== undefined) navegar({ id: 'factura', facturaId: envio.facturaId })
+        break
+      case 'imprimir': // el recibo por el menú de impresión del equipo; `imprimirFactura` no lanza y dice con un aviso lo que haga falta
+        if (envio.facturaId !== undefined) {
+          setImprimiendo(true)
+          void imprimirFactura(envio.facturaId).finally(() => setImprimiendo(false))
+        }
         break
       case 'verFacturas':
         navegar({ id: 'facturas' })
@@ -145,7 +153,8 @@ function Tarjeta(p: { envio: EnvioRecord; u: { tenantId: number; userId: number 
             key={a.id}
             bloque
             variante={a.primaria === true ? 'primario' : i === vista.acciones.length - 1 && a.id !== 'nueva' ? 'texto' : 'secundario'}
-            cargando={a.id === 'verificar' && verificando}
+            icono={a.id === 'imprimir' ? 'printer' : undefined}
+            cargando={(a.id === 'verificar' && verificando) || (a.id === 'imprimir' && imprimiendo)}
             onClick={() => hacer(a.id)}
           >
             {a.etiqueta}

@@ -199,7 +199,7 @@ export function borrarEnvio(u: UsuarioClave): void {
 // --- Qué se le dice a la persona --------------------------------------------------------------------------------------------------------
 
 export type Variante = 'enviando' | 'aceptada' | 'enProceso' | 'incierta' | 'rechazada' | 'noEncontrada' | 'noGuardada' | 'comprobando'
-export type AccionId = 'verFactura' | 'nueva' | 'verFacturas' | 'verificar' | 'corregir' | 'volverRevisar'
+export type AccionId = 'verFactura' | 'imprimir' | 'nueva' | 'verFacturas' | 'verificar' | 'corregir' | 'volverRevisar'
 export type TonoResultado = 'ok' | 'info' | 'warning' | 'danger' | 'neutral'
 
 export interface Accion {
@@ -259,6 +259,8 @@ export function vistaDeEnvio(r: EnvioRecord, segundos: number): VistaEnvio {
   })
   const verFactura: Accion[] = r.facturaId === undefined ? [] : [{ id: 'verFactura', etiqueta: 'Ver factura' }]
   const verificar: Accion[] = r.facturaId === undefined ? [] : [{ id: 'verificar', etiqueta: 'Verificar ahora' }]
+  // El recibo de lo que la DGII aceptó: sin una factura que pedirle al API no hay nada que imprimir. Solo la variante «aceptada» lo ofrece (una tirilla de lo demás parece una venta de verdad sin serlo).
+  const imprimir: Accion[] = r.facturaId === undefined ? [] : [{ id: 'imprimir', etiqueta: 'Imprimir recibo' }]
   switch (variante) {
     case 'enviando':
       return vista(
@@ -269,7 +271,7 @@ export function vistaDeEnvio(r: EnvioRecord, segundos: number): VistaEnvio {
         { sinDatos: true },
       )
     case 'aceptada':
-      return vista('ok', 'Factura aceptada', [], [{ id: 'verFactura', etiqueta: 'Ver factura', primaria: true }, { id: 'nueva', etiqueta: 'Nueva factura' }, { id: 'verFacturas', etiqueta: 'Ver Facturas' }])
+      return vista('ok', 'Factura aceptada', [], [{ id: 'verFactura', etiqueta: 'Ver factura', primaria: true }, ...imprimir, { id: 'nueva', etiqueta: 'Nueva factura' }, { id: 'verFacturas', etiqueta: 'Ver Facturas' }])
     case 'enProceso':
       return vista('info', 'La DGII la está revisando', ['Puedes seguir trabajando. Verifica o abre la factura para ver cuándo la acepta.'], [
         ...verificar.map((a) => ({ ...a, primaria: true })),

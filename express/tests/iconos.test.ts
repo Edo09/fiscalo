@@ -1,5 +1,5 @@
 // ui/iconos: la tabla de iconos que dibuja `ui/Icon`. Se genera con dev/gen-iconos.mjs desde los archivos de lucide-react (la app no trae el paquete:
-// solo estos 26 nombres, como datos). Se comprueba que estén exactamente los de `IconName`, que cada uno tenga nodos que `Icon` sepa dibujar, que
+// solo estos 27 nombres, como datos). Se comprueba que estén exactamente los de `IconName`, que cada uno tenga nodos que `Icon` sepa dibujar, que
 // ninguno arrastre la `key` de lucide (React pone la suya en cada elemento: una `key` entre las propiedades que se le pasan por spread sobra), que
 // la tabla sea la que sale hoy de lucide (nadie la editó a mano ni una versión nueva del paquete la dejó vieja) y que existan los nombres que
 // escriben como texto `nav.ts` y `etiquetas.ts`, que no pasan por el tipo `IconName`.
@@ -11,22 +11,22 @@ import { etiquetaDe, PORCLAVE } from '~/lib/etiquetas'
 import { construirBarra, filasMas } from '~/nav'
 import { ICONOS } from '~/ui/iconos'
 
-/** Los 26 nombres de `IconName`, tal como los fija el plan (tarea 14). Escritos a mano: lo que se prueba es la tabla, no una lista derivada de ella. */
+/** Los 27 nombres de `IconName`, tal como los fija el plan (tarea 14). Escritos a mano: lo que se prueba es la tabla, no una lista derivada de ella. */
 const NOMBRES = [
   'file-text', 'users', 'plus', 'package', 'ellipsis', 'chevron-left', 'chevron-right', 'chevron-down', 'refresh-cw', 'circle-check', 'clock',
   'triangle-alert', 'circle-x', 'circle-help', 'circle-alert', 'rotate-ccw', 'hash', 'message-circle', 'log-out', 'share-2', 'copy', 'check', 'search',
-  'x', 'wifi-off', 'building-2',
+  'x', 'wifi-off', 'building-2', 'printer',
 ]
 
-/** Las etiquetas SVG que `Icon` dibuja con `createElement`: las únicas que usan estos 26 iconos. */
+/** Las etiquetas SVG que `Icon` dibuja con `createElement`: las únicas que usan estos 27 iconos. */
 const ETIQUETAS = ['path', 'circle', 'rect', 'line', 'polyline']
 
 /** La tabla como una más de texto a nodos: así se recorre por nombre sin que el tipo cerrado de `IconName` estorbe. */
 const tabla: Record<string, ReadonlyArray<readonly [string, Readonly<Record<string, string>>]>> = ICONOS
 
-test('la tabla tiene exactamente los 26 nombres de IconName', () => {
-  assert.equal(NOMBRES.length, 26)
-  assert.equal(new Set(NOMBRES).size, 26, 'la lista de la prueba repite un nombre')
+test('la tabla tiene exactamente los 27 nombres de IconName', () => {
+  assert.equal(NOMBRES.length, 27)
+  assert.equal(new Set(NOMBRES).size, 27, 'la lista de la prueba repite un nombre')
   assert.deepEqual(Object.keys(ICONOS).sort(), [...NOMBRES].sort())
 })
 

@@ -38,6 +38,7 @@ export const NOMBRES = [
   'x',
   'wifi-off',
   'building-2',
+  'printer',
 ]
 
 /** Las etiquetas SVG que ui/Icon dibuja. Un icono con otra (ellipse, polygon...) no se extrae: antes hay que enseñársela a Icon. */

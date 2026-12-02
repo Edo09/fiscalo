@@ -1,6 +1,6 @@
 // Qué ofrece el detalle de una factura según su estado DGII y su tipo (anexo 6.3, «Actions by state»). Es una tabla pura: dibujar los botones y lo que hace cada uno son de la
 // pantalla (screens/Detalle). Dos reglas mandan sobre todas las filas: lo que la DGII no ha aceptado (en proceso, sin confirmar, rechazado, no encontrado, con error,
-// archivado, el null y lo que no se conoce) nunca ofrece Compartir, copiar el e-NCF, el PDF ni la tarjeta de datos; y lo incierto (el bucket «sin confirmar») y lo que dio
+// archivado, el null y lo que no se conoce) nunca ofrece Compartir, imprimir el recibo, copiar el e-NCF, el PDF ni la tarjeta de datos; y lo incierto (el bucket «sin confirmar») y lo que dio
 // error nunca ofrece una emisión nueva: ni Duplicar, ni Corregir, ni Anular, ni Reenviar.
 //
 // Tres familias de tipo: las ventas que Express emite (E31, E32, E45), las notas (E33, E34) y cualquier otro código (E41...), que solo conserva lo que no emite nada nuevo.
@@ -18,6 +18,7 @@ export type AccionId =
   | 'duplicar'
   | 'anular'
   | 'abrirPdf'
+  | 'imprimir'
   | 'copiarNcf'
   | 'reenviar'
   | 'corregir'
@@ -60,7 +61,7 @@ function filaDe(f: FacturaVista, bucket: Bucket, familia: Familia): Fila {
   const reenvia = puedeReenviarFactura(f.estado, f.secuenciaUtilizada)
   switch (bucket) {
     case 'aceptada':
-      return { primaria: 'compartir', secundaria: venta ? 'duplicar' : familia === 'nota' ? 'verOriginal' : null, mas: venta ? ['anular', 'abrirPdf', 'copiarNcf'] : ['abrirPdf', 'copiarNcf'] }
+      return { primaria: 'compartir', secundaria: venta ? 'duplicar' : familia === 'nota' ? 'verOriginal' : null, mas: venta ? ['anular', 'imprimir', 'abrirPdf', 'copiarNcf'] : ['imprimir', 'abrirPdf', 'copiarNcf'] }
     case 'enProceso':
       if (venta) return { primaria: 'verificar', secundaria: null, mas: ['duplicar'] }
       return { primaria: 'verificar', secundaria: familia === 'nota' ? 'soporte' : null, mas: [] }
