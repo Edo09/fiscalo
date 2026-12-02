@@ -4,6 +4,12 @@
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-productos-lista.ts
 import { productListQuery } from '../src/api/productosQuery.ts'
+import {
+  FILTROS_INICIALES, alternarSeleccion, chipsDe, contarFiltros, esVistaInicial, esVistaPorReabastecer, estadoCasillaCabecera,
+  llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista, respuestaContradice, resumenLote,
+  seleccionarPagina, vistaPorReabastecer,
+  type ExistenciaFiltro, type FaltaFiltro, type TipoFiltro, type VistaProductos,
+} from '../src/lib/productosLista.ts'
 
 let fallos = 0
 let total = 0
@@ -23,6 +29,61 @@ igual('arreglos vacios no viajan', productListQuery({ tipo: [], existencia: [], 
 igual('activo 0 viaja', productListQuery({ activo: 0 }), '?activo=0')
 igual('dir y lista sin sort no viajan', productListQuery({ dir: 'desc', lista: 3 }), '')
 igual('lista solo con sort=precio', productListQuery({ sort: 'nombre', dir: 'asc', lista: 3 }), '?sort=nombre&dir=asc')
+
+const arr = (s: ReadonlySet<number>) => [...s].sort((a, b) => a - b)
+const v0: VistaProductos = { filtros: FILTROS_INICIALES, busqueda: '', orden: null, lista: 1, page: 1, pageSize: 25 }
+
+console.log('vista y filtros')
+igual('filtros iniciales', FILTROS_INICIALES, { estado: 'activos', tipos: [], existencia: [], falta: [], categoryId: null, warehouseId: null })
+igual('la vista inicial lo es', [esVistaInicial(FILTROS_INICIALES), esVistaInicial({ ...FILTROS_INICIALES, tipos: ['bien'] })], [true, false])
+igual('cuenta grupos distintos', [contarFiltros(FILTROS_INICIALES), contarFiltros({ ...FILTROS_INICIALES, estado: 'todos' }), contarFiltros({ ...FILTROS_INICIALES, existencia: ['bajo', 'agotado'], categoryId: 7 })], [0, 1, 2])
+igual('parametros de la vista inicial', parametrosDeLista(v0), { page: 1, pageSize: 25, activo: 1 })
+igual('busqueda, inactivos, tipo y precio de la lista 3', parametrosDeLista({ ...v0, busqueda: '  gaza ', filtros: { ...FILTROS_INICIALES, estado: 'inactivos', tipos: ['servicio'] }, orden: { campo: 'precio', dir: 'desc' }, lista: 3 }),
+  { page: 1, pageSize: 25, query: 'gaza', activo: 0, tipo: ['servicio'], sort: 'precio', dir: 'desc', lista: 3 })
+igual('estado todos sin activo; orden por nombre sin lista', parametrosDeLista({ ...v0, filtros: { ...FILTROS_INICIALES, estado: 'todos', categoryId: 5, warehouseId: 2 }, orden: { campo: 'nombre', dir: 'asc' }, lista: 4 }),
+  { page: 1, pageSize: 25, categoryId: 5, warehouseId: 2, sort: 'nombre', dir: 'asc' })
+igual('vista por reabastecer', vistaPorReabastecer({ ...v0, busqueda: 'x', page: 4, lista: 2 }), { ...v0, lista: 2, filtros: { ...FILTROS_INICIALES, existencia: ['agotado', 'bajo'] } })
+igual('es la vista por reabastecer', [esVistaPorReabastecer(vistaPorReabastecer(v0).filtros, ''), esVistaPorReabastecer(vistaPorReabastecer(v0).filtros, 'x'), esVistaPorReabastecer(FILTROS_INICIALES, '')], [true, false, false])
+
+console.log('chips')
+const nombres = { categorias: new Map([[7, 'Descartables']]), almacenes: new Map<number, string>() }
+igual('chip inicial', chipsDe(FILTROS_INICIALES, nombres).map((c) => [c.clave, c.etiqueta]), [['estado', 'Estado: Activos']])
+const f1 = { ...FILTROS_INICIALES, tipos: ['bien'] as TipoFiltro[], existencia: ['bajo', 'agotado'] as ExistenciaFiltro[], falta: ['sku', 'categoria'] as FaltaFiltro[], categoryId: 7, warehouseId: 9 }
+igual('chips en orden y con sus nombres', chipsDe(f1, nombres).map((c) => c.etiqueta),
+  ['Estado: Activos', 'Tipo: Producto', 'Existencia: Agotado, Bajo', 'Falta información: Sin SKU, Sin categoría', 'Categoría: Descartables', 'Almacén #9'])
+igual('quitar el chip de existencia', chipsDe(f1, nombres).find((c) => c.clave === 'existencia')?.sin.existencia, [])
+igual('quitar el chip de estado muestra todos', chipsDe(FILTROS_INICIALES, nombres)[0].sin.estado, 'todos')
+
+console.log('orden y precio')
+const o1 = ordenSiguiente(null, 'nombre')
+igual('ciclo del orden', [o1, ordenSiguiente(o1, 'nombre'), ordenSiguiente(ordenSiguiente(o1, 'nombre'), 'nombre'), ordenSiguiente({ campo: 'nombre', dir: 'desc' }, 'costo')],
+  [{ campo: 'nombre', dir: 'asc' }, { campo: 'nombre', dir: 'desc' }, null, { campo: 'costo', dir: 'asc' }])
+const p350 = { precio: 350, otrosPrecios: [null, 400, 0] } as const
+igual('precio de cada lista', ([1, 2, 3, 4] as const).map((n) => precioDeLista(p350, n)), [350, null, 400, null])
+igual('precio 0 en la lista 1 no se ofrece', precioDeLista({ precio: 0, otrosPrecios: [null, null, null] }, 1), null)
+igual('sello solo para lo que se sale de lo normal', ['Bajo', 'Agotado', 'Inactivo', 'Disponible'].map(llevaSello), [true, true, true, false])
+
+console.log('paginas y seleccion')
+igual('pagina tras un cambio', [paginaTrasCambio(3, 40, 25), paginaTrasCambio(3, 0, 25), paginaTrasCambio(1, 80, 25), paginaTrasCambio(5, 80, 25)], [2, 1, 1, 4])
+igual('alternar', [arr(alternarSeleccion(new Set([1]), 1)), arr(alternarSeleccion(new Set([1]), 2))], [[], [1, 2]])
+igual('seleccionar la pagina', [arr(seleccionarPagina(new Set([9]), [1, 2], true)), arr(seleccionarPagina(new Set([9, 1, 2]), [1, 2], false))], [[1, 2, 9], [9]])
+igual('casilla de la cabecera', [new Set<number>(), new Set([1]), new Set([1, 2, 5])].map((s) => estadoCasillaCabecera(s, [1, 2])), ['ninguna', 'algunas', 'todas'])
+
+console.log('resumen del lote')
+igual('todo bien', resumenLote({ ok: [1, 2, 3], fallidos: [] }, 'eliminar').texto, '3 productos eliminados.')
+igual('mixto', resumenLote({ ok: [1], fallidos: [{ id: 2, error: 'x' }, { id: 3, error: 'y' }] }, 'eliminar').texto, '1 producto eliminado. 2 no se pudieron eliminar.')
+igual('nada se pudo', [resumenLote({ ok: [], fallidos: [{ id: 2, error: 'x' }] }, 'eliminar').texto, resumenLote({ ok: [], fallidos: [{ id: 2, error: 'x' }, { id: 3, error: 'y' }] }, 'eliminar').texto],
+  ['No se pudo eliminar el producto.', 'No se pudo eliminar ningún producto.'])
+igual('otros verbos', [resumenLote({ ok: [4, 5], fallidos: [] }, 'desactivar').texto, resumenLote({ ok: [4], fallidos: [] }, 'categoria').texto, resumenLote({ ok: [4], fallidos: [] }, 'activar').texto],
+  ['2 productos desactivados.', '1 producto actualizado.', '1 producto activado.'])
+igual('lo hecho y lo fallido se cuentan', ((r) => [r.hechos, r.fallidos.map((x) => x.id)])(resumenLote({ ok: [1], fallidos: [{ id: 2, error: 'x' }] }, 'eliminar')), [1, [2]])
+
+console.log('respuestaContradice')
+igual('activos con una fila inactiva', respuestaContradice(FILTROS_INICIALES, [{ activo: 1 }, { activo: 0 }]), true)
+igual('activos y todas activas', respuestaContradice(FILTROS_INICIALES, [{ activo: true }, { activo: '1' }]), false)
+igual('filas sin activo no contradicen', respuestaContradice(FILTROS_INICIALES, [{}]), false)
+igual('inactivos con una fila activa', respuestaContradice({ ...FILTROS_INICIALES, estado: 'inactivos' }, [{ activo: 1 }]), true)
+igual('todos nunca contradice', respuestaContradice({ ...FILTROS_INICIALES, estado: 'todos' }, [{ activo: 0 }, { activo: 1 }]), false)
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)
