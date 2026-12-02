@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Icon, Btn, RefreshButton, Card, PageHead, Pagination, LoadingState, ErrorState, EmptyState } from '@/components/ui'
+import { Icon, Btn, RefreshButton, Card, Modal, PageHead, Pagination, LoadingState, ErrorState, EmptyState } from '@/components/ui'
 import { listCategories, listProducts, listWarehouses, mapProductRowConRegla } from '@/api'
 import type { Nav } from '@/config/navigation'
 import { useInventarioEstricto } from '@/features/inventory/useInventarioEstricto'
@@ -11,8 +11,10 @@ import {
   respuestaContradice, vistaPorReabastecer, type CampoOrden, type FiltrosProductos, type VistaProductos,
 } from '@/lib/productosLista'
 import { ProductFormModal } from './ProductFormModal'
+import { ProductosBarra } from './ProductosBarra'
 import { ChipsFiltros, ProductosFiltros } from './ProductosFiltros'
 import { ProductosTabla } from './ProductosTabla'
+import { useAccionesProductos } from './useAccionesProductos'
 import type { Producto } from '@/types/domain'
 
 const VISTA_INICIAL: VistaProductos = { filtros: FILTROS_INICIALES, busqueda: '', orden: null, lista: 1, page: 1, pageSize: 25 }
@@ -25,6 +27,19 @@ export function ProductsView({ nav }: { nav: Nav }) {
   const [escrito, setEscrito] = useState('')
   const [panelAbierto, setPanelAbierto] = useState(false)
   const [modal, setModal] = useState<{ product: Producto | null } | null>(null)
+  const [seleccionIds, setSeleccionIds] = useState<ReadonlySet<number>>(new Set())
+  const [porEliminar, setPorEliminar] = useState<number[] | null>(null)
+
+  // La selección vale solo para la vista donde se marcó: cualquier cambio de búsqueda, filtros, orden, lista, tamaño de página
+  // o página la suelta. Se ajusta al pintar (no en un efecto) para que no haya un cuadro con la barra de la vista anterior.
+  const claveVista = JSON.stringify(vista)
+  const [claveSeleccion, setClaveSeleccion] = useState(claveVista)
+  if (claveSeleccion !== claveVista) {
+    setClaveSeleccion(claveVista)
+    setSeleccionIds(new Set())
+  }
+  const limpiarSeleccion = () => setSeleccionIds(new Set())
+  const acciones = useAccionesProductos(limpiarSeleccion)
 
   // Cualquier cambio de lo que se ve (búsqueda, filtros, orden, lista, tamaño de página) vuelve a la página 1:
   // la que se estaba mirando puede ya no existir. Solo el paginador cambia la página sin más.
@@ -73,11 +88,20 @@ export function ProductsView({ nav }: { nav: Nav }) {
   // hace el bloqueo, y la lista tiene que decir lo mismo que el API.
   const estricto = useInventarioEstricto() === true
   const rows = (data?.items ?? []).map((r) => mapProductRowConRegla(r, estricto))
+  // Solo cuentan las marcadas que se ven: lo que dice la barra ("3 seleccionados") es justo a lo que va a afectar una acción.
+  const idsVisibles = new Set(rows.map((r) => Number(r.id)))
+  const seleccion = new Set([...seleccionIds].filter((id) => idsVisibles.has(id)))
   const total = data?.total ?? rows.length
   const totalPages = data?.totalPages ?? null
   const inicial = esVistaInicial(vista.filtros) && vista.busqueda === ''
   // Un servidor anterior a los filtros los ignora: la pantalla no debe aparentar que está filtrada.
   const contradice = data ? respuestaContradice(vista.filtros, data.items) : false
+
+  // Los ids de la ventana se eliminaron o no: de cualquier forma la ventana se cierra (el aviso lo da el toast).
+  // Si otra acción de la barra seguía en curso (`false`), la ventana se queda.
+  const confirmarEliminar = async (ids: number[]) => {
+    if (await acciones.eliminarLote(ids)) setPorEliminar(null)
+  }
 
   // Si el total baja (se eliminó lo último de la última página) y la página ya no existe, se vuelve a la última.
   useEffect(() => {
@@ -136,14 +160,27 @@ export function ProductsView({ nav }: { nav: Nav }) {
             </select>
           </label>
         </div>
-        <ChipsFiltros
-          filtros={vista.filtros}
-          nombres={nombres}
-          hayBusqueda={vista.busqueda !== ''}
-          onCambiar={aplicarFiltros}
-          onAbrir={() => setPanelAbierto(true)}
-          onLimpiar={limpiar}
-        />
+        {seleccion.size > 0 ? (
+          <ProductosBarra
+            cantidad={seleccion.size}
+            categorias={opcionesCat}
+            ocupado={acciones.ocupado}
+            onActivar={() => void acciones.activarLote([...seleccion])}
+            onDesactivar={() => void acciones.desactivarLote([...seleccion])}
+            onCategoria={(id) => void acciones.categoriaLote([...seleccion], id)}
+            onEliminar={() => setPorEliminar([...seleccion])}
+            onQuitar={limpiarSeleccion}
+          />
+        ) : (
+          <ChipsFiltros
+            filtros={vista.filtros}
+            nombres={nombres}
+            hayBusqueda={vista.busqueda !== ''}
+            onCambiar={aplicarFiltros}
+            onAbrir={() => setPanelAbierto(true)}
+            onLimpiar={limpiar}
+          />
+        )}
 
         {loading ? (
           <LoadingState rows={8} />
@@ -168,6 +205,11 @@ export function ProductsView({ nav }: { nav: Nav }) {
             orden={vista.orden}
             onOrden={(campo: CampoOrden) => cambiar({ orden: ordenSiguiente(vista.orden, campo) })}
             onAbrir={(p) => setModal({ product: p })}
+            seleccion={seleccion}
+            onSeleccion={setSeleccionIds}
+            onActivo={(p, activo) => void acciones.cambiarActivo(Number(p.id), activo)}
+            onEliminar={(p) => acciones.eliminarUno(Number(p.id))}
+            pendientes={acciones.pendientes}
           />
         )}
       </Card>
@@ -191,8 +233,28 @@ export function ProductsView({ nav }: { nav: Nav }) {
           product={modal.product}
           nav={nav}
           onClose={() => setModal(null)}
-          onSaved={() => { void queryClient.invalidateQueries({ queryKey: ['products'] }) }}
+          onSaved={() => { limpiarSeleccion(); void queryClient.invalidateQueries({ queryKey: ['products'] }) }}
         />
+      )}
+
+      {porEliminar && (
+        <Modal
+          title={`¿Eliminar ${porEliminar.length} ${porEliminar.length === 1 ? 'producto' : 'productos'}?`}
+          icon="trash-2"
+          width={440}
+          bloqueado={acciones.ocupado}
+          onClose={() => setPorEliminar(null)}
+          footer={(
+            <>
+              <Btn variant="ghost" disabled={acciones.ocupado} onClick={() => setPorEliminar(null)}>Cancelar</Btn>
+              <Btn variant="danger" icon="trash-2" disabled={acciones.ocupado} onClick={() => void confirmarEliminar(porEliminar)}>
+                {acciones.ocupado ? 'Eliminando…' : 'Eliminar'}
+              </Btn>
+            </>
+          )}
+        >
+          <p className="text-sm">Esto no se puede deshacer. Si alguno no se puede eliminar, te lo diremos y podrás desactivarlo.</p>
+        </Modal>
       )}
     </div>
   )

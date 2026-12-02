@@ -1295,3 +1295,19 @@ button.menu-item:focus-visible { background: var(--surface-hover); }
 .pc-chip-texto, .pc-chip-x { padding: 3px 9px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .pc-chip-x { display: inline-flex; align-items: center; padding-left: 2px; padding-right: 7px; }
 .pc-aviso { background: var(--warning-soft); border-color: transparent; color: var(--warning); }
+/* Selección y acciones: la casilla (un input de verdad con el aspecto de .checkbox), la fila marcada, la celda de acciones y la barra en lote. */
+.pc-col-sel { width: 44px; padding-right: 0; }
+.pc-sel-area { display: flex; align-items: center; justify-content: center; min-height: 32px; cursor: pointer; }
+.pc-casilla { appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--outline); border-radius: 4px; background: var(--sheet); cursor: pointer; transition: background .12s; }
+.pc-casilla:checked, .pc-casilla:indeterminate { background: var(--cta); }
+.pc-casilla:checked::after { content: ''; width: 8px; height: 4px; margin-top: -2px; border-left: 2px solid #16244a; border-bottom: 2px solid #16244a; transform: rotate(-45deg); }
+.pc-casilla:indeterminate::after { content: ''; width: 8px; height: 2px; background: #16244a; }
+.pc-casilla:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tbl tbody tr.pc-marcada, .tbl tbody tr.pc-marcada:hover { background: var(--accent-soft); }
+.pc-col-acc { width: 1%; white-space: nowrap; text-align: right; }
+.pc-acciones { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.pc-lote { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--rule); background: var(--accent-soft); }
+.pc-lote-n { margin-right: 4px; font-weight: 700; }
+.pc-menu-cats { max-height: 260px; overflow-y: auto; }
+/* En el teléfono el lápiz sobra: tocar la fila ya abre el producto. */
+@media (max-width: 640px) { .pc-editar { display: none; } }
