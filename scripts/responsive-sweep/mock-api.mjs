@@ -1,6 +1,8 @@
 // API falsa de fiscalo, SOLO para medir la interfaz con el barrido (nunca toca produccion).
-// Uso: node scripts/responsive-sweep/mock-api.mjs [--port=8795] [--vacio] [--out=<carpeta>]
+// Uso: node scripts/responsive-sweep/mock-api.mjs [--port=8795] [--vacio] [--api-vieja] [--out=<carpeta>]
 //   --vacio  listas sin filas, como una empresa nueva
+//   --api-vieja  los productos se portan como en un API anterior a los filtros nuevos: ignoran activo, tipo, existencia, falta,
+//                warehouse_id, sort, dir y lista, y /api/products/lote no existe (sirve para ver el aviso de la lista)
 //   --out    donde se guardan los resultados (por defecto <carpeta temporal>/fiscalo-sweep, o SWEEP_OUT)
 // Ademas guarda los resultados del barrido: POST /api/__sweep/save?name=<ruta relativa> -> <out>/<ruta>
 import http from 'node:http'
@@ -8,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as fx from './fixtures.mjs'
+import { aplicarLote, listarCatalogo, PARAMETROS_NUEVOS, traeParametrosNuevos } from './productos-mock.mjs'
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -17,6 +20,9 @@ const args = Object.fromEntries(
 )
 const port = Number(args.port || 8795)
 const vacio = Boolean(args.vacio)
+const apiVieja = Boolean(args['api-vieja'])
+// El catálogo de la lista nueva de Productos: un solo arreglo, para que lo que se escribe por lote siga ahí toda la sesión.
+const catalogo = fx.productosCatalogo()
 const outDir = path.resolve(String(args.out || process.env.SWEEP_OUT || path.join(os.tmpdir(), 'fiscalo-sweep')))
 
 const user = {
@@ -92,6 +98,22 @@ http
     }
 
     if (pathname.startsWith('/api/pos/')) return pos(req, res, pathname, u)
+
+    // Productos: el contrato nuevo de la lista (filtros, orden y lote). Sin parámetros nuevos todo sigue como antes.
+    if (pathname === '/api/products/lote') {
+      if (apiVieja) return send(res, 404, { status: false, error: 'No existe.' })
+      let cuerpo = {}
+      try { cuerpo = JSON.parse((await readBody(req)).toString() || '{}') } catch { cuerpo = {} }
+      console.log(req.method, pathname, JSON.stringify(cuerpo))
+      const r = aplicarLote(catalogo, req.method, cuerpo)
+      return send(res, r.status, r.body)
+    }
+    if (pathname === '/api/products' && req.method === 'GET' && traeParametrosNuevos(u.searchParams)) {
+      console.log('GET', pathname + u.search)
+      const params = apiVieja ? new URLSearchParams([...u.searchParams].filter(([k]) => !PARAMETROS_NUEVOS.includes(k))) : u.searchParams
+      const r = listarCatalogo(vacio ? [] : catalogo, params, { estricto: false })
+      return send(res, 200, { status: true, data: r.items, pagination: r.pagination })
+    }
 
     if (req.method !== 'GET') {
       console.log(req.method, pathname)

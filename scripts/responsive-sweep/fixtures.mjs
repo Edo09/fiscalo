@@ -60,6 +60,62 @@ export function products() {
   })
 }
 
+/**
+ * El catálogo de la lista de Productos y servicios (productos-mock.mjs y scripts/test-productos-mock.mjs lo usan): 137
+ * filas con cada caso que la lista tiene que distinguir. 14 servicios; 11 inactivos; de los 123 bienes, 9 sin número de
+ * existencia, 30 negativos, 6 en cero, 20 bajos (0 < existencia <= mínimo) y 58 por encima de su mínimo; 30 sin SKU (nulo
+ * o ''), 40 sin categoría, 5 con costo 0; precio_2 en 60 filas y precio_3 en 10; precios repetidos a propósito (los empates
+ * se ordenan por id). Con la forma que devuelve el API: precios como texto, existencias como número o null.
+ */
+export function productosCatalogo() {
+  const cats = categories()
+  const NOMBRES = ['GAZA 4X4', 'JERINGA 10CC', 'GUANTE DE NITRILO M', 'SONDA FOLEY 16', 'CURITA LARGA LUZ MEL', 'IBUPROFEN 600MG TABLETA ARNET',
+    'ACETAMINOFEN 500 DF', 'COLECTOR DE ORINA ADULTO', 'CUBRE ZAPATO', 'BICOMPLEX', 'OMEPRAZOL INYECTABLE']
+  const PRECIOS = [35, 50, 80, 120, 185, 237, 290, 350, 475]
+  const ESTADOS_STOCK = [...Array(9).fill('nulo'), ...Array(30).fill('negativo'), ...Array(6).fill('cero'), ...Array(20).fill('bajo'), ...Array(58).fill('normal')]
+  let k = 0 // el lugar entre los bienes; 37 es primo con 123, así que (k * 37) % 123 reparte los estados sin repetir ni dejar ninguno
+  return Array.from({ length: 137 }, (_, n) => {
+    const id = n + 1
+    const servicio = id % 10 === 0 || id === 137
+    const precio = PRECIOS[id % 9]
+    const sinCategoria = id % 4 === 0 || id % 17 === 0
+    const cat = cats[id % 7]
+    let stock = null
+    let stockMinimo = null
+    if (!servicio) {
+      const estado = ESTADOS_STOCK[(k * 37) % 123]
+      if (estado === 'negativo') { stock = -(1 + (k % 30)); stockMinimo = k % 3 === 0 ? 5 : null }
+      else if (estado === 'cero') { stock = 0; stockMinimo = 5 }
+      else if (estado === 'bajo') { stock = 1 + (k % 10); stockMinimo = 10 }
+      else if (estado === 'normal') { stock = 20 + (k % 50); stockMinimo = k % 2 === 0 ? 5 : null }
+      k++
+    }
+    return {
+      id,
+      sku: id % 5 === 0 || id <= 3 ? (id % 2 === 0 ? null : '') : 'SKU-' + pad(1000 + id, 4),
+      nombre: `${NOMBRES[id % NOMBRES.length]} ${id}`,
+      descripcion: null,
+      categoria: sinCategoria ? null : cat.nombre,
+      category_id: sinCategoria ? null : cat.id,
+      categoria_nombre: sinCategoria ? null : cat.nombre,
+      warehouse_id: 1 + (id % 2),
+      almacen_nombre: id % 2 ? 'Almacén Santiago' : 'Almacén Principal',
+      indicador_bien_servicio: servicio ? 2 : 1,
+      indicador_facturacion: id % 9 === 8 ? 1 : 4,
+      precio: precio.toFixed(2),
+      precio_2: id % 7 < 3 || id === 136 ? Math.round(precio * 0.92).toFixed(2) : null,
+      precio_3: id % 13 === 0 ? Math.round(precio * 0.85).toFixed(2) : null,
+      precio_4: null,
+      costo: [9, 29, 49, 69, 89].includes(id) ? '0.00' : Math.round(precio * 0.7).toFixed(2),
+      unidad_medida: '43',
+      stock,
+      stock_minimo: stockMinimo,
+      imagen_path: null,
+      activo: id % 12 === 0 ? 0 : 1,
+    }
+  })
+}
+
 const ESTADOS = ['ACEPTADO', 'ACEPTADO', 'ACEPTADO', 'ENVIADO', 'ACEPTADO', 'RECHAZADO', 'ACEPTADO', 'EN_PROCESO']
 export function facturas() {
   const cl = clients()

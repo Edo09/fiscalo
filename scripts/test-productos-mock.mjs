@@ -1,0 +1,105 @@
+// El mock del contrato de la lista de Productos (scripts/responsive-sweep/productos-mock.mjs) imita lo que hará
+// GET /api/products con los filtros nuevos y /api/products/lote. Esta prueba lo compara con un clasificador
+// independiente (que no comparte código con el mock) para que la pantalla se recorra contra algo fiel.
+// Va en .mjs (no .ts) porque tsconfig incluye scripts/ con strict y un .ts no puede importar un .mjs sin tipos.
+//
+// Uso:
+//   node scripts/test-productos-mock.mjs
+import { productosCatalogo } from './responsive-sweep/fixtures.mjs'
+import { aplicarLote, listarCatalogo } from './responsive-sweep/productos-mock.mjs'
+
+let fallos = 0
+let total = 0
+const igual = (desc, obtenido, esperado) => {
+  total++
+  const ok = JSON.stringify(obtenido) === JSON.stringify(esperado)
+  if (!ok) fallos++
+  console.log(`  [${ok ? 'OK  ' : 'FALLA'}] ${desc}${ok ? '' : ` → ${JSON.stringify(obtenido)}, se esperaba ${JSON.stringify(esperado)}`}`)
+}
+
+const filas = productosCatalogo()
+const consulta = (s, estricto = false) => listarCatalogo(productosCatalogo(), new URLSearchParams(s), { estricto })
+const ids = (r) => r.items.map((x) => x.id)
+const TODO = 'pageSize=200'
+// La regla de la pantalla (estadoExistencia + armarProducto), escrita aparte del mock.
+const estadoDe = (r, estricto) => {
+  const servicio = r.indicador_bien_servicio === 2
+  const visto = estricto && !servicio && r.stock === null ? 0 : r.stock
+  if (visto === null) return 'sin_control'
+  if (visto <= 0) return 'agotado'
+  if (r.stock_minimo !== null && visto <= r.stock_minimo) return 'bajo'
+  return 'disponible'
+}
+const sinSku = (r) => r.sku === null || r.sku === ''
+
+console.log('el catalogo de prueba')
+igual('137 filas con ids 1 a 137', [filas.length, filas[0].id, filas[136].id], [137, 1, 137])
+igual('14 servicios y 11 inactivos', [filas.filter((r) => r.indicador_bien_servicio === 2).length, filas.filter((r) => r.activo === 0).length], [14, 11])
+const bienes = filas.filter((r) => r.indicador_bien_servicio === 1)
+igual('9 bienes sin existencia, 30 negativos, 6 en cero, 20 bajos', [
+  bienes.filter((r) => r.stock === null).length,
+  bienes.filter((r) => r.stock !== null && r.stock < 0).length,
+  bienes.filter((r) => r.stock === 0).length,
+  bienes.filter((r) => r.stock > 0 && r.stock_minimo !== null && r.stock <= r.stock_minimo).length,
+], [9, 30, 6, 20])
+igual('30 sin SKU, 40 sin categoria, 5 con costo 0', [filas.filter(sinSku).length, filas.filter((r) => r.category_id === null).length, filas.filter((r) => Number(r.costo) === 0).length], [30, 40, 5])
+igual('precio_2 en 60 filas y precio_3 en 10', [filas.filter((r) => r.precio_2 !== null).length, filas.filter((r) => r.precio_3 !== null).length], [60, 10])
+igual('dos almacenes', [...new Set(filas.map((r) => r.warehouse_id))].sort(), [1, 2])
+
+console.log('existencia: igual que la regla de la pantalla')
+for (const estricto of [false, true]) {
+  for (const v of ['agotado', 'bajo', 'disponible', 'sin_control']) {
+    const esperados = filas.filter((r) => estadoDe(r, estricto) === v).map((r) => r.id).sort((a, b) => a - b)
+    const r = consulta(`existencia=${v}&${TODO}`, estricto)
+    igual(`${v}, interruptor ${estricto ? 'encendido' : 'apagado'}: ${esperados.length} filas`, [r.pagination.total, ids(r).sort((a, b) => a - b)], [esperados.length, esperados])
+  }
+}
+igual('agotado o bajo (cualquiera de los dos)', consulta(`existencia=agotado,bajo&${TODO}`).pagination.total,
+  filas.filter((r) => ['agotado', 'bajo'].includes(estadoDe(r, false))).length)
+
+console.log('los demas filtros')
+igual('activo 0 y activo 1', [consulta(`activo=0&${TODO}`).pagination.total, consulta(`activo=1&${TODO}`).pagination.total], [11, 126])
+igual('tipo servicio, bien y los dos', [consulta(`tipo=servicio&${TODO}`).pagination.total, consulta(`tipo=bien&${TODO}`).pagination.total, consulta(`tipo=bien,servicio&${TODO}`).pagination.total], [14, 123, 137])
+igual('falta sku', consulta(`falta=sku&${TODO}`).pagination.total, 30)
+igual('falta sku o categoria es la union', consulta(`falta=sku,categoria&${TODO}`).pagination.total, filas.filter((r) => sinSku(r) || r.category_id === null).length)
+igual('filtros de grupos distintos se suman', consulta(`activo=1&tipo=servicio&falta=categoria&${TODO}`).pagination.total,
+  filas.filter((r) => r.activo === 1 && r.indicador_bien_servicio === 2 && r.category_id === null).length)
+igual('un valor que no se entiende se ignora', [consulta(`existencia=zzz&${TODO}`).pagination.total, consulta(`sort=x&pageSize=25`).items.map((r) => r.id)[0]], [137, 137])
+
+console.log('paginas y orden')
+const pagina1 = consulta('pageSize=25')
+igual('sin parametros: el mas reciente primero', ids(pagina1).slice(0, 3), [137, 136, 135])
+igual('25 por pagina: 6 paginas y la sexta trae 12', [pagina1.pagination.totalPages, consulta('page=6&pageSize=25').items.length], [6, 12])
+const porPrecio2 = consulta(`sort=precio&dir=desc&lista=2&${TODO}`).items
+const clave = (r) => (r.precio_2 === null || Number(r.precio_2) === 0 ? null : Number(r.precio_2))
+const conClave = porPrecio2.filter((r) => clave(r) !== null)
+igual('precio de la lista 2, de mayor a menor, y al final los que no la tienen', [
+  conClave.every((r, i) => i === 0 || clave(conClave[i - 1]) >= clave(r)),
+  porPrecio2.slice(conClave.length).every((r) => clave(r) === null),
+  porPrecio2.length,
+], [true, true, 137])
+igual('empates por id descendente', conClave.every((r, i) => i === 0 || clave(conClave[i - 1]) !== clave(r) || conClave[i - 1].id > r.id), true)
+igual('nombre de la A a la Z', ((n) => n.every((x, i) => i === 0 || n[i - 1].localeCompare(x, 'es', { sensitivity: 'base' }) <= 0))(consulta(`sort=nombre&dir=asc&${TODO}`).items.map((r) => r.nombre)), true)
+
+console.log('lote')
+{
+  const rows = productosCatalogo()
+  const antes = rows.map((r) => JSON.stringify(r))
+  const r = aplicarLote(rows, 'POST', { ids: [1, 2, 999], activo: 0 })
+  igual('desactivar 1, 2 y uno que ya no existe', [r.status, r.body.data.ok, r.body.data.fallidos], [200, [1, 2], [{ id: 999, error: 'Este producto ya no existe; puede que otra persona lo haya eliminado.' }]])
+  igual('solo cambia activo, en las filas 1 y 2; el resto queda igual', rows.every((x, i) => JSON.stringify(x) === JSON.stringify(i < 2 ? { ...JSON.parse(antes[i]), activo: 0 } : JSON.parse(antes[i]))), true)
+  aplicarLote(rows, 'POST', { ids: [3], category_id: null })
+  igual('category_id null quita la categoria', [rows[2].category_id, rows[2].categoria_nombre], [null, null])
+}
+{
+  const rows = productosCatalogo()
+  const r = aplicarLote(rows, 'DELETE', { ids: [7, 8] })
+  igual('eliminar: el 8 se va y el 7 tiene movimientos', [r.status, r.body.data.ok, r.body.data.fallidos.map((f) => f.id), rows.length, rows.some((x) => x.id === 7), rows.some((x) => x.id === 8)], [200, [8], [7], 136, true, false])
+  igual('el texto de lo que tiene movimientos', r.body.data.fallidos[0].error, 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.')
+}
+igual('201 ids: 422', aplicarLote(productosCatalogo(), 'POST', { ids: Array.from({ length: 201 }, (_, i) => i + 1), activo: 1 }).status, 422)
+igual('sin ids o con ids malos: 422', [{}, { ids: [] }, { ids: [0] }, { ids: ['x'] }].map((b) => aplicarLote(productosCatalogo(), 'DELETE', b).status), [422, 422, 422, 422])
+igual('POST sin nada que cambiar: 422', aplicarLote(productosCatalogo(), 'POST', { ids: [1] }).status, 422)
+
+console.log(`\n${total - fallos}/${total} OK`)
+if (fallos > 0) process.exit(1)
