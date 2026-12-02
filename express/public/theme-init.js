@@ -1,5 +1,6 @@
-// Tema guardado, aplicado antes del primer pintado. Sin storage o con otro valor, manda el sistema.
+// Tema guardado, aplicado antes del primer pintado. Claro por omisión (sin valor, con el storage bloqueado o con otro valor); `dark` es oscuro y `auto` sigue al sistema.
+var t
 try {
-  var t = localStorage.getItem('express.theme')
-  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+  t = localStorage.getItem('express.theme')
 } catch (e) {}
+if (t !== 'auto') document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light')

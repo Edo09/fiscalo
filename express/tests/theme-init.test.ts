@@ -49,26 +49,30 @@ test('tema guardado light: pone data-theme light', () => {
   assert.deepEqual(correr(conTema('light')), [['data-theme', 'light']])
 })
 
-test('auto, sin valor o cualquier otro valor: no pone nada y manda el sistema', () => {
-  for (const valor of ['auto', null, '', 'Dark', 'oscuro']) {
+test('sin valor, vacío o cualquier otro valor: claro por omisión', () => {
+  for (const valor of [null, '', 'Dark', 'oscuro', 'claro', 'sistema']) {
     assert.doesNotThrow(() => correr(conTema(valor)), String(valor))
-    assert.deepEqual(correr(conTema(valor)), [], String(valor))
+    assert.deepEqual(correr(conTema(valor)), [['data-theme', 'light']], String(valor))
   }
 })
 
-test('storage bloqueado (localStorage lanza al leerlo): no pone nada y no lanza', () => {
-  assert.doesNotThrow(() => correr('bloqueado'))
-  assert.deepEqual(correr('bloqueado'), [])
+test('tema guardado auto: no pone nada y manda el sistema', () => {
+  assert.deepEqual(correr(conTema('auto')), [])
 })
 
-test('getItem que lanza: no pone nada y no lanza', () => {
+test('storage bloqueado (localStorage lanza al leerlo): claro por omisión y no lanza', () => {
+  assert.doesNotThrow(() => correr('bloqueado'))
+  assert.deepEqual(correr('bloqueado'), [['data-theme', 'light']])
+})
+
+test('getItem que lanza: claro por omisión y no lanza', () => {
   const roto: Almacen = {
     getItem() {
       throw new DOMException('The operation is insecure.', 'SecurityError')
     },
   }
   assert.doesNotThrow(() => correr(roto))
-  assert.deepEqual(correr(roto), [])
+  assert.deepEqual(correr(roto), [['data-theme', 'light']])
 })
 
 test('pesa a lo sumo 400 bytes (presupuesto de theme-init.js)', () => {

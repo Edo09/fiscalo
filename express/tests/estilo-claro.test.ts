@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import test from 'node:test'
+import { COLOR_DE_BARRA } from '~/lib/tema'
 import { analizar, bloquesDe, cssDeExpress, declaraciones, fuentesDeExpress, leer, mapa, reglaDe, sinComentarios } from './ayudas-css'
 
 const cabecera = leer('express/src/ui/Cabecera.css')
@@ -108,12 +109,16 @@ test('la página es el escritorio liso y, en pantalla ancha, la columna es una h
 
 // --- La app instalada ---------------------------------------------------------------------------------------------------------------
 
-test('el theme-color de la app instalada es el de la barra: la hoja clara y la hoja oscura de tokens.css', () => {
+test('el color de la barra del navegador es el de la hoja: index.html y el manifiesto traen el claro y lib/tema.ts, los dos', () => {
   const tokens = leer('express/src/styles/tokens.css')
   const claro = reglaDe(tokens, ':root')['--sheet']
   const oscuro = reglaDe(tokens, ':root[data-theme="dark"]')['--sheet']
-  const metas = [...leer('express/index.html').matchAll(/<meta name="theme-color" content="([^"]+)" media="([^"]+)"/g)].map((m) => [m[1], m[2]])
-  assert.deepEqual(metas, [[claro, '(prefers-color-scheme: light)'], [oscuro, '(prefers-color-scheme: dark)']])
+  // Un solo theme-color y sin `media`: el claro, que es el tema por omisión. El oscuro lo pone la app al arrancar y al cambiar de tema.
+  const etiquetas = leer('express/index.html').match(/<meta name="theme-color"[^>]*>/g) ?? []
+  assert.equal(etiquetas.length, 1)
+  assert.match(etiquetas[0], new RegExp(`content="${claro}"`))
+  assert.doesNotMatch(etiquetas[0], /media=/)
+  assert.deepEqual(COLOR_DE_BARRA, { claro, oscuro })
   assert.equal(JSON.parse(leer('express/public/manifest.webmanifest')).theme_color, claro)
 })
 

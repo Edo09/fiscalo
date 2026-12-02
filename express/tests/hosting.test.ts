@@ -148,13 +148,11 @@ test('index.html', () => {
   assert.doesNotMatch(html, /maximum-scale/)
 
   assert.deepEqual(meta('color-scheme').map((m) => atributo(m, 'content')), ['light dark'])
-  // El primer theme-color que aplica gana (HTML Standard) y uno sin `media` siempre aplica: si el claro no llevara media, taparía al oscuro.
+  // Un solo theme-color y sin `media`: el de la barra blanca (--sheet), porque el tema por omisión es el claro aunque el sistema sea oscuro. El del tema oscuro lo pone la app al arrancar y
+  // al cambiar de tema (lib/tema.ts); con dos etiquetas por `media`, un teléfono en oscuro vería la barra oscura sobre una cabecera blanca.
   assert.deepEqual(
     meta('theme-color').map((m) => [atributo(m, 'content'), atributo(m, 'media')]),
-    [
-      ['#ffffff', '(prefers-color-scheme: light)'], // la barra blanca (--sheet): la cabecera y la barra de abajo
-      ['#262f43', '(prefers-color-scheme: dark)'], // y la hoja oscura (--sheet del tema oscuro)
-    ],
+    [['#ffffff', null]],
   )
   // La barra de estado de iOS (app instalada): `default` se lee sobre una cabecera blanca y sigue al tema del sistema; `black` y `black-translucent` dibujan texto claro.
   assert.deepEqual(meta('apple-mobile-web-app-status-bar-style').map((m) => atributo(m, 'content')), ['default'])

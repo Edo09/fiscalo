@@ -11,7 +11,7 @@
    --sh-*: las hojas llevan su sombra dura): si hace falta alguno, se copia de la app con su valor y se agrega a la prueba. Lo táctil, las capas, el movimiento, el texto sobre fondos suaves, el anillo de foco
    y la pila de fuentes son nuevos.
 
-   Tema: manda el atributo data-theme ("light" o "dark"; lo pone theme-init.js con la preferencia guardada). Sin atributo, manda el sistema. Por
+   Tema: manda el atributo data-theme ("light" o "dark"; lo pone theme-init.js con la preferencia guardada, y claro por omisión). Sin atributo (la elección «Auto»), manda el sistema. Por
    eso la paleta oscura está dos veces, idéntica: en el @media (el sistema) y en el atributo (lo guardado). Al cambiar una, se cambia la otra: la
    prueba lo comprueba.
    ============================================================ */

@@ -14,6 +14,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { enviarSignoutPendiente, iniciarSesionTracking, marcarExpirada, vaciarSignout } from '~/lib/sesion'
+import { iniciarTema } from '~/lib/tema'
 import { ErrorBoundary } from '~/ui/ErrorBoundary'
 import App from './App'
 import { queryClient, vincularLimpieza } from './queryClient'
@@ -22,6 +23,9 @@ import { queryClient, vincularLimpieza } from './queryClient'
 // cuando la sesión es de otro. Los dos se instalan una vez, antes de dibujar, y duran lo que la página.
 iniciarSesionTracking({ onExpirada: marcarExpirada })
 vincularLimpieza(queryClient)
+
+// La barra del navegador al color del tema guardado: theme-init.js ya puso el atributo antes del primer pintado, y index.html trae solo la barra clara (lib/tema.ts).
+iniciarTema()
 
 // Los cierres de sesión que quedaron sin enviar (se salió sin red) salen al abrir la app y cada vez que vuelve la red. `vaciarSignout` no lanza y es de una sola vuelta.
 void vaciarSignout(enviarSignoutPendiente)

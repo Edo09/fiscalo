@@ -17,11 +17,12 @@ import { formatoRnc } from '@/pos/montos'
 import { BUILD_ID, SOPORTE_WHATSAPP } from '~/config'
 import { esAdmin } from '~/entitlements'
 import type { Entitlements, UsuarioExpress } from '~/entitlements'
-import { borrar, escribirTexto, leerTexto } from '~/lib/almacen'
 import { etiquetaAmbiente } from '~/lib/etiquetas'
 import { useIndicadoresFacturar } from '~/lib/indicadores'
 import type { IndicadoresFacturar } from '~/lib/indicadores'
 import { cerrarSesionExpress } from '~/lib/sesion'
+import { aplicarTema, leerTema } from '~/lib/tema'
+import type { Tema } from '~/lib/tema'
 import { useVersionNueva } from '~/lib/version'
 import { etiquetaRol, filasMas } from '~/nav'
 import { atras, navegar, parseHash } from '~/router'
@@ -36,30 +37,7 @@ import { SegmentedControl } from '~/ui/SegmentedControl'
 import { precargarRuta } from './registro'
 import './Mas.css'
 
-/** La clave de localStorage del tema: la que lee `public/theme-init.js` antes del primer pintado (`light`, `dark`, o ninguna para el automático). */
-const CLAVE_TEMA = 'express.theme'
-
-type Tema = 'auto' | 'claro' | 'oscuro'
 type SinConfirmar = NonNullable<IndicadoresFacturar['sinConfirmar']>
-
-/** El tema guardado: `light` y `dark` son Claro y Oscuro, y cualquier otra cosa (o nada) es Automático, que sigue al sistema. */
-function leerTema(): Tema {
-  const guardado = leerTexto(CLAVE_TEMA)
-  if (guardado === 'light') return 'claro'
-  return guardado === 'dark' ? 'oscuro' : 'auto'
-}
-
-/** Aplica el tema en el acto y lo guarda: el atributo `data-theme` de la raíz (el que lee tokens.css) y `express.theme`. Automático quita las dos cosas. */
-function aplicarTema(tema: Tema): void {
-  if (tema === 'auto') {
-    borrar(CLAVE_TEMA)
-    document.documentElement.removeAttribute('data-theme')
-    return
-  }
-  const valor = tema === 'claro' ? 'light' : 'dark'
-  escribirTexto(CLAVE_TEMA, valor)
-  document.documentElement.setAttribute('data-theme', valor)
-}
 
 /** Adónde lleva «Ver factura»: el mismo destino que el «Ver» de la franja (shell/Franjas.tsx): si cambia uno, cambia el otro. */
 const destinoDe = (s: SinConfirmar): Ruta => (s.facturaId !== null ? { id: 'factura', facturaId: s.facturaId } : { id: 'facturar-resultado', clave: s.clave })
