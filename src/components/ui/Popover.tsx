@@ -68,12 +68,14 @@ export function Popover({ trigger, children, open, onOpenChange, align = 'left',
     panel.current?.querySelector<HTMLElement>(FOCALIZABLE)?.focus({ preventScroll: true })
   }, [abierto, pos])
 
+  const devolverFoco = () => ancla.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus()
+
   useEffect(() => {
     if (!abierto) return
     const cierraYDevuelveFoco = () => {
       if (open === undefined) setInterno(false)
       onOpenChange?.(false)
-      ancla.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus()
+      devolverFoco()
     }
     const fuera = (e: MouseEvent) => {
       const t = e.target as Node
@@ -107,7 +109,12 @@ export function Popover({ trigger, children, open, onOpenChange, align = 'left',
     else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus() }
   }
 
-  const cerrar = () => cambiar(false)
+  // El `cerrar` que recibe el contenido (p. ej. tras Aplicar): el botón que tenía el foco desaparece con el panel, así que el foco
+  // vuelve al que lo abrió, igual que con Escape. Un clic fuera, en cambio, deja el foco donde la persona lo puso.
+  const cerrar = () => {
+    cambiar(false)
+    devolverFoco()
+  }
 
   return (
     <div ref={ancla} className={className} style={{ position: 'relative', display: 'inline-block' }}>

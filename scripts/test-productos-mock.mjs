@@ -7,6 +7,8 @@
 //   node scripts/test-productos-mock.mjs
 import { productosCatalogo } from './responsive-sweep/fixtures.mjs'
 import { aplicarLote, eliminarUno, listarCatalogo } from './responsive-sweep/productos-mock.mjs'
+import { productListQuery } from '../src/api/productosQuery.ts'
+import { FILTROS_INICIALES, parametrosDeLista, respuestaContradice } from '../src/lib/productosLista.ts'
 
 let fallos = 0
 let total = 0
@@ -110,6 +112,37 @@ console.log('eliminar de a uno (DELETE /api/products)')
 igual('201 ids: 422', aplicarLote(productosCatalogo(), 'POST', { ids: Array.from({ length: 201 }, (_, i) => i + 1), activo: 1 }).status, 422)
 igual('sin ids o con ids malos: 422', [{}, { ids: [] }, { ids: [0] }, { ids: ['x'] }].map((b) => aplicarLote(productosCatalogo(), 'DELETE', b).status), [422, 422, 422, 422])
 igual('POST sin nada que cambiar: 422', aplicarLote(productosCatalogo(), 'POST', { ids: [1] }).status, 422)
+
+// La guarda del servidor viejo (respuestaContradice) contra este mock, que ya se comparó con el clasificador independiente de arriba:
+// con un servidor al día NUNCA debe avisar (una falsa alarma le diría "avisa a soporte" a quien no tiene ningún problema), en los dos
+// modos del interruptor de existencias; y con uno que ignora los filtros debe avisar cuando la página trae algo que el filtro deja fuera.
+console.log('la guarda del servidor viejo contra el mock')
+{
+  const subconjuntos = (xs) => xs.reduce((acc, x) => acc.concat(acc.map((s) => [...s, x])), [[]])
+  const catalogo = productosCatalogo()
+  let combinaciones = 0
+  const falsasAlarmas = []
+  for (const estado of ['activos', 'inactivos', 'todos'])
+    for (const tipos of subconjuntos(['bien', 'servicio']))
+      for (const existencia of subconjuntos(['agotado', 'bajo', 'disponible', 'sin_control']))
+        for (const falta of subconjuntos(['sku', 'categoria', 'costo']))
+          for (const warehouseId of [null, 1, 2]) {
+            const filtros = { ...FILTROS_INICIALES, estado, tipos, existencia, falta, warehouseId }
+            const params = new URLSearchParams(productListQuery({ ...parametrosDeLista({ filtros, busqueda: '', orden: null, lista: 1, page: 1, pageSize: 200 }) }))
+            for (const estricto of [false, true]) {
+              combinaciones++
+              const r = listarCatalogo(catalogo, params, { estricto })
+              if (respuestaContradice(filtros, r.items)) falsasAlarmas.push(`${JSON.stringify(filtros)} estricto=${estricto}`)
+            }
+          }
+  igual(`${combinaciones} combinaciones de filtros, en los dos modos: ninguna falsa alarma`, falsasAlarmas.slice(0, 3), [])
+  const sinFiltrar = listarCatalogo(catalogo, new URLSearchParams('page=1&pageSize=25'), { estricto: false }).items // lo que contesta un servidor viejo
+  const avisa = (c) => respuestaContradice({ ...FILTROS_INICIALES, estado: 'todos', ...c }, sinFiltrar)
+  igual('un servidor viejo que no filtra: avisa en Estado, Tipo, Existencia, Falta y Almacen',
+    [avisa({ estado: 'activos' }), avisa({ estado: 'inactivos' }), avisa({ tipos: ['servicio'] }), avisa({ existencia: ['agotado'] }), avisa({ existencia: ['sin_control'] }),
+      avisa({ falta: ['sku'] }), avisa({ falta: ['costo'] }), avisa({ warehouseId: 2 })],
+    [true, true, true, true, true, true, true, true])
+}
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

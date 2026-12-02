@@ -8,7 +8,7 @@ import { useApiQuery } from '@/hooks/useApiQuery'
 import type { NumeroLista } from '@/lib/listasPrecio'
 import {
   FILTROS_INICIALES, PAGE_SIZES, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaTrasCambio, parametrosDeLista,
-  respuestaContradice, vistaPorReabastecer, type CampoOrden, type FiltrosProductos, type VistaProductos,
+  respuestaContradice, respuestaVigente, vistaPorReabastecer, type CampoOrden, type FiltrosProductos, type VistaProductos,
 } from '@/lib/productosLista'
 import { ProductFormModal } from './ProductFormModal'
 import { ProductosBarra } from './ProductosBarra'
@@ -18,6 +18,8 @@ import { useAccionesProductos } from './useAccionesProductos'
 import type { Producto } from '@/types/domain'
 
 const VISTA_INICIAL: VistaProductos = { filtros: FILTROS_INICIALES, busqueda: '', orden: null, lista: 1, page: 1, pageSize: 25 }
+/** Los filtros del enlace "N por reabastecer", para vigilar también su respuesta. */
+const FILTROS_POR_REABASTECER = vistaPorReabastecer(VISTA_INICIAL).filtros
 const BUSQUEDA_MS = 300
 
 /* FISCALO — Productos y servicios (GET /api/products) */
@@ -39,7 +41,6 @@ export function ProductsView({ nav }: { nav: Nav }) {
     setSeleccionIds(new Set())
   }
   const limpiarSeleccion = () => setSeleccionIds(new Set())
-  const acciones = useAccionesProductos(limpiarSeleccion)
 
   // Cualquier cambio de lo que se ve (búsqueda, filtros, orden, lista, tamaño de página) vuelve a la página 1:
   // la que se estaba mirando puede ya no existir. Solo el paginador cambia la página sin más.
@@ -63,11 +64,17 @@ export function ProductsView({ nav }: { nav: Nav }) {
   // Clave propia: no es la compartida con los selectores de producto de facturas y cotizaciones (['products', 'list']),
   // que piden otra cosa. Las dos cuelgan de ['products'], así que guardar un producto refresca ambas.
   const params = parametrosDeLista(vista)
-  const { data, error, loading, fetching, reload } = useApiQuery(
+  const claveConsulta = JSON.stringify(params)
+  // La respuesta lleva la clave de la consulta que la pidió: con keepPrevious, mientras llega la nueva queda a la vista la de antes
+  // (la tabla no parpadea), y esa no debe juzgarse con los filtros de ahora (la alarma del servidor viejo) ni pintarse como el
+  // vacío de esta vista.
+  const { data: respuesta, error, loading, fetching, reload } = useApiQuery(
     ['products', 'catalogo', params],
-    () => listProductsCatalogo(params),
+    async () => ({ clave: claveConsulta, respuesta: await listProductsCatalogo(params) }),
     { keepPrevious: true },
   )
+  const data = respuesta?.respuesta
+  const vigente = respuestaVigente(respuesta, claveConsulta)
 
   // Categorías y almacenes para el panel y los nombres de los chips (misma clave que el formulario de producto: caché compartida).
   const categorias = useApiQuery(['categories', 'list'], () => listCategories({ pageSize: 100 }))
@@ -82,20 +89,27 @@ export function ProductsView({ nav }: { nav: Nav }) {
   // El enlace "N por reabastecer": los activos agotados o bajos de TODO el catálogo (no cambia con la búsqueda ni los filtros).
   const porReabastecer = useApiQuery(['products', 'por-reabastecer'], () => listProductsCatalogo({ pageSize: 1, activo: 1, existencia: ['agotado', 'bajo'] }))
   const nReabastecer = porReabastecer.data?.total ?? 0
-  const verReabastecer = nReabastecer > 0 && !esVistaPorReabastecer(vista.filtros, vista.busqueda)
 
   // Con "Bloquear ventas sin existencia" activo, un Bien con la existencia en blanco se ve como 0 y Agotado: es lo que
   // hace el bloqueo, y la lista tiene que decir lo mismo que el API.
   const estricto = useInventarioEstricto() === true
   const rows = (data?.items ?? []).map((r) => mapProductRowConRegla(r, estricto))
+  // Las acciones tocan solo lo que de verdad cambia: necesitan saber qué productos están activos ahora (los de esta página).
+  const estados = new Map(rows.map((r) => [Number(r.id), r.estado !== 'Inactivo'] as const))
+  const acciones = useAccionesProductos({ alEscribir: limpiarSeleccion, estaActivo: (id) => estados.get(id) })
   // Solo cuentan las marcadas que se ven: lo que dice la barra ("3 seleccionados") es justo a lo que va a afectar una acción.
   const idsVisibles = new Set(rows.map((r) => Number(r.id)))
   const seleccion = new Set([...seleccionIds].filter((id) => idsVisibles.has(id)))
   const total = data?.total ?? rows.length
   const totalPages = data?.totalPages ?? null
   const inicial = esVistaInicial(vista.filtros) && vista.busqueda === ''
-  // Un servidor anterior a los filtros los ignora: la pantalla no debe aparentar que está filtrada.
-  const contradice = data ? respuestaContradice(vista.filtros, data.items) : false
+  // Un servidor anterior a los filtros los ignora: la pantalla no debe aparentar que está filtrada. Solo se juzga la respuesta de
+  // esta consulta (no la de antes, que queda a la vista mientras llega); la del enlace de por reabastecer, que es una sola fila, igual.
+  const contradice = vigente ? respuestaContradice(vista.filtros, vigente.items) : false
+  const contradiceReabastecer = porReabastecer.data ? respuestaContradice(FILTROS_POR_REABASTECER, porReabastecer.data.items) : false
+  const verReabastecer = nReabastecer > 0 && !esVistaPorReabastecer(vista.filtros, vista.busqueda) && !contradice && !contradiceReabastecer
+  // Esperando la respuesta de esta consulta con la de antes vacía: ni el vacío de antes ni el "Sin resultados" de ahora son ciertos.
+  const esperando = vigente === undefined && !error
 
   // Los ids de la ventana se eliminaron o no: de cualquier forma la ventana se cierra (el aviso lo da el toast).
   // Si otra acción de la barra seguía en curso (`false`), la ventana se queda.
@@ -182,7 +196,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
           />
         )}
 
-        {loading ? (
+        {loading || (esperando && rows.length === 0) ? (
           <LoadingState rows={8} />
         ) : error ? (
           <ErrorState title="No se pudieron cargar los productos" onRetry={reload}>{error}</ErrorState>

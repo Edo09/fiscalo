@@ -200,15 +200,100 @@ export function resumenLote(r: LoteRespuesta, accion: AccionLote): { hechos: num
   return { hechos, fallidos: r.fallidos, texto }
 }
 
+/** Una fila del API tal como llega: solo lo que mira `respuestaContradice`, y todo opcional (un dato que no viene no se juzga). */
+export interface FilaCruda {
+  activo?: unknown
+  indicador_bien_servicio?: unknown
+  sku?: unknown
+  category_id?: unknown
+  costo?: unknown
+  warehouse_id?: unknown
+  stock?: unknown
+  stock_minimo?: unknown
+}
+
+/** El número de un dato crudo: `undefined` si no vino (o no es un número), `null` si es NULL; también lee el texto de un DECIMAL ("12.500"). */
+function cifra(x: unknown): number | null | undefined {
+  if (x === null) return null
+  if (typeof x === 'number') return Number.isFinite(x) ? x : undefined
+  if (typeof x === 'string' && x.trim() !== '') {
+    const n = Number(x)
+    return Number.isFinite(n) ? n : undefined
+  }
+  return undefined
+}
+
+/** ¿A la fila le falta ese dato? `undefined` cuando no se sabe (la columna no vino). Igual que lo cuenta el servidor: vacío o NULL; costo NULL o 0. */
+function leFalta(dato: FaltaFiltro, r: FilaCruda): boolean | undefined {
+  if (dato === 'sku') return r.sku === undefined ? undefined : r.sku === null || String(r.sku).trim() === ''
+  if (dato === 'categoria') return r.category_id === undefined ? undefined : r.category_id === null
+  const c = cifra(r.costo)
+  return c === undefined ? undefined : c === null || c === 0
+}
+
 /**
- * ¿La respuesta del API contradice el filtro de Estado que se pidió? Pasa cuando el servidor es anterior a los filtros
- * nuevos y los ignora: la pantalla no debe aparentar que está filtrada. Una fila sin `activo` no contradice nada.
+ * ¿Puede una fila con esa existencia salir en ese estado? Con las reglas que valen en los dos modos del interruptor "Bloquear
+ * ventas sin existencia": en el estricto un Bien sin existencia (NULL) es Agotado, así que NULL cuenta como posible en Agotado.
+ * Un mínimo que no vino no se juzga.
  */
-export function respuestaContradice(f: FiltrosProductos, filas: readonly { activo?: unknown }[]): boolean {
-  if (f.estado === 'todos') return false
-  const quiereActivos = f.estado === 'activos'
-  return filas.some((r) => {
-    if (r.activo === undefined || r.activo === null) return false
-    return Boolean(Number(r.activo)) !== quiereActivos
-  })
+function existenciaPosible(e: ExistenciaFiltro, stock: number | null, minimo: number | null | undefined): boolean {
+  if (e === 'agotado') return stock === null || stock <= 0
+  if (e === 'sin_control') return stock === null
+  if (stock === null || stock <= 0) return false
+  if (e === 'bajo') return minimo === undefined || (minimo !== null && stock <= minimo)
+  return minimo === undefined || minimo === null || stock > minimo
+}
+
+/** ¿La fila trae justo lo que los filtros dejan fuera? Solo se dice que sí con certeza: lo que la fila no trae no se juzga. */
+function filaContradice(f: FiltrosProductos, r: FilaCruda): boolean {
+  if (f.estado !== 'todos' && r.activo !== undefined && r.activo !== null && Boolean(Number(r.activo)) !== (f.estado === 'activos')) return true
+  if (f.tipos.length === 1) {
+    const t = cifra(r.indicador_bien_servicio)
+    if ((t === 1 || t === 2) && (t === 2 ? 'servicio' : 'bien') !== f.tipos[0]) return true
+  }
+  // Falta información es "cualquiera de los datos pedidos": solo contradice una fila que los tiene todos.
+  if (f.falta.length > 0 && f.falta.every((d) => leFalta(d, r) === false)) return true
+  if (f.warehouseId !== null) {
+    const w = cifra(r.warehouse_id)
+    if (typeof w === 'number' && w !== f.warehouseId) return true
+  }
+  if (f.existencia.length > 0) {
+    const stock = cifra(r.stock)
+    if (stock !== undefined) {
+      const minimo = cifra(r.stock_minimo)
+      if (!f.existencia.some((e) => existenciaPosible(e, stock, minimo))) return true
+    }
+  }
+  return false
+}
+
+/**
+ * ¿Alguna fila de la respuesta contradice los filtros pedidos? Pasa cuando el servidor es anterior a los filtros nuevos y los
+ * ignora: la pantalla no debe aparentar que está filtrada. Es una red, no una prueba: una página cuyas filas cumplen el filtro
+ * por casualidad no avisa, y el orden no se mira (depende de la colación de la base). Nunca debe avisar en un servidor al día.
+ */
+export function respuestaContradice(f: FiltrosProductos, filas: readonly FilaCruda[]): boolean {
+  return filas.some((r) => filaContradice(f, r))
+}
+
+/** Una respuesta con la consulta que la pidió: así se sabe si lo que hay en pantalla es de la vista de ahora o la de antes. */
+export interface RespuestaDeConsulta<T> {
+  clave: string
+  respuesta: T
+}
+
+/**
+ * La respuesta, solo si es de la consulta de ahora. Mientras llega la nueva, `keepPrevious` deja la anterior a la vista (para
+ * que la tabla no parpadee) y esa no debe juzgarse con los filtros de ahora ni pintarse como el vacío de esta vista.
+ */
+export function respuestaVigente<T>(r: RespuestaDeConsulta<T> | null | undefined, clave: string): T | undefined {
+  return r !== undefined && r !== null && r.clave === clave ? r.respuesta : undefined
+}
+
+/**
+ * De los ids elegidos, los que de verdad cambian al poner `activo`: los que ya están así no se tocan, así que "N productos
+ * activados" y "Deshacer" hablan solo de lo que cambió. Un id cuyo estado no se conoce se incluye (el servidor lo decide).
+ */
+export function idsQueCambian(ids: readonly number[], estaActivo: (id: number) => boolean | undefined, activo: boolean): number[] {
+  return ids.filter((id) => estaActivo(id) !== activo)
 }

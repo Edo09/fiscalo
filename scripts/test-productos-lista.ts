@@ -6,8 +6,8 @@
 import { productListQuery } from '../src/api/productosQuery.ts'
 import {
   FILTROS_INICIALES, alternarSeleccion, chipsDe, contarFiltros, esVistaInicial, esVistaPorReabastecer, estadoCasillaCabecera,
-  llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista, respuestaContradice, resumenLote,
-  seleccionarPagina, vistaPorReabastecer,
+  idsQueCambian, llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista, respuestaContradice,
+  respuestaVigente, resumenLote, seleccionarPagina, vistaPorReabastecer,
   type ExistenciaFiltro, type FaltaFiltro, type TipoFiltro, type VistaProductos,
 } from '../src/lib/productosLista.ts'
 
@@ -84,6 +84,66 @@ igual('activos y todas activas', respuestaContradice(FILTROS_INICIALES, [{ activ
 igual('filas sin activo no contradicen', respuestaContradice(FILTROS_INICIALES, [{}]), false)
 igual('inactivos con una fila activa', respuestaContradice({ ...FILTROS_INICIALES, estado: 'inactivos' }, [{ activo: 1 }]), true)
 igual('todos nunca contradice', respuestaContradice({ ...FILTROS_INICIALES, estado: 'todos' }, [{ activo: 0 }, { activo: 1 }]), false)
+
+// Un servidor anterior a los filtros los ignora todos, no solo Estado: la guarda mira cada grupo con lo que trae la fila cruda.
+// Nunca debe dar una falsa alarma en un servidor al día: lo que la fila no trae no se juzga, y la existencia se mira con las reglas
+// que valen en los dos modos del interruptor "Bloquear ventas sin existencia" (en el estricto un Bien sin existencia es Agotado).
+console.log('respuestaContradice: los demas filtros')
+const TODOS = { ...FILTROS_INICIALES, estado: 'todos' as const }
+const con = (c: Partial<typeof FILTROS_INICIALES>) => ({ ...TODOS, ...c })
+igual('tipo: un servicio donde se pidieron bienes', respuestaContradice(con({ tipos: ['bien'] }), [{ indicador_bien_servicio: 1 }, { indicador_bien_servicio: '2' }]), true)
+igual('tipo: lo pedido, lo que no se sabe y los dos tipos no contradicen', [
+  respuestaContradice(con({ tipos: ['bien'] }), [{ indicador_bien_servicio: 1 }, {}]),
+  respuestaContradice(con({ tipos: ['bien', 'servicio'] }), [{ indicador_bien_servicio: 2 }]),
+], [false, false])
+igual('falta SKU: con SKU contradice; vacio, solo espacios, NULL y sin dato no', [
+  respuestaContradice(con({ falta: ['sku'] }), [{ sku: 'A-1' }]),
+  respuestaContradice(con({ falta: ['sku'] }), [{ sku: '' }, { sku: '   ' }, { sku: null }, {}]),
+], [true, false])
+igual('falta categoria: con categoria contradice; sin ella no', [
+  respuestaContradice(con({ falta: ['categoria'] }), [{ category_id: 3 }]),
+  respuestaContradice(con({ falta: ['categoria'] }), [{ category_id: null }]),
+], [true, false])
+igual('falta costo: con costo contradice; 0, "0.00" y NULL no', [
+  respuestaContradice(con({ falta: ['costo'] }), [{ costo: '12.50' }]),
+  respuestaContradice(con({ falta: ['costo'] }), [{ costo: 0 }, { costo: '0.00' }, { costo: null }]),
+], [true, false])
+igual('falta varios es "cualquiera": contradice solo una fila que tiene todos los datos', [
+  respuestaContradice(con({ falta: ['sku', 'costo'] }), [{ sku: 'A', costo: 5 }]),
+  respuestaContradice(con({ falta: ['sku', 'costo'] }), [{ sku: 'A', costo: 0 }]),
+  respuestaContradice(con({ falta: ['sku', 'costo'] }), [{ sku: 'A' }]),
+], [true, false, false])
+igual('almacen: otro almacen contradice; el mismo (o como texto) y la fila sin almacen no', [
+  respuestaContradice(con({ warehouseId: 2 }), [{ warehouse_id: 1 }]),
+  respuestaContradice(con({ warehouseId: 2 }), [{ warehouse_id: '2' }, {}]),
+], [true, false])
+const ex = (e: ExistenciaFiltro[], fila: object) => respuestaContradice(con({ existencia: e }), [fila])
+igual('existencia agotado: con existencia positiva contradice; 0, negativa y NULL (el modo estricto lo cuenta) no',
+  [ex(['agotado'], { stock: '10.000' }), ex(['agotado'], { stock: 0 }), ex(['agotado'], { stock: -3 }), ex(['agotado'], { stock: null })], [true, false, false, false])
+igual('existencia bajo: solo existencia positiva que no pasa del minimo',
+  [ex(['bajo'], { stock: 8, stock_minimo: 5 }), ex(['bajo'], { stock: 3, stock_minimo: 5 }), ex(['bajo'], { stock: 5, stock_minimo: '5.000' }),
+    ex(['bajo'], { stock: 3, stock_minimo: null }), ex(['bajo'], { stock: 0, stock_minimo: 5 }), ex(['bajo'], { stock: null, stock_minimo: 5 })],
+  [true, false, false, true, true, true])
+igual('existencia disponible: positiva y por encima del minimo (o sin minimo)',
+  [ex(['disponible'], { stock: 10, stock_minimo: 5 }), ex(['disponible'], { stock: 10, stock_minimo: null }), ex(['disponible'], { stock: 3, stock_minimo: 5 }),
+    ex(['disponible'], { stock: 0, stock_minimo: 5 }), ex(['disponible'], { stock: null, stock_minimo: 5 })],
+  [false, false, true, true, true])
+igual('existencia sin control: solo la que no tiene cifra', [ex(['sin_control'], { stock: null }), ex(['sin_control'], { stock: 0 }), ex(['sin_control'], { stock: 5 })], [false, true, true])
+igual('existencia varios es "cualquiera"', [ex(['agotado', 'bajo'], { stock: 3, stock_minimo: 5 }), ex(['agotado', 'bajo'], { stock: 10, stock_minimo: 5 }), ex(['agotado', 'bajo'], { stock: null })], [false, true, false])
+igual('existencia: una fila sin existencia, o sin minimo donde hace falta, no se juzga', [ex(['agotado'], {}), ex(['disponible'], {}), ex(['bajo'], { stock: 3 })], [false, false, false])
+igual('sin filtros nuevos nada contradice', respuestaContradice(TODOS, [{ activo: 0, sku: '', stock: 5, indicador_bien_servicio: 2 }]), false)
+
+console.log('respuestaVigente')
+igual('la respuesta de la misma consulta vale', respuestaVigente({ clave: 'a', respuesta: { total: 1 } }, 'a'), { total: 1 })
+igual('la de otra consulta no vale (keepPrevious deja la de antes mientras llega la nueva)', respuestaVigente({ clave: 'a', respuesta: { total: 1 } }, 'b'), undefined)
+igual('sin respuesta no hay nada (useApiQuery da null mientras no hay datos)', [respuestaVigente(undefined, 'a'), respuestaVigente(null, 'a')], [undefined, undefined])
+
+console.log('idsQueCambian')
+const estadosDe = new Map([[1, true], [2, false], [3, true]])
+const leer = (id: number) => estadosDe.get(id)
+igual('activar: los inactivos y los que no se conocen', idsQueCambian([1, 2, 3, 9], leer, true), [2, 9])
+igual('desactivar: los activos y los que no se conocen', idsQueCambian([1, 2, 3, 9], leer, false), [1, 3, 9])
+igual('si ya estan como se pide no hay nada que cambiar', [idsQueCambian([1, 3], leer, true), idsQueCambian([2], leer, false), idsQueCambian([], leer, true)], [[], [], []])
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

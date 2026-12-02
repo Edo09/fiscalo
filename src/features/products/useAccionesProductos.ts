@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError, bulkDeleteProducts, bulkUpdateProducts, deleteProduct } from '@/api'
 import type { LoteCambios } from '@/api'
-import { resumenLote } from '@/lib/productosLista'
+import { idsQueCambian, resumenLote } from '@/lib/productosLista'
 
 /** Un aviso con botón se queda más tiempo: hay que alcanzar a leerlo y decidir. */
 const MS_CON_BOTON = 8000
@@ -38,8 +38,14 @@ export interface AccionesProductos {
   eliminarLote: (ids: number[]) => Promise<boolean>
 }
 
-/** `alEscribir` corre tras CUALQUIER escritura que llegó al servidor: ahí la pantalla suelta la selección. */
-export function useAccionesProductos(alEscribir: () => void): AccionesProductos {
+export interface EntradaAcciones {
+  /** Corre tras CUALQUIER escritura que llegó al servidor: ahí la pantalla suelta la selección. */
+  alEscribir: () => void
+  /** El estado Activo con que la lista muestra ese producto (`undefined` si no está a la vista). */
+  estaActivo: (id: number) => boolean | undefined
+}
+
+export function useAccionesProductos({ alEscribir, estaActivo }: EntradaAcciones): AccionesProductos {
   const queryClient = useQueryClient()
   const refrescar = () => queryClient.invalidateQueries({ queryKey: ['products'] })
 
@@ -115,7 +121,8 @@ export function useAccionesProductos(alEscribir: () => void): AccionesProductos 
         const res = resumenLote(r, accion)
         alEscribir()
         void refrescar()
-        // Activar y desactivar se deshacen sobre lo que sí cambió; deshacer no ofrece deshacer lo deshecho.
+        // Activar y desactivar mandan solo lo que cambia (cambiarEstadoLote), así que lo que vuelve en `ok` es justo lo que se
+        // cambió y deshacerlo no toca nada más. Deshacer no ofrece deshacer lo deshecho.
         const inverso = accion === 'activar' ? 'desactivar' : accion === 'desactivar' ? 'activar' : null
         avisarLote(res, inverso && !deshaciendo && res.hechos > 0
           ? { label: 'Deshacer', onClick: () => void cambiarLote(r.ok, { activo: inverso === 'activar' ? 1 : 0 }, inverso, true) }
@@ -125,6 +132,17 @@ export function useAccionesProductos(alEscribir: () => void): AccionesProductos 
       }
     })
 
+  // Activar o desactivar toca solo lo que de verdad cambia: el aviso cuenta lo hecho y "Deshacer" no cambia lo que ya estaba así.
+  const cambiarEstadoLote = (ids: number[], activo: boolean) => {
+    const aCambiar = idsQueCambian(ids, estaActivo, activo)
+    if (aCambiar.length === 0) {
+      const como = activo ? 'activo' : 'inactivo'
+      toast.info(ids.length === 1 ? `Ese producto ya estaba ${como}.` : `Esos productos ya estaban ${como}s.`)
+      return Promise.resolve(true)
+    }
+    return cambiarLote(aCambiar, { activo: activo ? 1 : 0 }, activo ? 'activar' : 'desactivar')
+  }
+
   const eliminarLote = (ids: number[]) =>
     exclusiva(async () => {
       try {
@@ -132,8 +150,9 @@ export function useAccionesProductos(alEscribir: () => void): AccionesProductos 
         const res = resumenLote(r, 'eliminar')
         alEscribir()
         void refrescar()
-        // Lo que no se puede eliminar (tiene movimientos, está en una factura…) se puede dejar de ofrecer: desactivarlo.
-        const rechazados = r.fallidos.map((f) => f.id)
+        // Lo que no se puede eliminar (tiene movimientos, está en una factura…) se puede dejar de ofrecer: desactivarlo. Solo se
+        // ofrece para lo que está activo: lo que ya está inactivo no tiene nada que desactivar.
+        const rechazados = idsQueCambian(r.fallidos.map((f) => f.id), estaActivo, false)
         avisarLote(res, rechazados.length > 0
           ? { label: 'Desactivar esos', onClick: () => void cambiarLote(rechazados, { activo: 0 }, 'desactivar') }
           : undefined)
@@ -147,8 +166,8 @@ export function useAccionesProductos(alEscribir: () => void): AccionesProductos 
     ocupado,
     cambiarActivo,
     eliminarUno,
-    activarLote: (ids) => cambiarLote(ids, { activo: 1 }, 'activar'),
-    desactivarLote: (ids) => cambiarLote(ids, { activo: 0 }, 'desactivar'),
+    activarLote: (ids) => cambiarEstadoLote(ids, true),
+    desactivarLote: (ids) => cambiarEstadoLote(ids, false),
     categoriaLote: (ids, categoryId) => cambiarLote(ids, { category_id: categoryId }, 'categoria'),
     eliminarLote,
   }
