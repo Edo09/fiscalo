@@ -1,37 +1,31 @@
 /* ============================================================
    FISCALPOINT EXPRESS — Login
-   La marca de FiscalPoint (la del logo: una pila de hojas, la "P" turquesa y el punto dorado) y, encima, la hoja del formulario.
-   Teléfono: una franja navy arriba (el logo y el nombre) y la hoja debajo, subida sobre la franja con la esquina de arriba a la derecha doblada, como
-   el recibo del logo. Pegada arriba y no centrada en vertical: con el teclado abierto el alto visible baja a unos 480px y el «Entrar» tiene que seguir a
-   la vista. Desde 900px: dos columnas, el panel de marca (titular, texto y tres ventajas) y, a la derecha, la hoja como una tarjeta. La franja y el panel
-   son el mismo elemento (.login__marca).
-   El marco es el navy de la marca en los dos temas (--frame): los textos de encima son los --on-frame de tokens.css, cuyo contraste vigila tokens.test.ts.
+   La marca de FiscalPoint (la del logo: una pila de hojas, la "P" turquesa y el punto dorado) sobre el escritorio y, debajo, la hoja del formulario.
+   Teléfono: arriba el logo, el nombre y el sello «Express» sobre el escritorio (sin franja de color) y, debajo, la hoja blanca con su contorno y su hoja de atrás
+   asomando por arriba. Pegada arriba y no centrada en vertical: con el teclado abierto el alto visible baja a unos 480px y el «Entrar» tiene que seguir a la vista.
+   Desde 900px: dos columnas, el panel de marca (titular, texto y tres ventajas) y, a la derecha, la hoja como una tarjeta. Todo sale de los tokens de tokens.css, sin
+   colores propios que nadie vigile (login-marca.test.ts).
    ============================================================ */
 
 .login {
-  --pliegue: 28px; /* el lado de la esquina doblada de la hoja; la franja se mete bajo la hoja otro tanto */
-  --tras-la-hoja: var(--frame); /* lo que se ve por el recorte de la esquina doblada: la franja */
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
+  background: var(--bg);
   overscroll-behavior-y: contain;
 }
 
-/* ---- La marca: franja arriba. Los márgenes laterales y de arriba respetan el área segura (la muesca, con el teléfono de lado). ---- */
+/* ---- La marca: arriba, sobre el escritorio. Los márgenes laterales y de arriba respetan el área segura (la muesca, con el teléfono de lado). ---- */
 .login__marca {
-  position: relative;
   padding-top: calc(var(--sp-5) + env(safe-area-inset-top, 0px));
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
-  padding-bottom: calc(var(--pliegue) + var(--sp-5));
+  padding-bottom: var(--sp-5);
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  background: url("/icons/marca-fondo.svg") no-repeat 125% 112% / min(380px, 50vw), linear-gradient(var(--frame-lift), var(--frame));
-  color: var(--on-frame);
+  color: var(--text);
 }
 
 .login__firma {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -50,9 +44,9 @@
   box-shadow: 3px 3px 0 var(--slate);
 }
 
-/* «FiscalPoint.»: el punto va en el turquesa de la "P" del logo. */
+/* «FiscalPoint.»: el punto va en el acento (el turquesa pleno de la "P" no se lee como letra sobre el escritorio: 2.2:1). */
 .login__nombre {
-  color: var(--on-frame);
+  color: var(--text);
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
@@ -61,54 +55,40 @@
 }
 
 .login__punto {
-  color: var(--cta);
+  color: var(--accent);
   font-weight: 900;
 }
 
+/* El sello «Express»: contorno y letra del mismo color. */
 .login__edicion {
   padding: 3px 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border: 1.5px solid var(--text);
   border-radius: var(--r-xs);
-  color: var(--on-frame);
+  color: var(--text);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
 }
 
-/* El mensaje de marca no cabe en la franja del teléfono: solo se ve en el panel ancho. */
+/* El mensaje de marca no cabe en el teléfono: solo se ve en el panel ancho. */
 .login__mensaje {
   display: none;
 }
 
-/* ---- La hoja: sube sobre la franja, con su contorno navy. La esquina de arriba a la derecha está doblada: el ::after es un cuadrado con dos mitades (arriba a la
-   derecha, lo que hay detrás de la hoja, que se ve por el recorte; abajo a la izquierda, la solapa doblada) y el contorno de la solapa en sus dos lados. ---- */
+/* ---- La hoja: blanca, con su contorno y la hoja de atrás asomando por arriba (como las hojas que suben desde abajo), y llena el resto del alto. ---- */
 .login__hoja {
-  position: relative;
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  margin-top: calc(var(--pliegue) * -1);
   padding-top: var(--sp-6);
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   padding-bottom: calc(var(--sp-6) + var(--safe-b));
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
   border: var(--hoja-borde);
   border-bottom: 0;
-  border-radius: var(--r-xl) 0 0 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
   background: var(--sheet);
-}
-
-.login__hoja::after {
-  content: "";
-  position: absolute;
-  top: -1.5px;
-  right: -1.5px;
-  width: var(--pliegue);
-  height: var(--pliegue);
-  border-bottom: var(--hoja-borde);
-  border-left: var(--hoja-borde);
-  background: linear-gradient(to top right, var(--surface-active) 50%, var(--tras-la-hoja) 50%);
-  pointer-events: none;
+  box-shadow: var(--hoja-sombra-alta);
 }
 
 /* El formulario no pasa de 400px aunque la hoja ocupe todo el ancho (una tableta). Con el teléfono alto, el pie baja al borde de abajo de la hoja. */
@@ -184,17 +164,13 @@
 /* ---- Pantalla ancha: el panel de marca a la izquierda y la hoja, como una tarjeta, a la derecha ---- */
 @media (min-width: 900px) {
   .login {
-    --pliegue: 32px;
-    --tras-la-hoja: var(--desk); /* ya no sube sobre la franja: detrás de la tarjeta está el escritorio */
     display: grid;
     grid-template-columns: 1.05fr 1fr;
-    background: var(--bg);
   }
 
   .login__marca {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     padding: 44px clamp(40px, 5vw, 72px);
   }
 
@@ -215,8 +191,6 @@
 
   /* El mensaje, centrado en lo que queda de alto entre la firma y el borde de abajo. */
   .login__mensaje {
-    position: relative;
-    z-index: 1;
     display: block;
     max-width: 440px;
     margin: auto 0;
@@ -225,7 +199,7 @@
 
   .login__titular {
     margin: 0;
-    color: var(--on-frame);
+    color: var(--text);
     font-family: var(--font-display);
     font-size: clamp(30px, 3.2vw, 40px);
     font-weight: 800;
@@ -236,7 +210,7 @@
 
   .login__texto {
     margin: 14px 0 28px;
-    color: var(--on-frame-2);
+    color: var(--text-2);
     font-size: 16px;
     line-height: 1.55;
   }
@@ -254,17 +228,17 @@
     display: flex;
     align-items: center;
     gap: var(--sp-3);
-    color: var(--on-frame-2);
+    color: var(--text-2);
     font-size: 15px;
     line-height: 1.35;
   }
 
   .login__ventajas .icono {
     flex: none;
-    color: var(--cta);
+    color: var(--accent);
   }
 
-  /* La hoja ya no sube sobre nada: es una tarjeta en la columna de la derecha, con las esquinas redondas, la de arriba a la derecha doblada y su hoja de atrás. */
+  /* La hoja ya no sube desde abajo: es una tarjeta en la columna de la derecha, con todas sus esquinas redondas y su hoja de atrás. */
   .login__hoja {
     grid-column: 2;
     align-self: center;
@@ -274,7 +248,7 @@
     margin: 32px 0;
     padding: 36px 32px 28px;
     border-bottom: var(--hoja-borde);
-    border-radius: var(--r-xl) 0 var(--r-xl) var(--r-xl);
+    border-radius: var(--r-xl);
     box-shadow: 6px 6px 0 var(--slate);
   }
 
