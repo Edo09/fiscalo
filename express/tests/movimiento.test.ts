@@ -4,7 +4,7 @@
 // sobre los CSS de express/src: en Node no hay DOM ni animaciones que correr.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analizar, cssDeExpress, declaraciones, leer, reglaDe } from './ayudas-css'
+import { analizar, bloquesDe, cssDeExpress, declaraciones, leer, mapa, reglaDe } from './ayudas-css'
 import type { Bloque } from './ayudas-css'
 
 const BASE = leer('express/src/styles/base.css')
@@ -128,4 +128,34 @@ test('movimiento: con movimiento reducido no hay ni duración ni retraso (un ret
 test('movimiento: base.css trae las piezas comunes (aparece, entra, pop, sello, sacudida y trazo)', () => {
   const definidas = keyframesDe(BASE).map(({ nombre }) => nombre)
   for (const nombre of ['aparece', 'entra', 'pop', 'sello', 'sacudida', 'trazo']) assert.ok(definidas.includes(nombre), `falta @keyframes ${nombre} en base.css`)
+})
+
+// --- Pantallas, pasos y listas ---------------------------------------------------------------------------------------------------
+
+test('movimiento: una pantalla nueva aparece con un fundido, y el fundido es solo opacity (un transform en .pantalla volvería su contenedor a la acción anclada, que es fija)', () => {
+  assert.equal(reglaDe(BASE, '.pantalla').animation, 'aparece var(--mov) ease-out backwards')
+  assert.equal(reglaDe(BASE, '.pantalla').transform, undefined)
+  assert.deepEqual(keyframesDe(BASE).find(({ nombre }) => nombre === 'aparece')?.propiedades, ['opacity'])
+})
+
+test('movimiento: el cuerpo de un paso del asistente sube con entra', () => {
+  assert.equal(reglaDe(BASE, '.paso__cuerpo').animation, 'entra var(--mov) ease-out backwards')
+})
+
+test('movimiento: las primeras cinco filas de cada lista entran una tras otra, con 30 ms de diferencia', () => {
+  const filas = ':is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li'
+  const declarar = (selector: string) => mapa(...bloquesDe(analizar(BASE), selector))
+  assert.equal(declarar(`${filas}:nth-child(-n + 5)`).animation, 'entra var(--mov-rapido) ease-out backwards')
+  for (const [n, retraso] of [[2, '30ms'], [3, '60ms'], [4, '90ms'], [5, '120ms']] as const) assert.equal(declarar(`${filas}:nth-child(${n})`)['animation-delay'], retraso, `fila ${n}`)
+})
+
+// --- La barra de pestañas ---------------------------------------------------------------------------------------------------------
+
+test('movimiento: la raya de la pestaña activa crece desde el centro y su icono da un saltito', () => {
+  const barra = leer('express/src/shell/BarraInferior.css')
+  const raya = reglaDe(barra, '.barra__tab::after')
+  assert.equal(raya.transform, 'scaleX(0)')
+  assert.equal(raya.transition, 'transform var(--mov-rapido) ease-out')
+  assert.equal(reglaDe(barra, '.barra__tab--activa::after').transform, 'scaleX(1)')
+  assert.equal(reglaDe(barra, '.barra__tab--activa .barra__icono').animation, 'pop var(--mov) ease-out')
 })

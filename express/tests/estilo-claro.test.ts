@@ -47,9 +47,11 @@ test('la barra inferior es blanca con una raya fina y la pestaña activa se dist
   assert.equal(reglaDe(barra, '.barra__tab').color, 'var(--text-2)')
   assert.equal(reglaDe(barra, '.barra__tab--activa').color, 'var(--text)')
   assert.equal(reglaDe(barra, '.barra__tab--activa')['font-weight'], '700')
-  // El turquesa pleno no se lee como icono sobre blanco (2.4:1): el icono activo va en --accent y la raya de abajo sí es la turquesa.
+  // El turquesa pleno no se lee como icono sobre blanco (2.4:1): el icono activo va en --accent y la raya de abajo sí es la turquesa. La raya existe en todas las pestañas (para que
+  // crezca al activarse) y solo la activa la muestra: `scaleX(1)`; las demás, `scaleX(0)` (tests/movimiento.test.ts).
   assert.equal(reglaDe(barra, '.barra__tab--activa .barra__icono').color, 'var(--accent)')
-  assert.equal(reglaDe(barra, '.barra__tab--activa::after').background, 'var(--cta)')
+  assert.equal(reglaDe(barra, '.barra__tab::after').background, 'var(--cta)')
+  assert.equal(reglaDe(barra, '.barra__tab--activa::after').transform, 'scaleX(1)')
   // El borde que separa la insignia y el punto del icono es del color de la barra.
   assert.equal(reglaDe(barra, '.barra__insignia').border, '2px solid var(--sheet)')
   assert.equal(reglaDe(barra, '.barra__punto').border, '2px solid var(--sheet)')

@@ -58,12 +58,14 @@ body {
 }
 
 /* Una pantalla de la app: al menos el alto visible (dvh sigue a la barra de direcciones del móvil; vh, donde dvh no existe) y, al pie, el
-   espacio de la barra inferior más el área segura, para que la barra no tape el final. */
+   espacio de la barra inferior más el área segura, para que la barra no tape el final. Aparece con un fundido, cada vez que la app la dibuja de nuevo (un cambio de pestaña, de
+   detalle o de paso: App la remonta con su clave). Solo `opacity`: un `transform` aquí volvería a este contenedor el ancla de lo fijo que lleva dentro (la acción anclada) mientras dure. */
 .pantalla {
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: calc(var(--bar-h) + var(--safe-b));
   overscroll-behavior-y: contain;
+  animation: aparece var(--mov) ease-out backwards;
 }
 
 /* Controles: sin el destello gris del toque y sin la espera del doble toque (zoom). */
@@ -199,6 +201,28 @@ button {
   }
 }
 
+/* Las filas de las listas: las primeras cinco entran una tras otra (30 ms de diferencia) y el resto aparece puesto. Son las de Facturas, Clientes, Productos, el catálogo del
+   asistente y las líneas de la factura (una línea que se agrega es la siguiente de su lista y entra igual). Las que ya estaban no se vuelven a mover: React conserva sus nodos. */
+:is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li:nth-child(-n + 5) {
+  animation: entra var(--mov-rapido) ease-out backwards;
+}
+
+:is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+:is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+:is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+:is(.tarjetas, .clientes__lista, .productos__lista, .pp-fichas, .pp-lineas) > li:nth-child(5) {
+  animation-delay: 120ms;
+}
+
 /* Movimiento reducido: sin transiciones ni animaciones. La duración queda en 0.01ms y no en 0 porque con 0 una transición ni empieza y su
    transitionend nunca llega (algo que lo espere se quedaría colgado); y las animaciones sin fin pasan a una sola vuelta, que a esa duración
    parpadearía. El retraso también queda en 0: con `backwards` una animación con retraso deja su contenido en el primer cuadro (invisible)
@@ -325,6 +349,7 @@ button {
   flex-direction: column;
   gap: var(--sp-3);
   padding: var(--sp-4) var(--gutter);
+  animation: entra var(--mov) ease-out backwards;
 }
 
 /* «1 / 3» en la cabecera. */

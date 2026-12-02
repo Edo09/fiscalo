@@ -110,11 +110,14 @@
   font-weight: 700;
 }
 
+/* El icono de la pestaña que se activa da un saltito. */
 .barra__tab--activa .barra__icono {
   color: var(--accent);
+  animation: pop var(--mov) ease-out;
 }
 
-.barra__tab--activa::after {
+/* La raya existe en todas las pestañas y solo se ve en la activa: crece desde el centro (`scaleX`, 150ms) y, al cambiar de pestaña, la de antes se encoge. */
+.barra__tab::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -124,6 +127,12 @@
   margin-left: -14px;
   border-radius: 3px 3px 0 0;
   background: var(--cta);
+  transform: scaleX(0);
+  transition: transform var(--mov-rapido) ease-out;
+}
+
+.barra__tab--activa::after {
+  transform: scaleX(1);
 }
 
 .barra__tab:active {
