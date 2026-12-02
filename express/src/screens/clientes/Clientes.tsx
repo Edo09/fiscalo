@@ -132,7 +132,7 @@ export default function Clientes(): JSX.Element {
 
   return (
     <div className="pantalla">
-      <Cabecera titulo="Clientes" />
+      <Cabecera titulo="Clientes" marca />
       <div className="clientes__cuerpo">
         <TextField
           etiqueta="Buscar nombre, RNC, teléfono..."

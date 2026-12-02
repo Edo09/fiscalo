@@ -153,7 +153,7 @@ test('index.html', () => {
     meta('theme-color').map((m) => [atributo(m, 'content'), atributo(m, 'media')]),
     [
       ['#16244a', '(prefers-color-scheme: light)'], // el marco navy de la marca (--frame): la cabecera y la barra de abajo
-      ['#070c1f', '(prefers-color-scheme: dark)'], // y su versión oscura
+      ['#0e1838', '(prefers-color-scheme: dark)'], // y su versión oscura (un navy algo más claro que el de la app completa)
     ],
   )
   assert.ok(etiquetas('link').some((l) => atributo(l, 'rel') === 'apple-touch-icon' && atributo(l, 'href') === '/icons/apple-touch-icon.png'))

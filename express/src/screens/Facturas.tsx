@@ -352,6 +352,7 @@ export default function Facturas(p: { ruta: Ruta }): JSX.Element {
     <div className="pantalla">
       <Cabecera
         titulo="Facturas"
+        marca
         derecha={
           <>
             {estado === 'pendiente' && porVerificar.length > 0 && (

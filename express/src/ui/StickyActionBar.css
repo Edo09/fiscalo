@@ -9,16 +9,11 @@
    `razon` la deje debajo y no a su lado, y estira un botón suelto a todo el ancho. */
 .accion-anclada {
   position: fixed;
-  right: 0;
+  right: var(--lado);
   bottom: var(--kb-inset);
-  left: 0;
+  left: var(--lado);
   z-index: var(--z-accion);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + max(0px, var(--safe-b) - var(--kb-inset)));
   border-top: var(--hoja-borde);
-  background: var(--sheet);
   box-shadow: var(--hoja-sombra-alta);
 }
 
@@ -26,4 +21,11 @@
 .accion-hueco {
   flex: none;
   width: 100%;
+}
+
+/* AccionDePestana (screens/clientes): la barra de acción de las pantallas de pestaña, subida el alto de la barra inferior más su área segura: queda sobre ella y no la tapa. Sin el
+   área segura de abajo en el relleno: ya la cubre la barra inferior. Dos clases en el selector para ganarle a la regla de arriba. */
+.accion-sobre-barra .accion-anclada {
+  bottom: calc(var(--bar-h) + var(--safe-b));
+  padding-bottom: var(--sp-3);
 }

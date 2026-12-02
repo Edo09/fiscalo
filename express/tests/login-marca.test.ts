@@ -13,7 +13,7 @@ const tsx = readFileSync(ruta('../src/screens/Login.tsx'), 'utf8')
 test('la franja de marca es el marco navy: usa --frame y no tiene colores hexadecimales propios', () => {
   const franja = /\.login__marca\s*\{[^}]*\}/.exec(css)
   assert.ok(franja, 'Login.css no tiene la regla .login__marca')
-  assert.match(franja[0], /background:\s*var\(--frame\)/)
+  assert.match(franja[0], /background:[^;]*var\(--frame\)/)
   assert.match(franja[0], /color:\s*var\(--on-frame\)/)
   // Un color propio de la pantalla quedaría fuera de tokens.test.ts, que mide el contraste de los tokens, no el de la hoja de una pantalla.
   const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, '')

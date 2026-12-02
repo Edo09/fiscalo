@@ -115,10 +115,6 @@
   transform: none;
 }
 
-.boton--primario:active:not(:disabled):not([aria-busy="true"]) {
-  background: var(--cta);
-}
-
 .boton--secundario:active:not(:disabled):not([aria-busy="true"]),
 .boton--texto:active:not(:disabled):not([aria-busy="true"]) {
   background: var(--surface-active);
@@ -167,8 +163,8 @@
 
 /* La razón de un botón deshabilitado: debajo de él, en texto secundario. */
 .boton__razon {
-  margin: var(--sp-2) 0 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  margin: var(--sp-2) 0 0;
 }

@@ -29,6 +29,7 @@
   --cta: #19b3c0; /* la "P": el color de las teclas principales */
   --cta-hover: #35c6d1;
   --point: #c89b33; /* el punto dorado */
+  --frame-lift: #213568; /* el navy un poco más claro: el marco (cabecera, barra, franja del login) se sombrea de él a --frame, un degradado suave y sin brillos */
 
   /* ---- Acento ---- */
   --accent: #09808b;
@@ -103,6 +104,8 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --gutter: 16px;
+  --app-w: 440px; /* el ancho de la app en una pantalla ancha: una columna de teléfono, centrada */
+  --lado: max(0px, calc((100% - var(--app-w)) / 2)); /* lo que queda a cada lado de esa columna: los elementos fijos (barra, hojas, avisos) se alinean con ella */
 
   /* ---- Capas ---- */
   --z-bar: 10;
@@ -130,18 +133,19 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --frame: #070c1f;
+    --frame: #0e1838;
+    --frame-lift: #1a2a58;
     --outline: rgba(232, 237, 251, 0.5);
     --desk: #16244a;
     --sheet: #1f2f60;
-    --slate: #04070f;
+    --slate: #0b1331;
     --rule: #2d3d74;
-    --cta: #2ec4d0;
-    --cta-hover: #4fd2dc;
+    --cta: #28b3be;
+    --cta-hover: #3fc1cb;
 
     --accent: #3cc6d1;
     --accent-soft: #1d3a41;
-    --accent-text: #8fe0e8;
+    --accent-text: #7ccdd6;
     --on-accent: #0b1d2b;
 
     --surface-2: #243670;
@@ -176,18 +180,19 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --frame: #070c1f;
+  --frame: #0e1838;
+  --frame-lift: #1a2a58;
   --outline: rgba(232, 237, 251, 0.5);
   --desk: #16244a;
   --sheet: #1f2f60;
-  --slate: #04070f;
+  --slate: #0b1331;
   --rule: #2d3d74;
-  --cta: #2ec4d0;
-  --cta-hover: #4fd2dc;
+  --cta: #28b3be;
+  --cta-hover: #3fc1cb;
 
   --accent: #3cc6d1;
   --accent-soft: #1d3a41;
-  --accent-text: #8fe0e8;
+  --accent-text: #7ccdd6;
   --on-accent: #0b1d2b;
 
   --surface-2: #243670;

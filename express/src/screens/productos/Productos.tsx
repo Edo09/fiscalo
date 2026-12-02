@@ -121,7 +121,7 @@ export default function Productos(): JSX.Element {
 
   return (
     <div className="pantalla">
-      <Cabecera titulo="Productos" />
+      <Cabecera titulo="Productos" marca />
       <div className="productos__cuerpo">
         <TextField
           etiqueta="Buscar producto..."

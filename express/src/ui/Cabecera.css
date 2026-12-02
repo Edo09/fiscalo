@@ -17,7 +17,7 @@
   gap: var(--sp-2);
   min-height: calc(var(--top-h) + env(safe-area-inset-top, 0px));
   padding: env(safe-area-inset-top, 0px) var(--sp-2) 0 var(--gutter);
-  background: var(--frame);
+  background: linear-gradient(var(--frame-lift), var(--frame));
   color: var(--on-frame);
 }
 
@@ -80,6 +80,15 @@
 /* Sobre el navy el anillo de foco del acento casi no se ve: blanco, como en la barra superior de la app completa. */
 .cabecera :focus {
   outline-color: #ffffff;
+}
+
+/* El logo de la marca en las pantallas raíz (Facturas, Clientes, Productos), con la hoja de atrás asomando: el mismo cuadro blanco del Login y de la barra lateral de la app completa. */
+.cabecera__marca {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 var(--slate);
 }
 
 /* Una línea: si el título no cabe se corta con puntos suspensivos y no empuja ni baja lo de la derecha. */

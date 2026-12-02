@@ -34,7 +34,6 @@ import { Banner } from './Banner'
 import { Button } from './Button'
 import { StickyActionBar } from './StickyActionBar'
 import { NumericField, TextField } from './TextField'
-import './ClienteForm.css'
 
 export interface ClienteFormProps {
   modo: 'rapido' | 'completo'

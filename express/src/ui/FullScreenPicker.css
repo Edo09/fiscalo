@@ -8,9 +8,9 @@
 .selector {
   position: fixed;
   top: 0;
-  right: 0;
+  right: var(--lado);
   bottom: var(--kb-inset);
-  left: 0;
+  left: var(--lado);
   z-index: var(--z-sheet);
   display: flex;
   flex-direction: column;
@@ -79,12 +79,7 @@
 
 /* El pie: fondo sólido, una raya arriba y una columna (un botón con su razón debajo, o varios uno bajo otro, a 8px). */
 .selector__pie {
-  display: flex;
   flex: none;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + max(0px, var(--safe-b) - var(--kb-inset)));
-  background: var(--sheet);
   box-shadow: var(--hoja-sombra-alta);
   border-top: var(--hoja-borde);
 }

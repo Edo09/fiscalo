@@ -75,10 +75,10 @@
 }
 
 .producto-tarjeta__meta {
-  display: block;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  display: block;
 }
 
 .producto-tarjeta__chips {
@@ -145,17 +145,17 @@
 
 /* Lo que daría el precio con su ITBIS, bajo el campo. */
 .producto-form__vista {
-  margin: var(--sp-2) 0 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  margin: var(--sp-2) 0 0;
 }
 
 .producto-form__nota {
-  margin: 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  margin: 0;
 }
 
 .producto-form__error {

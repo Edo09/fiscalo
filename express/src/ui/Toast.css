@@ -7,9 +7,9 @@
    teclado abierto la barra no está (se esconde) y el aviso queda 12px sobre el teclado. */
 .avisos {
   position: fixed;
-  right: 0;
+  right: var(--lado);
   bottom: calc(var(--bar-h) + var(--safe-b) + var(--sp-4) + var(--kb-inset));
-  left: 0;
+  left: var(--lado);
   z-index: var(--z-toast);
   padding: 0 var(--gutter);
   pointer-events: none;

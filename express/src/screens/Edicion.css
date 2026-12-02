@@ -17,6 +17,7 @@
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
   overscroll-behavior-y: contain;
   text-align: center;
+  background: var(--bg);
 }
 
 .edicion__contenido {

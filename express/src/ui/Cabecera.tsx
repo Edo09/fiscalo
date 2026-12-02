@@ -8,8 +8,8 @@ import type { Ruta } from '~/router'
 import { Icon } from './Icon'
 import './Cabecera.css'
 
-export function Cabecera(p: { titulo: string; atras?: Ruta | 'historial'; derecha?: ReactNode }): JSX.Element {
-  const { titulo, atras, derecha } = p
+export function Cabecera(p: { titulo: string; atras?: Ruta | 'historial'; derecha?: ReactNode; marca?: boolean }): JSX.Element {
+  const { titulo, atras, derecha, marca } = p
   return (
     <header className="cabecera">
       {atras !== undefined && (
@@ -17,6 +17,7 @@ export function Cabecera(p: { titulo: string; atras?: Ruta | 'historial'; derech
           <Icon name="chevron-left" />
         </button>
       )}
+      {marca === true && <img className="cabecera__marca" src="/icons/mark.svg" alt="" width={30} height={30} />}
       <h1 className="cabecera__titulo">{titulo}</h1>
       {derecha !== undefined && <div className="cabecera__derecha">{derecha}</div>}
     </header>

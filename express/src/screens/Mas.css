@@ -9,36 +9,27 @@
 }
 
 .mas__rnc {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
   margin: 0;
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 .mas__usuario {
-  margin: var(--sp-1) 0 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  margin: var(--sp-1) 0 0;
   overflow-wrap: anywhere;
 }
 
 /* La etiqueta del ambiente: color, texto y borde (el color nunca va solo). --X-text sobre --X-soft: 4.5:1 en los dos temas, lo vigila tokens.test.ts. */
 .mas__ambiente {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 var(--sp-2);
   border: 1.5px solid currentColor;
-  border-radius: var(--r-xs);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
 }
 
 .mas__ambiente--warn {
@@ -55,8 +46,8 @@
 .mas__lista {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
   list-style: none;
+  border-top: 1px solid var(--border);
 }
 
 .mas__lista > li {
@@ -148,10 +139,10 @@
 
 /* ---- La versión: texto pequeño y seleccionable ---- */
 .mas__build {
-  margin: var(--sp-3) 0 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.4;
+  margin: var(--sp-3) 0 0;
   overflow-wrap: anywhere;
 }
 

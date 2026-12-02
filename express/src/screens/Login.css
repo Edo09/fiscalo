@@ -25,7 +25,7 @@
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   padding-bottom: calc(var(--pliegue) + var(--sp-5));
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  background: var(--frame);
+  background: url("/icons/marca-fondo.svg") no-repeat 125% 112% / min(380px, 50vw), linear-gradient(var(--frame-lift), var(--frame));
   color: var(--on-frame);
 }
 

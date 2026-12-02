@@ -5,12 +5,12 @@
 
 /* Las fichas: dos columnas iguales; cada ficha mide 72px o más. */
 .pp-fichas {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
 }
 
 .pp-fichas > li {

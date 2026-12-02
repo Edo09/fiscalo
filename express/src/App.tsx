@@ -154,7 +154,7 @@ function Autenticada(p: { usuario: UsuarioExpress; expirada: boolean }): JSX.Ele
   // La barra no sale en el asistente (tiene su propia barra de acción) ni con el teclado abierto; en Login y Edicion ni se llega aquí.
   const conBarra = !pantalla.id.startsWith('facturar') && !tecladoAbierto
   return (
-    <>
+    <div className="app">
       {DevBar !== null && (
         <Suspense fallback={null}>
           <DevBar />
@@ -180,7 +180,7 @@ function Autenticada(p: { usuario: UsuarioExpress; expirada: boolean }): JSX.Ele
       {conBarra && <BarraInferior entitlements={entitlements} />}
       {ruta.id === 'mas' && abierta && <Mas usuario={usuario} entitlements={entitlements} />}
       {hojaDeSesion}
-    </>
+    </div>
   )
 }
 

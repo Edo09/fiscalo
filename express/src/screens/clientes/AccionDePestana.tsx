@@ -4,7 +4,6 @@
 import type { ReactNode } from 'react'
 import { StickyActionBar } from '~/ui/StickyActionBar'
 import { useTecladoAbierto } from '~/ui/viewport'
-import './AccionDePestana.css'
 
 export function AccionDePestana(p: { children: ReactNode }): JSX.Element {
   const teclado = useTecladoAbierto()
