@@ -2,7 +2,7 @@
 // convierten en parámetros del API, los chips, el orden por encabezado, el precio de la lista elegida, la selección
 // de filas y el resumen de un lote. Módulo puro y sin imports de valor (solo tipos): `node scripts/test-productos-lista.ts`
 // lo carga sin compilar.
-import type { LoteRespuesta, ProductListParams } from '../api/types.ts'
+import type { LoteRespuesta, ProductCatalogoParams } from '../api/types.ts'
 import type { NumeroLista, OtrosPrecios } from './listasPrecio.ts'
 
 export type EstadoFiltro = 'activos' | 'inactivos' | 'todos'
@@ -68,9 +68,9 @@ export function esVistaInicial(f: FiltrosProductos): boolean {
  * Los parámetros de GET /api/products para esta vista, con las claves en este orden: page, pageSize, query, categoryId,
  * activo, tipo, existencia, falta, warehouseId, sort, dir, lista. `lista` solo cuando se ordena por precio.
  */
-export function parametrosDeLista(v: VistaProductos): ProductListParams {
+export function parametrosDeLista(v: VistaProductos): ProductCatalogoParams {
   const f = v.filtros
-  const p: ProductListParams = { page: v.page, pageSize: v.pageSize }
+  const p: ProductCatalogoParams = { page: v.page, pageSize: v.pageSize }
   const q = v.busqueda.trim()
   if (q !== '') p.query = q
   if (f.categoryId !== null) p.categoryId = f.categoryId

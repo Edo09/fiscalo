@@ -246,6 +246,14 @@ export interface ProductListParams extends ListParams {
    * productos que la mencionan en su propio nombre o descripción).
    */
   categoryId?: number
+}
+
+/**
+ * Lo que entiende GET /api/products para la lista de Productos y servicios (listProductsCatalogo). Aparte de ProductListParams
+ * a propósito: `listProducts` (la que usan los selectores y Express) no manda nada de esto, y así un parámetro nuevo no se pierde
+ * en silencio por pasarlo a la función equivocada.
+ */
+export interface ProductCatalogoParams extends ProductListParams {
   /** `?activo=`: 1 = solo los activos, 0 = solo los inactivos; ausente = todos. */
   activo?: 0 | 1
   /** `?tipo=`: bienes y/o servicios (varios valores = cualquiera de ellos). */

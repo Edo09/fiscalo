@@ -49,7 +49,8 @@ export {
   getConducePdf,
   previewConduce,
 } from './conduces'
-export { listProducts, getProduct, createProduct, updateProduct, deleteProduct, subirFotoProducto, quitarFotoProducto, bulkUpdateProducts, bulkDeleteProducts } from './products'
+export { listProducts, getProduct, createProduct, updateProduct, deleteProduct, subirFotoProducto, quitarFotoProducto } from './products'
+export { listProductsCatalogo, bulkUpdateProducts, bulkDeleteProducts } from './productosCatalogo'
 export { listProveedores, getProveedor, createProveedor, updateProveedor, deleteProveedor } from './proveedores'
 export { consultarRnc } from './rnc'
 export type { ConsultaRnc } from './rnc'

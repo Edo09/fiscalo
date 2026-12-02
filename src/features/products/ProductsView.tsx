@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Icon, Btn, RefreshButton, Card, Modal, PageHead, Pagination, LoadingState, ErrorState, EmptyState } from '@/components/ui'
-import { listCategories, listProducts, listWarehouses, mapProductRowConRegla } from '@/api'
+import { listCategories, listProductsCatalogo, listWarehouses, mapProductRowConRegla } from '@/api'
 import type { Nav } from '@/config/navigation'
 import { useInventarioEstricto } from '@/features/inventory/useInventarioEstricto'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -65,7 +65,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
   const params = parametrosDeLista(vista)
   const { data, error, loading, fetching, reload } = useApiQuery(
     ['products', 'catalogo', params],
-    () => listProducts(params),
+    () => listProductsCatalogo(params),
     { keepPrevious: true },
   )
 
@@ -80,7 +80,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
   }
 
   // El enlace "N por reabastecer": los activos agotados o bajos de TODO el catálogo (no cambia con la búsqueda ni los filtros).
-  const porReabastecer = useApiQuery(['products', 'por-reabastecer'], () => listProducts({ pageSize: 1, activo: 1, existencia: ['agotado', 'bajo'] }))
+  const porReabastecer = useApiQuery(['products', 'por-reabastecer'], () => listProductsCatalogo({ pageSize: 1, activo: 1, existencia: ['agotado', 'bajo'] }))
   const nReabastecer = porReabastecer.data?.total ?? 0
   const verReabastecer = nReabastecer > 0 && !esVistaPorReabastecer(vista.filtros, vista.busqueda)
 
