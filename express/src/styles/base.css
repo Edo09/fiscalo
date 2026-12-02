@@ -115,16 +115,103 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Movimiento ----
+   Las piezas comunes del movimiento: las usan varias pantallas y el presupuesto del CSS es un total, así que se definen una vez. Las reglas: solo `transform` y `opacity` (el trazo,
+   además, `stroke-dashoffset`), de 150 a 200 ms (hasta 320 en el sello del resultado de emitir) y siempre con `backwards`, nunca con `both` ni `forwards`: una animación que se queda con
+   el último cuadro fija el `transform` y le gana al de `:active` (la hoja pulsada). Lo vigila tests/movimiento.test.ts. */
+
+/* Un fundido. */
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Un fundido con una subida corta: lo que llega a una pantalla ya dibujada (una fila, un banner, el error de un campo). */
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Un saltito: la pestaña que se activa, el total que cambia. Sin `from` ni `to`: parte de lo que el elemento ya es y vuelve a ello. */
+@keyframes pop {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+/* El sello de la marca: llega grande y torcido, se asienta con un rebote suave y queda derecho. */
+@keyframes sello {
+  from {
+    opacity: 0;
+    transform: scale(1.4) rotate(-8deg);
+  }
+
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(1.5deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* Un «no»: vaivenes que se apagan. */
+@keyframes sacudida {
+  20% {
+    transform: translateX(-5px);
+  }
+
+  40% {
+    transform: translateX(5px);
+  }
+
+  60% {
+    transform: translateX(-3px);
+  }
+
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+/* La marca de «aceptada» que se dibuja sola. `--largo` es lo que mide el trazo de cada pieza (el círculo y la palomita del icono, en Resultado.css). */
+@keyframes trazo {
+  from {
+    stroke-dashoffset: var(--largo);
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Movimiento reducido: sin transiciones ni animaciones. La duración queda en 0.01ms y no en 0 porque con 0 una transición ni empieza y su
    transitionend nunca llega (algo que lo espere se quedaría colgado); y las animaciones sin fin pasan a una sola vuelta, que a esa duración
-   parpadearía. */
+   parpadearía. El retraso también queda en 0: con `backwards` una animación con retraso deja su contenido en el primer cuadro (invisible)
+   mientras espera, y sin movimiento no hay nada que esperar. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }
 

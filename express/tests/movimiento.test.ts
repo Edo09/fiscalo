@@ -1,0 +1,131 @@
+// El movimiento de Express (spec 2026-12-02-express-movimiento): lo que vigilan estas pruebas es la regla, no cada animación. Solo `transform` y `opacity` (el trazo de la
+// marca de «aceptada» también mueve `stroke-dashoffset`), de 150 a 200 ms (hasta 320 ms en el resultado de emitir), nunca con `forwards` ni `both` (un último cuadro que se queda
+// fija el `transform` y le gana al de `:active`), y con movimiento reducido ni duración ni retraso (con `backwards` un retraso dejaría el contenido invisible). Son pruebas de texto
+// sobre los CSS de express/src: en Node no hay DOM ni animaciones que correr.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { analizar, cssDeExpress, declaraciones, leer, reglaDe } from './ayudas-css'
+import type { Bloque } from './ayudas-css'
+
+const BASE = leer('express/src/styles/base.css')
+const TOKENS = reglaDe(leer('express/src/styles/tokens.css'), ':root')
+
+/** El tope de lo que dura una animación que termina: el sello del resultado de emitir. */
+const TOPE_MS = 320
+
+// --- Lectura de CSS ----------------------------------------------------------------------------------------------------------------
+
+/** Parte `valor` en `separador` (una coma o un espacio) sin entrar en los paréntesis: `cubic-bezier(.2, .9, .3, 1.2)` es una sola pieza. */
+function partir(valor: string, separador: ',' | ' '): string[] {
+  const partes: string[] = []
+  let nivel = 0
+  let actual = ''
+  for (const letra of valor) {
+    if (letra === '(') nivel++
+    else if (letra === ')') nivel--
+    if (nivel === 0 && letra === separador) {
+      if (actual.trim() !== '') partes.push(actual.trim())
+      actual = ''
+    } else actual += letra
+  }
+  if (actual.trim() !== '') partes.push(actual.trim())
+  return partes
+}
+
+/** Un tiempo en milisegundos (`150ms`, `.2s`, `var(--mov)`), o null si la pieza no es un tiempo. */
+function enMs(pieza: string): number | null {
+  const sinVariables = pieza.replace(/var\((--[\w-]+)\)/g, (_, nombre: string) => TOKENS[nombre] ?? '')
+  const tiempo = /^(-?\d*\.?\d+)(ms|s)$/.exec(sinVariables.trim())
+  if (tiempo === null) return null
+  return tiempo[2] === 's' ? parseFloat(tiempo[1]) * 1000 : parseFloat(tiempo[1])
+}
+
+/** Cada `@keyframes` de un CSS, con las propiedades que anima. */
+function keyframesDe(css: string): Array<{ nombre: string; propiedades: string[] }> {
+  const salida: Array<{ nombre: string; propiedades: string[] }> = []
+  const recorrer = (bloques: Bloque[]): void => {
+    for (const bloque of bloques) {
+      const nombre = /^@keyframes\s+([\w-]+)$/.exec(bloque.preludio)
+      if (nombre === null) recorrer(bloque.hijos)
+      else salida.push({ nombre: nombre[1], propiedades: [...new Set(bloque.hijos.flatMap((cuadro) => cuadro.declaraciones.map(([propiedad]) => propiedad)))] })
+    }
+  }
+  recorrer(analizar(css))
+  return salida
+}
+
+/** Cada animación (una por coma de un `animation`) de todos los CSS, con el archivo y el texto de la pieza. */
+function animaciones(): Array<{ ruta: string; pieza: string }> {
+  return cssDeExpress().flatMap(({ ruta, css }) =>
+    declaraciones(css)
+      .filter((d) => d.propiedad === 'animation')
+      .flatMap((d) => partir(d.valor, ',').map((pieza) => ({ ruta, pieza }))),
+  )
+}
+
+// --- La regla ---------------------------------------------------------------------------------------------------------------------
+
+test('movimiento: cada @keyframes anima solo transform y opacity (el trazo, además, stroke-dashoffset)', () => {
+  const ofensas: string[] = []
+  for (const { ruta, css } of cssDeExpress()) {
+    for (const { nombre, propiedades } of keyframesDe(css)) {
+      const permitidas = nombre === 'trazo' ? ['transform', 'opacity', 'stroke-dashoffset'] : ['transform', 'opacity']
+      const demas = propiedades.filter((propiedad) => !permitidas.includes(propiedad))
+      if (demas.length > 0) ofensas.push(`${ruta}: @keyframes ${nombre} anima ${demas.join(', ')}`)
+    }
+  }
+  assert.deepEqual(ofensas, [])
+})
+
+test('movimiento: cada @keyframes se define una sola vez', () => {
+  const nombres = cssDeExpress().flatMap(({ css }) => keyframesDe(css).map(({ nombre }) => nombre))
+  assert.deepEqual(nombres.filter((nombre, i) => nombres.indexOf(nombre) !== i), [])
+})
+
+test('movimiento: las transiciones solo mueven transform, opacity y box-shadow', () => {
+  const ofensas: string[] = []
+  for (const { ruta, css } of cssDeExpress()) {
+    for (const d of declaraciones(css).filter((d) => d.propiedad === 'transition')) {
+      for (const pieza of partir(d.valor, ',')) {
+        const propiedad = partir(pieza, ' ')[0]
+        if (!['transform', 'opacity', 'box-shadow', 'none'].includes(propiedad)) ofensas.push(`${ruta}: transition ${pieza}`)
+      }
+    }
+  }
+  assert.deepEqual(ofensas, [])
+})
+
+test('movimiento: ninguna animación se queda con el último cuadro (ni both ni forwards)', () => {
+  const ofensas: string[] = []
+  for (const { ruta, pieza } of animaciones()) if (partir(pieza, ' ').some((palabra) => palabra === 'forwards' || palabra === 'both')) ofensas.push(`${ruta}: animation ${pieza}`)
+  for (const { ruta, css } of cssDeExpress()) {
+    for (const d of declaraciones(css).filter((d) => d.propiedad === 'animation-fill-mode')) {
+      if (/\b(forwards|both)\b/.test(d.valor)) ofensas.push(`${ruta}: animation-fill-mode ${d.valor}`)
+    }
+  }
+  assert.deepEqual(ofensas, [])
+})
+
+test('movimiento: ninguna animación que termina dura más de 320 ms (las infinitas, que son aros y latidos, no cuentan)', () => {
+  const ofensas: string[] = []
+  for (const { ruta, pieza } of animaciones()) {
+    const palabras = partir(pieza, ' ')
+    if (palabras.includes('infinite')) continue
+    const duracion = palabras.map(enMs).find((ms) => ms !== null)
+    if (duracion === undefined || duracion === null) ofensas.push(`${ruta}: animation ${pieza} no dice cuánto dura`)
+    else if (duracion > TOPE_MS) ofensas.push(`${ruta}: animation ${pieza} dura ${duracion} ms`)
+  }
+  assert.deepEqual(ofensas, [])
+})
+
+test('movimiento: con movimiento reducido no hay ni duración ni retraso (un retraso con backwards dejaría el contenido invisible)', () => {
+  const reducido = reglaDe(BASE, '*', '@media (prefers-reduced-motion: reduce)')
+  for (const propiedad of ['animation-duration', 'transition-duration']) assert.match(reducido[propiedad] ?? '', /^0\.01ms !important$/, propiedad)
+  for (const propiedad of ['animation-delay', 'transition-delay']) assert.match(reducido[propiedad] ?? '', /^0(ms|s)? !important$/, propiedad)
+  assert.match(reducido['animation-iteration-count'] ?? '', /^1 !important$/)
+})
+
+test('movimiento: base.css trae las piezas comunes (aparece, entra, pop, sello, sacudida y trazo)', () => {
+  const definidas = keyframesDe(BASE).map(({ nombre }) => nombre)
+  for (const nombre of ['aparece', 'entra', 'pop', 'sello', 'sacudida', 'trazo']) assert.ok(definidas.includes(nombre), `falta @keyframes ${nombre} en base.css`)
+})

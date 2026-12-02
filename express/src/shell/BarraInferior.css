@@ -20,17 +20,7 @@
   padding: 0 env(safe-area-inset-right, 0px) var(--safe-b) env(safe-area-inset-left, 0px);
   background: var(--sheet);
   box-shadow: 0 -1px 0 var(--rule); /* la raya fina de arriba: una sombra sin desenfoque y no un borde, para que el alto no cambie */
-  animation: barra-entra var(--mov-rapido) ease-out;
-}
-
-@keyframes barra-entra {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  animation: aparece var(--mov-rapido) ease-out;
 }
 
 /* Las dos mitades miden lo mismo (`flex: 1 1 0`), con una pestaña o con dos: por eso el botón central queda en el medio aunque falte Clientes o Productos. */

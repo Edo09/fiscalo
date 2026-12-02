@@ -28,7 +28,7 @@
   background: rgba(22, 36, 74, 0.55);
   cursor: pointer;
   touch-action: none;
-  animation: capa-fondo-entra var(--mov) ease-out;
+  animation: aparece var(--mov) ease-out;
 }
 
 /* El alto: el 85% de lo visible menos lo que tapa el teclado (con el teclado, la capa ya subió y la hoja tiene que caber en lo que queda). `min-height` no hace
@@ -67,16 +67,6 @@
 
   to {
     transform: translateY(0);
-  }
-}
-
-@keyframes capa-fondo-entra {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
   }
 }
 
