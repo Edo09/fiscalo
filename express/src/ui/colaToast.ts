@@ -30,6 +30,18 @@ export function agregar(_actual: ToastItem | null, nuevo: ToastItem): ToastItem 
   return nuevo
 }
 
+/** Lo que tarda en irse un aviso: después de quitarlo se sigue dibujando este rato, ya sin poder tocarse, mientras se desvanece (Toast.css lo repite en `--mov-rapido`). */
+export const SALIDA_TOAST_MS = 150
+
+/**
+ * Lo que `ToastHost` dibuja: el aviso a la vista; si ya no hay ninguno, el último que se vio, `saliendo` (se desvanece y no se puede tocar); y si nunca hubo, nada. `ultimo` es lo
+ * que el host recuerda: lo guarda al llegar un aviso y lo suelta cuando termina la salida. Un aviso nuevo reemplaza de una vez al que se iba.
+ */
+export function conSalida(aviso: ToastItem | null, ultimo: ToastItem | null): { item: ToastItem | null; saliendo: boolean } {
+  if (aviso !== null) return { item: aviso, saliendo: false }
+  return { item: ultimo, saliendo: ultimo !== null }
+}
+
 export interface ColaToast {
   /** Pone un aviso a la vista (reemplaza al que hubiera) y devuelve el item creado. */
   mostrar(texto: string, opts?: { deshacer?: () => void; tipo?: TipoToast }): ToastItem

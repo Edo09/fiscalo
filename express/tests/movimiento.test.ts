@@ -195,3 +195,24 @@ test('Resultado.tsx: el recuadro y el título se remontan con cada estado (así 
   assert.match(RESULTADO_TSX, /import \{ patronDeTono, vibrar \} from '~\/lib\/haptica'/)
   assert.match(RESULTADO_TSX, /vibrar\(patron\)/)
 })
+
+// --- El aviso ------------------------------------------------------------------------------------------------------------------------
+
+const TOAST_CSS = leer('express/src/ui/Toast.css')
+const TOAST_TSX = leer('express/src/ui/Toast.tsx')
+
+test('movimiento: el aviso que se va queda invisible por su propia regla (sin parpadeo antes de desmontarse) y no se puede tocar', () => {
+  const sale = reglaDe(TOAST_CSS, '.toast--saliendo')
+  assert.equal(sale.opacity, '0')
+  assert.equal(sale['pointer-events'], 'none')
+  assert.equal(sale.animation, 'toast-sale var(--mov-rapido) ease-in backwards')
+  assert.ok(keyframesDe(TOAST_CSS).some(({ nombre }) => nombre === 'toast-sale'))
+})
+
+test('Toast.tsx: se dibuja con conSalida, el aviso que se va lleva aria-hidden, cada aviso nuevo se remonta y mostrarToast vibra', () => {
+  assert.match(TOAST_TSX, /conSalida\(aviso, ultimo\)/)
+  assert.match(TOAST_TSX, /aria-hidden=\{saliendo \|\| undefined\}/)
+  assert.match(TOAST_TSX, /<Aviso key=\{item\.id\} item=\{item\} saliendo=\{saliendo\} \/>/)
+  assert.match(TOAST_TSX, /vibrar\('error'\)/)
+  assert.match(TOAST_TSX, /vibrar\('toque'\)/)
+})

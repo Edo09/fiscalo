@@ -2,7 +2,7 @@
 // (ui/Toast.tsx) importa su CSS y Node no puede cargarlo, así que lo que decide qué se ve y cuánto dura vive aquí.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { agregar, crearColaToast, duracionMs } from '~/ui/colaToast'
+import { agregar, conSalida, crearColaToast, duracionMs, SALIDA_TOAST_MS } from '~/ui/colaToast'
 import type { ToastItem } from '~/ui/colaToast'
 
 test('colaToast', () => {
@@ -116,4 +116,26 @@ test('dos colas son independientes', () => {
   una.mostrar('a')
   assert.equal(otra.leer(), null)
   assert.equal(otra.mostrar('b').id, 1)
+})
+
+// --- La salida del aviso: ToastHost recuerda el último que se vio y `conSalida` dice qué dibujar ------------------------------------
+
+const copiado: ToastItem = { id: 1, texto: 'Copiado', tipo: 'ok', creadoEn: 0 }
+const fallo: ToastItem = { id: 2, texto: 'No se pudo guardar', tipo: 'error', creadoEn: 0 }
+
+test('conSalida: con un aviso a la vista se dibuja ese, sin salir; uno nuevo reemplaza de una vez al que se iba', () => {
+  assert.deepEqual(conSalida(copiado, null), { item: copiado, saliendo: false })
+  assert.deepEqual(conSalida(fallo, copiado), { item: fallo, saliendo: false })
+})
+
+test('conSalida: sin aviso a la vista pero con uno recordado, ese se está yendo', () => {
+  assert.deepEqual(conSalida(null, copiado), { item: copiado, saliendo: true })
+})
+
+test('conSalida: sin aviso ni recuerdo no hay nada que dibujar', () => {
+  assert.deepEqual(conSalida(null, null), { item: null, saliendo: false })
+})
+
+test('SALIDA_TOAST_MS: lo que dura el fundido de salida, 150 ms (Toast.css lo repite en --mov-rapido)', () => {
+  assert.equal(SALIDA_TOAST_MS, 150)
 })

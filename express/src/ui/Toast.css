@@ -77,6 +77,22 @@
   color: var(--accent-text);
 }
 
+/* El aviso que se va (ToastHost lo dibuja 150ms más después de quitarlo): se desvanece y baja 8px, y no se puede tocar (su «Deshacer» ya no sirve). La regla lo deja invisible y abajo
+   de por sí: no hay un cuadro en que vuelva a verse entre el fin de la animación y el desmontaje. La animación parte de lo que el aviso es y llega a lo que dice esta regla. */
+.toast--saliendo {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  animation: toast-sale var(--mov-rapido) ease-in backwards;
+}
+
+@keyframes toast-sale {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes toast-entra {
   from {
     opacity: 0;
