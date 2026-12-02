@@ -26,7 +26,7 @@ html {
   scrollbar-width: none;
 }
 
-/* Sin la barra de desplazamiento de la ventana: en una pantalla ancha sería una raya al borde del navy, y una app de teléfono no la lleva (se sigue desplazando igual). */
+/* Sin la barra de desplazamiento de la ventana: en una pantalla ancha sería una raya al borde de la columna, y una app de teléfono no la lleva (se sigue desplazando igual). */
 html::-webkit-scrollbar {
   display: none;
 }
@@ -42,22 +42,18 @@ html::-webkit-scrollbar {
 /* Sin el margen de 8px del navegador: con él, una pantalla de alto completo desbordaría y habría scroll de más. */
 body {
   margin: 0;
-  background: var(--frame);
+  background: var(--desk);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
 }
 
-/* El fondo de una pantalla ancha: un foco suave (más claro arriba al centro y del tono del escritorio hacia los bordes: sin un color sólido y sin llegar al negro) con el logo de la marca como dibujo tenue, y la columna con
-   un filo y una sombra. Solo ahí: en un teléfono la columna cubriría el fondo (y un fondo fijo cuesta cada vez que se desplaza). */
+/* En una pantalla ancha, la app es una columna de teléfono sobre el escritorio liso: una hoja con su contorno de 1.5px y la hoja de atrás asomando (sombra dura, sin desenfoque), como
+   las hojas de la app. Sin degradado ni dibujo de fondo. Solo ahí: en un teléfono la columna llena la pantalla. */
 @media (min-width: 600px) {
-  body {
-    background: url("/icons/marca-fondo.svg") no-repeat left -150px bottom -110px / 520px fixed, url("/icons/marca-fondo.svg") no-repeat right -150px top -70px / 520px fixed, radial-gradient(ellipse 60% 100% at 50% 0, var(--surface-2), var(--desk)) fixed;
-  }
-
   .app {
-    box-shadow: 0 0 0 1px var(--rule), 0 0 48px #0004;
+    box-shadow: 0 0 0 1.5px var(--outline), 6px 6px 0 1.5px var(--slate);
   }
 }
 

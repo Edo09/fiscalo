@@ -94,3 +94,13 @@ test('el esqueleto de carga pulsa en opacidad, sin degradado ni capa de brillo',
   // Con movimiento reducido, base.css deja una sola vuelta: tiene que terminar a opacidad plena.
   assert.deepEqual(pulso[0].hijos.map((paso) => [paso.preludio, mapa(paso).opacity]), [['from', '0.5'], ['to', '1']])
 })
+
+// --- La página y la pantalla ancha ------------------------------------------------------------------------------------------------
+
+test('la página es el escritorio liso y, en pantalla ancha, la columna es una hoja con contorno y hoja de atrás', () => {
+  assert.equal(reglaDe(base, 'body').background, 'var(--desk)')
+  const ancha = '@media (min-width: 600px)'
+  assert.equal(reglaDe(base, '.app', ancha)['box-shadow'], '0 0 0 1.5px var(--outline), 6px 6px 0 1.5px var(--slate)')
+  assert.deepEqual(reglaDe(base, 'body', ancha), {}, 'el fondo de pantalla ancha con degradado y logo ya no existe')
+  assert.doesNotMatch(sinComentarios(base), /gradient|marca-fondo/)
+})
