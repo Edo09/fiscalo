@@ -7,12 +7,13 @@
 /**
  * Los límites del anexo 15.4, en bytes gzip (1 KB = 1024 bytes). `entryJs` es el límite duro del JS de arranque; pasar `entryJsObjetivo`
  * (95 KB) solo avisa. Los demás tienen un único límite. `cargaFria` es lo que baja el teléfono para pintar el login: HTML, CSS, JS de
- * arranque y fuente.
+ * arranque y fuente. El CSS tiene 16 KB desde el 2026-12-02 (eran 15): el dueño autorizó subirlo para el movimiento de las pantallas, las filas,
+ * las pestañas y el resultado de emitir; con él la carga fría en los límites duros es 2 + 16 + 110 + 30 = 158 KB, bajo los 160.
  */
 export const PRESUPUESTO = Object.freeze({
   html: 2048,
   themeInit: 410,
-  css: 15360,
+  css: 16384,
   entryJs: 112640,
   entryJsObjetivo: 97280,
   rutaJs: 46080,

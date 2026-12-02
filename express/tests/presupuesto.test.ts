@@ -22,11 +22,11 @@ test('entryJs: 110 KB + 1 byte es exceso, 96 KB solo aviso', () => {
   assert.deepEqual([r.avisos.length, r.excesos.length], [1, 0])
 })
 
-test('css: 15360 pasa y 15361 es exceso; el total de carga fria se informa', () => {
-  assert.equal(evaluarPresupuesto([{ nombre: 'a.css', tipo: 'css', gzip: 15360 }]).excesos.length, 0)
-  assert.equal(evaluarPresupuesto([{ nombre: 'a.css', tipo: 'css', gzip: 15361 }]).excesos.length, 1)
+test('css: 16384 pasa y 16385 es exceso; el total de carga fria se informa', () => {
+  assert.equal(evaluarPresupuesto([{ nombre: 'a.css', tipo: 'css', gzip: 16384 }]).excesos.length, 0)
+  assert.equal(evaluarPresupuesto([{ nombre: 'a.css', tipo: 'css', gzip: 16385 }]).excesos.length, 1)
   const f = (tipo: 'html' | 'css' | 'entryJs' | 'fuente', kb: number) => ({ nombre: tipo, tipo, gzip: kb * 1024 })
-  assert.equal(evaluarPresupuesto([f('html', 2), f('css', 15), f('entryJs', 110), f('fuente', 30)]).excesos.length, 0) // 157 KB, dentro de 160
+  assert.equal(evaluarPresupuesto([f('html', 2), f('css', 16), f('entryJs', 110), f('fuente', 30)]).excesos.length, 0) // 158 KB, dentro de 160
 })
 
 test('cssNoSoportado', () => {
@@ -43,12 +43,12 @@ test('idCompilacion', () => assert.equal(idCompilacion(new Date('2026-10-26T12:0
 test('PRESUPUESTO: los limites del anexo 15.4 en bytes gzip, con el objetivo del JS de arranque aparte', () => {
   assert.deepEqual(
     { ...PRESUPUESTO },
-    { html: 2048, themeInit: 410, css: 15360, entryJs: 112640, entryJsObjetivo: 97280, rutaJs: 46080, zodJs: 25600, fuente: 30720, cargaFria: 163840 },
+    { html: 2048, themeInit: 410, css: 16384, entryJs: 112640, entryJsObjetivo: 97280, rutaJs: 46080, zodJs: 25600, fuente: 30720, cargaFria: 163840 },
   )
 })
 
 test('cada limite: el valor exacto pasa y un byte mas es exceso', () => {
-  const limites: Array<[Tipo, number]> = [['html', 2048], ['themeInit', 410], ['css', 15360], ['entryJs', 112640], ['rutaJs', 46080], ['zodJs', 25600], ['fuente', 30720]]
+  const limites: Array<[Tipo, number]> = [['html', 2048], ['themeInit', 410], ['css', 16384], ['entryJs', 112640], ['rutaJs', 46080], ['zodJs', 25600], ['fuente', 30720]]
   for (const [tipo, limite] of limites) {
     assert.equal(evaluarPresupuesto([{ nombre: 'x', tipo, gzip: limite }]).excesos.length, 0, `${tipo} en el limite`)
     assert.equal(evaluarPresupuesto([{ nombre: 'x', tipo, gzip: limite + 1 }]).excesos.length, 1, `${tipo} un byte mas`)
@@ -63,7 +63,7 @@ test('pasar el limite es un exceso y no ademas un aviso; entre el objetivo y el 
   assert.deepEqual([fuera.avisos.length, fuera.excesos.length], [0, 1])
   assert.match(fuera.excesos[0], /^JS de arranque \(entryJs\): 120\.00 KB gzip pasa el límite de 110\.00 KB$/)
   // Solo el JS de arranque tiene objetivo: lo demás tiene un unico limite.
-  const enElLimite = [pesa('css', 15), pesa('rutaJs', 45), pesa('zodJs', 25), pesa('fuente', 30), pesa('html', 2), { nombre: 'theme-init.js', tipo: 'themeInit' as const, gzip: 410 }]
+  const enElLimite = [pesa('css', 16), pesa('rutaJs', 45), pesa('zodJs', 25), pesa('fuente', 30), pesa('html', 2), { nombre: 'theme-init.js', tipo: 'themeInit' as const, gzip: 410 }]
   assert.deepEqual(evaluarPresupuesto(enElLimite), { avisos: [], excesos: [] })
 })
 
@@ -72,7 +72,7 @@ test('el JS de arranque y el CSS se miden en total; el JS de ruta, el de zod y l
   const arranque = evaluarPresupuesto([pesa('entryJs', 60, 'index.js'), pesa('entryJs', 60, 'compartido.js')])
   assert.equal(arranque.excesos.length, 1)
   assert.match(arranque.excesos[0], /index\.js, compartido\.js/)
-  assert.equal(evaluarPresupuesto([pesa('css', 8, 'a.css'), pesa('css', 8, 'b.css')]).excesos.length, 1) // 16 KB de CSS en total
+  assert.equal(evaluarPresupuesto([pesa('css', 9, 'a.css'), pesa('css', 8, 'b.css')]).excesos.length, 1) // 17 KB de CSS en total
   // Cada chunk de ruta tiene sus 45 KB: dos de 45 no suman 90 contra un solo limite.
   assert.deepEqual(evaluarPresupuesto([pesa('rutaJs', 45, 'a.js'), pesa('rutaJs', 45, 'b.js')]), { avisos: [], excesos: [] })
   const unoGrande = evaluarPresupuesto([pesa('rutaJs', 45, 'a.js'), pesa('rutaJs', 46, 'b.js')])
@@ -81,11 +81,11 @@ test('el JS de arranque y el CSS se miden en total; el JS de ruta, el de zod y l
 })
 
 test('carga fria: suma html, css, JS de arranque y fuente; lo perezoso y lo que no tiene presupuesto no cuentan', () => {
-  // Cada pieza cabe en su limite, pero dos fuentes llevan la carga fria a 187 KB.
-  const fria = [pesa('html', 2), pesa('css', 15), pesa('entryJs', 110), pesa('fuente', 30)]
+  // Cada pieza cabe en su limite, pero dos fuentes llevan la carga fria a 188 KB.
+  const fria = [pesa('html', 2), pesa('css', 16), pesa('entryJs', 110), pesa('fuente', 30)]
   const dosFuentes = evaluarPresupuesto([...fria, pesa('fuente', 30)])
   assert.equal(dosFuentes.excesos.length, 1)
-  assert.match(dosFuentes.excesos[0], /^Carga en frío \(HTML \+ CSS \+ JS de arranque \+ fuente\): 187\.00 KB gzip pasa el límite de 160\.00 KB$/)
+  assert.match(dosFuentes.excesos[0], /^Carga en frío \(HTML \+ CSS \+ JS de arranque \+ fuente\): 188\.00 KB gzip pasa el límite de 160\.00 KB$/)
   const perezoso = [...fria, pesa('rutaJs', 45), pesa('zodJs', 25), pesa('otro', 500, 'logo.png')]
   assert.deepEqual(evaluarPresupuesto(perezoso).excesos, [])
 })
@@ -291,7 +291,7 @@ test('budget: la entrada y lo que importa sin import() es JS de arranque; el res
   assert.match(filas, /^ {2}JS de arranque +assets\/index-a\.js, assets\/comun-b\.js +50\.00 KB +de 110\.00 KB \(objetivo 95\.00 KB\) +ok$/m)
   for (const ruta of ['Facturar-c', 'Detalle-e', 'rutas-f']) assert.match(filas, new RegExp(`^ {2}JS de ruta +assets/${ruta}\\.js +`, 'm'), ruta)
   assert.match(filas, /^ {2}JS de zod +assets\/zod-d\.js +20\.00 KB +de 25\.00 KB +ok$/m)
-  assert.match(filas, /^ {2}CSS +assets\/index-g\.css +3\.00 KB +de 15\.00 KB +ok$/m)
+  assert.match(filas, /^ {2}CSS +assets\/index-g\.css +3\.00 KB +de 16\.00 KB +ok$/m)
   assert.match(filas, /^ {2}HTML +index\.html +400 B +de 2\.00 KB +ok$/m)
   assert.match(filas, /^ {2}Fuente +assets\/titulos-h\.woff2 +20\.00 KB +de 30\.00 KB +ok$/m)
   assert.match(filas, /^ {2}Carga en frío +.+ +73\.39 KB +de 160\.00 KB +ok$/m) // 0.39 (HTML) + 3 (CSS) + 50 (arranque) + 20 (fuente)
