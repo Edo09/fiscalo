@@ -3,8 +3,9 @@
 // una raya fina; no hay degradados que se vean, sombras con desenfoque ni dibujos de fondo. Estas pruebas leen el CSS tal como está escrito (con el lector de
 // ayudas-css.ts) y fijan cada pieza; las guardas del final (sin degradados, sin sombras suaves, sin marco navy) impiden que vuelvan.
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import test from 'node:test'
-import { analizar, bloquesDe, leer, mapa, reglaDe, sinComentarios } from './ayudas-css'
+import { analizar, bloquesDe, cssDeExpress, declaraciones, fuentesDeExpress, leer, mapa, reglaDe, sinComentarios } from './ayudas-css'
 
 const cabecera = leer('express/src/ui/Cabecera.css')
 const barra = leer('express/src/shell/BarraInferior.css')
@@ -103,4 +104,83 @@ test('la página es el escritorio liso y, en pantalla ancha, la columna es una h
   assert.equal(reglaDe(base, '.app', ancha)['box-shadow'], '0 0 0 1.5px var(--outline), 6px 6px 0 1.5px var(--slate)')
   assert.deepEqual(reglaDe(base, 'body', ancha), {}, 'el fondo de pantalla ancha con degradado y logo ya no existe')
   assert.doesNotMatch(sinComentarios(base), /gradient|marca-fondo/)
+})
+
+// --- La app instalada ---------------------------------------------------------------------------------------------------------------
+
+test('el theme-color de la app instalada es el de la barra: la hoja clara y la hoja oscura de tokens.css', () => {
+  const tokens = leer('express/src/styles/tokens.css')
+  const claro = reglaDe(tokens, ':root')['--sheet']
+  const oscuro = reglaDe(tokens, ':root[data-theme="dark"]')['--sheet']
+  const metas = [...leer('express/index.html').matchAll(/<meta name="theme-color" content="([^"]+)" media="([^"]+)"/g)].map((m) => [m[1], m[2]])
+  assert.deepEqual(metas, [[claro, '(prefers-color-scheme: light)'], [oscuro, '(prefers-color-scheme: dark)']])
+  assert.equal(JSON.parse(leer('express/public/manifest.webmanifest')).theme_color, claro)
+})
+
+// --- Guardas: lo que no puede volver ------------------------------------------------------------------------------------------------
+
+/** Parte `texto` en las comas que no están dentro de un paréntesis. */
+function partirEnComas(texto: string): string[] {
+  const partes: string[] = []
+  let profundidad = 0
+  let inicio = 0
+  for (let i = 0; i < texto.length; i++) {
+    if (texto[i] === '(') profundidad++
+    else if (texto[i] === ')') profundidad--
+    else if (texto[i] === ',' && profundidad === 0) {
+      partes.push(texto.slice(inicio, i).trim())
+      inicio = i + 1
+    }
+  }
+  return [...partes, texto.slice(inicio).trim()]
+}
+
+/** El desenfoque de una sombra `x y [desenfoque [extensión]] color`: el tercer largo, y 0 si no lo trae. `inset`, los colores y los `var()` no son largos. */
+function desenfoque(sombra: string): number {
+  const fichas = sombra.match(/(?:[^\s(]|\([^)]*\))+/g) ?? []
+  const largos = fichas.filter((ficha) => /^-?(\d+\.?\d*|\.\d+)(px|rem|em)?$/.test(ficha))
+  return largos.length >= 3 ? Math.abs(parseFloat(largos[2])) : 0
+}
+
+/** Lo que una declaración tiene de sombra o filtro con desenfoque: las sombras con desenfoque de `box-shadow`, `text-shadow`, `drop-shadow()` y los tokens de sombra, y todo `blur()` y `backdrop-filter`. */
+function desenfoques(propiedad: string, valor: string): string[] {
+  const nombre = propiedad.replace(/^-webkit-/, '')
+  if (nombre === 'backdrop-filter' || /blur\(/.test(valor)) return [`${propiedad}: ${valor}`]
+  let sombras: string[] = []
+  if (nombre === 'box-shadow' || nombre === 'text-shadow' || /^--(hoja-sombra|tecla)/.test(nombre)) sombras = partirEnComas(valor)
+  else if (nombre === 'filter') sombras = [...valor.matchAll(/drop-shadow\(((?:[^()]|\([^()]*\))*)\)/g)].map((m) => m[1])
+  return sombras.filter((sombra) => desenfoque(sombra) > 0).map((sombra) => `${propiedad}: ${sombra}`)
+}
+
+test('el detector de sombras suaves ve el desenfoque y deja pasar las sombras duras', () => {
+  assert.deepEqual(desenfoques('box-shadow', '0 0 0 1px var(--rule), 0 0 48px #0004'), ['box-shadow: 0 0 48px #0004'])
+  assert.deepEqual(desenfoques('filter', 'drop-shadow(3px 3px 4px var(--slate))'), ['filter: 3px 3px 4px var(--slate)'])
+  assert.deepEqual(desenfoques('filter', 'blur(4px)'), ['filter: blur(4px)'])
+  assert.equal(desenfoques('backdrop-filter', 'blur(8px)').length, 1)
+  assert.deepEqual(desenfoques('--hoja-sombra', '3px 3px 6px var(--slate)'), ['--hoja-sombra: 3px 3px 6px var(--slate)'])
+  assert.deepEqual(desenfoques('box-shadow', '0 0 0 1.5px var(--outline), 6px 6px 0 1.5px var(--slate)'), [])
+  assert.deepEqual(desenfoques('box-shadow', 'inset 0 -1.5px 0 var(--info)'), [])
+  assert.deepEqual(desenfoques('-webkit-box-shadow', '0 0 0 1000px var(--sheet) inset'), [])
+  assert.deepEqual(desenfoques('filter', 'drop-shadow(3px 3px 0 var(--slate))'), [])
+  assert.deepEqual(desenfoques('filter', 'brightness(0.95)'), [])
+})
+
+test('ningún .css de Express trae degradados visibles: solo desvanecidos de máscara', () => {
+  const ofensas = cssDeExpress().flatMap(({ ruta, css }) =>
+    declaraciones(css)
+      .filter(({ propiedad, valor }) => /gradient\(/.test(valor) && !/^(-webkit-)?mask(-image)?$/.test(propiedad))
+      .map(({ propiedad, valor }) => `${ruta}: ${propiedad}: ${valor}`),
+  )
+  assert.deepEqual(ofensas, [])
+})
+
+test('ninguna sombra de Express se desenfoca (box-shadow, text-shadow, drop-shadow, blur, backdrop-filter)', () => {
+  const ofensas = cssDeExpress().flatMap(({ ruta, css }) => declaraciones(css).flatMap(({ propiedad, valor }) => desenfoques(propiedad, valor).map((ofensa) => `${ruta}: ${ofensa}`)))
+  assert.deepEqual(ofensas, [])
+})
+
+test('el marco navy ya no existe: ni los tokens --frame y --on-frame ni marca-fondo.svg', () => {
+  const ofensas = fuentesDeExpress().filter(({ texto }) => /--(frame|on-frame)|marca-fondo/.test(sinComentarios(texto))).map(({ ruta }) => ruta)
+  assert.deepEqual(ofensas, [])
+  assert.equal(existsSync(new URL('../public/icons/marca-fondo.svg', import.meta.url)), false, 'marca-fondo.svg sobra: nada lo usa')
 })

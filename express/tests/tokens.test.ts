@@ -1,7 +1,7 @@
 // Tokens de diseño de Express (express/src/styles/tokens.css). Cinco garantías: los colores, radios y sombras que Express toma de la app
 // completa valen lo mismo que allá (el valor efectivo tras styles.css, bold.css y la capa de marca brand.css) en los dos temas; la paleta oscura, que
 // tiene que estar dos veces (por el sistema y por el atributo), es idéntica en las dos; los tokens nuevos del móvil tienen los valores del contrato; las
-// parejas de texto y fondo dan 4.5:1 en el claro y en el oscuro (también sobre el marco navy); y el anillo de foco del teclado (base.css, con --focus) da
+// parejas de texto y fondo dan 4.5:1 en el claro y en el oscuro (también sobre la hoja de las barras y del aviso); y el anillo de foco del teclado (base.css, con --focus) da
 // 3:1 sobre los fondos en los dos temas. Los CSS se leen desde la ubicación de esta prueba, no desde el directorio de trabajo.
 //
 // La marca vive en src/styles/brand.css de la app completa. Esa capa no está en todas las ramas, así que la tabla MARCA_* de abajo guarda sus valores
@@ -87,17 +87,18 @@ const DE_LA_APP = [
   '--text', '--text-2', '--text-3',
   '--success', '--success-soft', '--warning', '--warning-soft', '--danger', '--danger-soft', '--info', '--info-soft', '--neutral-soft',
   '--r-xs', '--r-sm', '--r-md', '--r-lg', '--r-xl', '--r-full',
-  // La marca (brand.css): el marco, el escritorio, las hojas, la hoja de atras, los renglones, la tecla turquesa y el punto dorado.
-  '--frame', '--outline', '--desk', '--sheet', '--slate', '--rule', '--cta', '--cta-hover', '--point',
+  // La marca (brand.css): el contorno, el escritorio, las hojas, la hoja de atras, los renglones, la tecla turquesa y el punto dorado. El marco navy (--frame) de la app completa
+  // no está aquí: las barras de Express son blancas (la hoja), como la landing.
+  '--outline', '--desk', '--sheet', '--slate', '--rule', '--cta', '--cta-hover', '--point',
 ]
 
 // El valor efectivo de DE_LA_APP en la app completa con su capa de marca (los valores que Express tiene que igualar), tal como los calcula el lector de
 // arriba sobre styles.css, bold.css y brand.css. Con var(...) donde la app los escribe asi (--bg es var(--desk)).
-// Lo que el oscuro de Express tiene a propósito distinto del de la app completa: un marco menos negro, el turquesa y el texto de acento más suaves y, en lugar del navy
+// Lo que el oscuro de Express tiene a propósito distinto del de la app completa: el turquesa y el texto de acento más suaves y, en lugar del navy
 // saturado de la app, un azul grisáceo apagado para el escritorio, las hojas, sus renglones, el texto y los fondos neutros (una app oscura normal: se pidió que no se viera
 // de colores sólidos). La tabla de abajo lleva los valores de Express; la comprobación contra brand.css salta estos tokens en oscuro.
 const DIFIERE_EN_OSCURO = [
-  '--frame', '--slate', '--cta', '--cta-hover', '--accent-text',
+  '--slate', '--cta', '--cta-hover', '--accent-text',
   '--outline', '--desk', '--sheet', '--rule',
   '--accent-soft', '--surface-2', '--surface-hover', '--surface-active', '--border-strong',
   '--text', '--text-2', '--text-3', '--info-soft', '--neutral-soft',
@@ -133,7 +134,6 @@ const MARCA_CLARO: Mapa = {
     '--r-lg': '8px',
     '--r-xl': '10px',
     '--r-full': '999px',
-    '--frame': '#16244a',
     '--outline': '#16244a',
     '--desk': '#e8eff2',
     '--sheet': '#ffffff',
@@ -173,7 +173,6 @@ const MARCA_OSCURO: Mapa = {
     '--r-lg': '8px',
     '--r-xl': '10px',
     '--r-full': '999px',
-    '--frame': '#0e1838',
     '--outline': 'rgba(226, 232, 246, 0.26)',
     '--desk': '#1d2435',
     '--sheet': '#262f43',
@@ -196,7 +195,7 @@ test('la tabla de la marca sigue siendo la de la app completa (solo con src/styl
   if (!hayMarca) return t.skip('esta rama no trae src/styles/brand.css: la comprobacion corre al unirla con la app completa')
   // El modo oscuro de la app existe y cambia los colores: si el lector no lo hubiera encontrado, appOscuro seria igual a appClaro y la
   // comparacion oscura de abajo no probaria nada.
-  for (const token of ['--bg', '--text', '--accent', '--frame']) assert.notEqual(appOscuro[token], appClaro[token], `la app completa no cambia ${token} en oscuro`)
+  for (const token of ['--bg', '--text', '--accent', '--desk']) assert.notEqual(appOscuro[token], appClaro[token], `la app completa no cambia ${token} en oscuro`)
   for (const token of DE_LA_APP) {
     assert.notEqual(appClaro[token], undefined, `${token} ya no esta en la app completa: la lista de esta prueba quedo vieja`)
     assert.equal(MARCA_CLARO[token], appClaro[token], `la app completa cambio ${token} en claro: actualiza MARCA_CLARO y tokens.css`)
@@ -204,16 +203,14 @@ test('la tabla de la marca sigue siendo la de la app completa (solo con src/styl
   }
 })
 
-test('el oscuro de Express: una app oscura normal (escritorio y hojas en un azul grisáceo, ni el navy sólido ni negro), el marco navy y su degradado de --frame-lift a --frame', () => {
-  assert.equal(oscuro['--frame'], '#0e1838')
-  assert.equal(oscuro['--frame-lift'], '#1a2a58')
+test('el oscuro de Express: una app oscura normal (escritorio y hojas en un azul grisáceo, ni el navy sólido ni negro) y sin marco navy', () => {
   assert.equal(oscuro['--slate'], '#0f131d')
-  // El marco sigue siendo lo más oscuro, la hoja de atrás sigue más oscura que el escritorio (si no, su sombra no se vería) y el degradado sube de verdad.
-  assert.ok(luminancia(oscuro['--frame']) < luminancia(resolver(oscuro, '--desk')))
-  assert.ok(luminancia(oscuro['--slate']) < luminancia(resolver(oscuro, '--desk')))
+  // Las barras son la hoja y no hay marco navy en ningún tema.
   for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
-    assert.ok(luminancia(tema['--frame-lift']) > luminancia(tema['--frame']), `${nombre}: --frame-lift tiene que ser más claro que --frame`)
+    assert.deepEqual(Object.keys(tema).filter((token) => /^--(frame|on-frame)/.test(token)), [], `${nombre}: el marco navy ya no existe`)
   }
+  // La hoja de atrás sigue más oscura que el escritorio (si no, su sombra no se vería).
+  assert.ok(luminancia(oscuro['--slate']) < luminancia(resolver(oscuro, '--desk')))
   // Sin colores sólidos ni negro: el escritorio y las hojas oscuros son poco saturados (el navy del logo, #16244a, llegaba al 53 %) y no tan oscuros como para pasar por negro, y la hoja es más clara
   // que el escritorio (la jerarquía se ve por el tono, no solo por el contorno).
   for (const token of ['--desk', '--sheet']) {
@@ -259,9 +256,9 @@ test('tokens nuevos', () => {
     ['--z-bar', '10'], ['--z-accion', '20'], ['--z-banner', '30'], ['--z-fondo', '40'], ['--z-sheet', '50'], ['--z-toast', '60'],
     ['--mov-rapido', '150ms'], ['--mov', '200ms'],
     ['--warning-text', '#8a5608'], ['--success-text', '#17694a'], ['--danger-text', '#a82a2a'],
-    ['--focus', 'var(--accent)'], // sin repetirlo en los bloques oscuros: --accent ya cambia allí y --focus lo sigue
-    // La marca en el móvil: el texto sobre la tecla turquesa y sobre el marco navy, y las medidas de la hoja y de la tecla.
-    ['--frame-lift', '#213568'], ['--on-cta', '#16244a'], ['--on-frame', '#ffffff'], ['--on-frame-2', '#cdd6ee'], ['--on-frame-3', '#9fb0d6'],
+    ['--focus', 'var(--text)'], // navy en el claro (el anillo de la landing) y casi blanco en el oscuro, donde el navy no se vería; sin repetirlo en los bloques oscuros: --text ya cambia allí
+    // La marca en el móvil: el texto sobre la tecla turquesa, y las medidas de la hoja y de la tecla.
+    ['--on-cta', '#16244a'],
     ['--hoja-borde', '1.5px solid var(--outline)'], ['--hoja-sombra', '3px 3px 0 var(--slate)'], ['--hoja-sombra-alta', '0 -3px 0 var(--slate)'],
     ['--tecla-filo', '0 2px 0 var(--outline)'],
     // La columna de la app en una pantalla ancha, y lo que queda a cada lado (para los elementos fijos).
@@ -277,10 +274,8 @@ test('contraste 4.5:1 en los dos temas', () => {
     ['--info', '--info-soft'], ['--text-2', '--neutral-soft'],
     // Lo que se escribe sobre las barras y el aviso emergente, que son la hoja: el icono de la pestaña activa (--accent), «Verificar» y «Deshacer» (--accent-text) y el sello de ambiente (--warning-text).
     ['--accent', '--sheet'], ['--accent-text', '--sheet'], ['--warning-text', '--sheet'],
-    // La marca: el texto de las teclas turquesa, y todo lo que se escribe sobre el marco navy (la cabecera y la barra de abajo).
-    ['--on-cta', '--cta'], ['--on-frame', '--frame'], ['--on-frame-2', '--frame'], ['--on-frame-3', '--frame'], ['--cta', '--frame'], ['--point', '--frame'],
-    // y sobre su tono más claro (el degradado va de uno a otro).
-    ['--on-frame', '--frame-lift'], ['--on-frame-2', '--frame-lift'], ['--on-frame-3', '--frame-lift'], ['--cta', '--frame-lift'], ['--point', '--frame-lift'],
+    // La marca: el texto de las teclas turquesa.
+    ['--on-cta', '--cta'],
   ]
   for (const [texto, fondo] of parejas) {
     for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {

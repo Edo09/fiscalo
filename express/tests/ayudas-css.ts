@@ -94,9 +94,13 @@ export function declaraciones(css: string): Array<{ propiedad: string; valor: st
   return recorrer(analizar(css))
 }
 
-/** Cada .css de express/src, con su ruta desde fiscalo/ y su texto, en orden alfabético. */
-export function cssDeExpress(): Array<{ ruta: string; css: string }> {
+/** Cada archivo .css, .ts y .tsx de express/src, con su ruta desde fiscalo/ y su texto, en orden alfabético. */
+export function fuentesDeExpress(): Array<{ ruta: string; texto: string }> {
   const carpeta = fileURLToPath(new URL('../src/', import.meta.url))
-  const nombres = (readdirSync(carpeta, { recursive: true }) as string[]).filter((nombre) => nombre.endsWith('.css')).sort()
-  return nombres.map((nombre) => ({ ruta: `express/src/${nombre.replace(/\\/g, '/')}`, css: readFileSync(join(carpeta, nombre), 'utf8') }))
+  const nombres = (readdirSync(carpeta, { recursive: true }) as string[]).filter((nombre) => /\.(css|tsx?)$/.test(nombre)).sort()
+  return nombres.map((nombre) => ({ ruta: `express/src/${nombre.replace(/\\/g, '/')}`, texto: readFileSync(join(carpeta, nombre), 'utf8') }))
 }
+
+/** Cada .css de express/src, con su ruta desde fiscalo/ y su texto, en orden alfabético. */
+export const cssDeExpress = (): Array<{ ruta: string; css: string }> =>
+  fuentesDeExpress().filter(({ ruta }) => ruta.endsWith('.css')).map(({ ruta, texto }) => ({ ruta, css: texto }))

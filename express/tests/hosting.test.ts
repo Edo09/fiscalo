@@ -152,11 +152,19 @@ test('index.html', () => {
   assert.deepEqual(
     meta('theme-color').map((m) => [atributo(m, 'content'), atributo(m, 'media')]),
     [
-      ['#16244a', '(prefers-color-scheme: light)'], // el marco navy de la marca (--frame): la cabecera y la barra de abajo
-      ['#0e1838', '(prefers-color-scheme: dark)'], // y su versión oscura (un navy algo más claro que el de la app completa)
+      ['#ffffff', '(prefers-color-scheme: light)'], // la barra blanca (--sheet): la cabecera y la barra de abajo
+      ['#262f43', '(prefers-color-scheme: dark)'], // y la hoja oscura (--sheet del tema oscuro)
     ],
   )
+  // La barra de estado de iOS (app instalada): `default` se lee sobre una cabecera blanca y sigue al tema del sistema; `black` y `black-translucent` dibujan texto claro.
+  assert.deepEqual(meta('apple-mobile-web-app-status-bar-style').map((m) => atributo(m, 'content')), ['default'])
   assert.ok(etiquetas('link').some((l) => atributo(l, 'rel') === 'apple-touch-icon' && atributo(l, 'href') === '/icons/apple-touch-icon.png'))
+})
+
+test('manifiesto: el color de la barra es el blanco de la cabecera y el de la pantalla de arranque, el del escritorio', () => {
+  const manifiesto = JSON.parse(leer('express/public/manifest.webmanifest'))
+  assert.equal(manifiesto.theme_color, '#ffffff')
+  assert.equal(manifiesto.background_color, '#e8eff2')
 })
 
 // --- La guardia como programa (`node express/dev/check-api-origin.mjs`, el primer paso del build) -------------------------
