@@ -40,13 +40,15 @@ export const FILTROS_INICIALES: FiltrosProductos = {
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const
 
-const ORDEN_TIPOS: readonly TipoFiltro[] = ['bien', 'servicio']
-const ORDEN_EXISTENCIA: readonly ExistenciaFiltro[] = ['agotado', 'bajo', 'disponible', 'sin_control']
-const ORDEN_FALTA: readonly FaltaFiltro[] = ['sku', 'categoria', 'costo']
-const ETIQUETA_ESTADO: Record<EstadoFiltro, string> = { activos: 'Activos', inactivos: 'Inactivos', todos: 'Todos' }
-const ETIQUETA_TIPO: Record<TipoFiltro, string> = { bien: 'Producto', servicio: 'Servicio' }
-const ETIQUETA_EXISTENCIA: Record<ExistenciaFiltro, string> = { agotado: 'Agotado', bajo: 'Bajo', disponible: 'Disponible', sin_control: 'Sin control' }
-const ETIQUETA_FALTA: Record<FaltaFiltro, string> = { sku: 'Sin SKU', categoria: 'Sin categoría', costo: 'Sin costo' }
+/** Las opciones de cada grupo en el orden de siempre, y cómo se llaman (las usan los chips y el panel de filtros). */
+export const ORDEN_ESTADOS: readonly EstadoFiltro[] = ['activos', 'inactivos', 'todos']
+export const ORDEN_TIPOS: readonly TipoFiltro[] = ['bien', 'servicio']
+export const ORDEN_EXISTENCIA: readonly ExistenciaFiltro[] = ['agotado', 'bajo', 'disponible', 'sin_control']
+export const ORDEN_FALTA: readonly FaltaFiltro[] = ['sku', 'categoria', 'costo']
+export const ETIQUETA_ESTADO: Record<EstadoFiltro, string> = { activos: 'Activos', inactivos: 'Inactivos', todos: 'Todos' }
+export const ETIQUETA_TIPO: Record<TipoFiltro, string> = { bien: 'Producto', servicio: 'Servicio' }
+export const ETIQUETA_EXISTENCIA: Record<ExistenciaFiltro, string> = { agotado: 'Agotado', bajo: 'Bajo', disponible: 'Disponible', sin_control: 'Sin control' }
+export const ETIQUETA_FALTA: Record<FaltaFiltro, string> = { sku: 'Sin SKU', categoria: 'Sin categoría', costo: 'Sin costo' }
 
 /** Los valores elegidos, en el orden de siempre (no en el que se marcaron). */
 const enOrden = <T extends string>(canon: readonly T[], elegidos: readonly T[]): T[] => canon.filter((v) => elegidos.includes(v))

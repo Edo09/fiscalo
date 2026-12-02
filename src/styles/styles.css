@@ -1280,3 +1280,18 @@ button.menu-item:focus-visible { background: var(--surface-hover); }
 /* Existencia: el sello (solo si se sale de lo normal) a la izquierda de la cifra, que sigue alineada a la derecha. */
 .pc-existencia { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .pc-neg { color: var(--danger); font-weight: 700; }
+/* Filtros: el botón con su cuenta, el panel, los chips de lo aplicado y los avisos. */
+.pc-contador { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--cta); color: #16244a; font-size: 11px; font-weight: 800; }
+.pc-panel { min-width: 0; padding: 12px 14px; }
+.pc-grupo { padding: 8px 0; border-top: 1px solid var(--border); }
+.pc-grupo:first-child { padding-top: 0; border-top: 0; }
+.pc-grupo-titulo { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.pc-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-grupo .input { width: 100%; }
+.pc-panel-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pc-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pc-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--rule); }
+.pc-chip { display: inline-flex; align-items: center; overflow: hidden; border: 1.5px solid var(--outline); border-radius: 6px; background: var(--accent-soft); color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
+.pc-chip-texto, .pc-chip-x { padding: 3px 9px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.pc-chip-x { display: inline-flex; align-items: center; padding-left: 2px; padding-right: 7px; }
+.pc-aviso { background: var(--warning-soft); border-color: transparent; color: var(--warning); }
