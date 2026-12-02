@@ -1265,3 +1265,18 @@ button.menu-item:focus-visible { background: var(--surface-hover); }
 .pf-con-sufijo input[type='number']::-webkit-inner-spin-button,
 .pf-con-sufijo input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .pf-sufijo { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-3); }
+
+/* ---- Productos y servicios: la lista (ProductsView, ProductosTabla) --------------------- */
+/* La barra va dentro de la hoja: sin el margen de .toolbar y con aire propio. */
+.pc-barra { margin-bottom: 0; padding: 10px 14px; }
+.pc-lista { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.pc-lista .input { width: auto; }
+/* Encabezado que ordena: un botón sin aspecto de botón, con la flecha junto al texto. */
+.pc-orden { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.pc-orden .lucide { width: 12px; height: 12px; opacity: .45; }
+.pc-orden[data-dir] .lucide { opacity: 1; }
+.pc-orden[data-dir='asc'] .lucide { transform: rotate(180deg); }
+.pc-orden:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+/* Existencia: el sello (solo si se sale de lo normal) a la izquierda de la cifra, que sigue alineada a la derecha. */
+.pc-existencia { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.pc-neg { color: var(--danger); font-weight: 700; }
