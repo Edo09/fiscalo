@@ -1,5 +1,5 @@
 // El menú Más (anexo 5.2): una hoja inferior con la cuenta (empresa, RNC, ambiente, usuario y rol) y lo secundario: la versión nueva, las pantallas de configuración,
-// la ayuda, el tema y cerrar sesión. Que una fila no salga no es un control de seguridad: lo es la guardia de rutas, y detrás de ella el API.
+// la impresora de recibos (una hoja con el ancho del rollo de este teléfono: `ImpresoraSheet`), la ayuda, el tema y cerrar sesión. Que una fila no salga no es un control de seguridad: lo es la guardia de rutas, y detrás de ella el API.
 //
 // Es una hoja de RUTA: `#/mas` es la dueña de su entrada del historial (`historialDeRuta`: la hoja no empuja ninguna ni escucha `popstate`). Abrirla es `navegar`
 // (la barra empuja, `accionHoja('abrir')`); cerrarla (Esc, el asa, el fondo) es `atras({ id: 'facturas' })`: retrocede, o si se abrió con un enlace directo reemplaza por
@@ -18,6 +18,8 @@ import { BUILD_ID, SOPORTE_WHATSAPP } from '~/config'
 import { esAdmin } from '~/entitlements'
 import type { Entitlements, UsuarioExpress } from '~/entitlements'
 import { etiquetaAmbiente } from '~/lib/etiquetas'
+import { leerAncho } from '~/lib/impresora'
+import type { Ancho } from '~/lib/impresora'
 import { useIndicadoresFacturar } from '~/lib/indicadores'
 import type { IndicadoresFacturar } from '~/lib/indicadores'
 import { cerrarSesionExpress } from '~/lib/sesion'
@@ -34,6 +36,7 @@ import { ConfirmSheet } from '~/ui/ConfirmSheet'
 import { Icon } from '~/ui/Icon'
 import type { IconName } from '~/ui/Icon'
 import { SegmentedControl } from '~/ui/SegmentedControl'
+import { ImpresoraSheet } from './ImpresoraSheet'
 import { precargarRuta } from './registro'
 import './Mas.css'
 
@@ -55,6 +58,8 @@ export function Mas(p: { usuario: UsuarioExpress; entitlements: Entitlements }):
   const { enviando, sinConfirmar } = useIndicadoresFacturar()
   const idSinConfirmar = useId()
   const [tema, setTema] = useState<Tema>(leerTema)
+  const [ancho, setAncho] = useState<Ancho>(leerAncho) // el ancho del rollo de la impresora de este teléfono (lib/impresora)
+  const [impresoraAbierta, setImpresoraAbierta] = useState(false)
   const [paso, setPaso] = useState<'confirmar' | 'sinConfirmar' | null>(null)
   const [saliendo, setSaliendo] = useState(false)
 
@@ -167,6 +172,18 @@ export function Mas(p: { usuario: UsuarioExpress; entitlements: Entitlements }):
                 </li>
               )
             }
+            if (fila.id === 'impresora') {
+              // No es una pantalla: abre una hoja con el ancho del rollo (que se ve a la derecha) y cómo llegar a una impresora Bluetooth.
+              return (
+                <li key={fila.id}>
+                  <button type="button" className="mas__fila" onClick={() => setImpresoraAbierta(true)}>
+                    <Icon name={fila.icono as IconName} />
+                    <span className="mas__etiqueta">{fila.etiqueta}</span>
+                    <span className="mas__nota">{ancho} mm</span>
+                  </button>
+                </li>
+              )
+            }
             if (fila.id === 'salir') {
               return (
                 <li key={fila.id}>
@@ -208,6 +225,8 @@ export function Mas(p: { usuario: UsuarioExpress; entitlements: Entitlements }):
           v <span className="mas__build-id">{BUILD_ID}</span> · {usuario.name}
         </p>
       </BottomSheet>
+
+      <ImpresoraSheet abierto={impresoraAbierta} ancho={ancho} onCambio={setAncho} onCerrar={() => setImpresoraAbierta(false)} />
 
       <ConfirmSheet
         abierto={paso === 'confirmar'}

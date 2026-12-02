@@ -114,19 +114,20 @@ test('las personas del mock arman la barra del recorrido manual', () => {
 
 // --- filasMas -----------------------------------------------------------------------------------------------------------------------
 
-test('filasMas tal como se entrega: Mi empresa y Numeración (con el módulo de configuración), Ayuda si hay soporte, Tema y Cerrar sesión; Usuarios todavía no', () => {
+test('filasMas tal como se entrega: Mi empresa y Numeración (con el módulo de configuración), Impresora de recibos (con el de facturación), Ayuda si hay soporte, Tema y Cerrar sesión; Usuarios todavía no', () => {
   assert.deepEqual(PANTALLAS_LISTAS, { empresa: true, numeracion: true, usuarios: false })
   const e = ent(TODOS)
-  assert.deepEqual(ids(filasMas(e, { admin: true, soporte: true })), ['empresa', 'numeracion', 'ayuda', 'tema', 'salir'])
-  assert.deepEqual(ids(filasMas(e, { admin: true, soporte: false })), ['empresa', 'numeracion', 'tema', 'salir'])
-  assert.deepEqual(ids(filasMas(e, { admin: false, soporte: false })), ['empresa', 'numeracion', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, { admin: true, soporte: true })), ['empresa', 'numeracion', 'impresora', 'ayuda', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, { admin: true, soporte: false })), ['empresa', 'numeracion', 'impresora', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, { admin: false, soporte: false })), ['empresa', 'numeracion', 'impresora', 'tema', 'salir'])
 })
 
-test('filasMas con todas las pantallas listas: Mi empresa, Numeración, Usuarios, Ayuda, Tema y Cerrar sesión, en ese orden', () => {
+test('filasMas con todas las pantallas listas: Mi empresa, Numeración, Usuarios, Impresora de recibos, Ayuda, Tema y Cerrar sesión, en ese orden', () => {
   assert.deepEqual(filasMas(ent(TODOS), { admin: true, soporte: true }, LISTAS), [
     { id: 'empresa', etiqueta: 'Mi empresa', hash: '#/mas/empresa', icono: 'building-2' },
     { id: 'numeracion', etiqueta: 'Numeración e-CF', hash: '#/mas/numeracion', icono: 'hash' },
     { id: 'usuarios', etiqueta: 'Usuarios', hash: '#/mas/usuarios', icono: 'users' },
+    { id: 'impresora', etiqueta: 'Impresora de recibos', icono: 'printer' },
     { id: 'ayuda', etiqueta: 'Ayuda y soporte', icono: 'circle-help' },
     { id: 'tema', etiqueta: 'Tema', icono: '' },
     { id: 'salir', etiqueta: 'Cerrar sesión', icono: 'log-out', peligro: true },
@@ -135,22 +136,31 @@ test('filasMas con todas las pantallas listas: Mi empresa, Numeración, Usuarios
 
 test('filasMas: Usuarios pide un administrador con el módulo; Mi empresa y Numeración piden configuración y se ven sin ser administrador', () => {
   const filas = (e: Entitlements | null, ctx: { admin: boolean; soporte: boolean }): string[] => ids(filasMas(e, ctx, LISTAS))
-  assert.deepEqual(filas(ent(TODOS), ADMIN), ['empresa', 'numeracion', 'usuarios', 'tema', 'salir'])
+  assert.deepEqual(filas(ent(TODOS), ADMIN), ['empresa', 'numeracion', 'usuarios', 'impresora', 'tema', 'salir'])
   // Un facturador de una empresa con todos los módulos ve la configuración (la numeración, de solo lectura) pero no Usuarios.
-  assert.deepEqual(filas(ent(TODOS), { admin: false, soporte: false }), ['empresa', 'numeracion', 'tema', 'salir'])
+  assert.deepEqual(filas(ent(TODOS), { admin: false, soporte: false }), ['empresa', 'numeracion', 'impresora', 'tema', 'salir'])
   // Un administrador sin el módulo de Usuarios, y uno sin configuración.
-  assert.deepEqual(filas(ent(sin('usuarios')), ADMIN), ['empresa', 'numeracion', 'tema', 'salir'])
-  assert.deepEqual(filas(ent(sin('configuracion')), ADMIN), ['usuarios', 'tema', 'salir'])
-  assert.deepEqual(filas(ent(sin('configuracion', 'usuarios')), ADMIN), ['tema', 'salir'])
+  assert.deepEqual(filas(ent(sin('usuarios')), ADMIN), ['empresa', 'numeracion', 'impresora', 'tema', 'salir'])
+  assert.deepEqual(filas(ent(sin('configuracion')), ADMIN), ['usuarios', 'impresora', 'tema', 'salir'])
+  assert.deepEqual(filas(ent(sin('configuracion', 'usuarios')), ADMIN), ['impresora', 'tema', 'salir'])
   // Sin entitlements solo salen las filas que no dependen de ellos: siempre se puede cerrar sesión.
   assert.deepEqual(filas(null, { admin: true, soporte: true }), ['ayuda', 'tema', 'salir'])
 })
 
+test('filasMas: Impresora de recibos sale con el módulo de facturación (sin ser administrador), entre Usuarios y Ayuda, sin ruta y con el icono de la impresora', () => {
+  const e = ent(TODOS)
+  assert.deepEqual(filasMas(e, { admin: false, soporte: true }, LISTAS).find((f) => f.id === 'impresora'), { id: 'impresora', etiqueta: 'Impresora de recibos', icono: 'printer' })
+  assert.equal(ids(filasMas(ent(sin('facturacion')), ADMIN, LISTAS)).includes('impresora'), false)
+  assert.equal(ids(filasMas(null, ADMIN, LISTAS)).includes('impresora'), false) // sin entitlements solo salen las filas que no dependen de ellos
+  const orden = ids(filasMas(e, { admin: true, soporte: true }, LISTAS)) // con soporte: así Ayuda también sale
+  assert.ok(orden.indexOf('impresora') > orden.indexOf('usuarios') && orden.indexOf('impresora') < orden.indexOf('ayuda'))
+})
+
 test('filasMas: cada pantalla se enciende con su propia bandera', () => {
   const e = ent(TODOS)
-  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: true, numeracion: false, usuarios: false })), ['empresa', 'tema', 'salir'])
-  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: false, numeracion: true, usuarios: false })), ['numeracion', 'tema', 'salir'])
-  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: false, numeracion: false, usuarios: true })), ['usuarios', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: true, numeracion: false, usuarios: false })), ['empresa', 'impresora', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: false, numeracion: true, usuarios: false })), ['numeracion', 'impresora', 'tema', 'salir'])
+  assert.deepEqual(ids(filasMas(e, ADMIN, { empresa: false, numeracion: false, usuarios: true })), ['usuarios', 'impresora', 'tema', 'salir'])
 })
 
 test('filasMas: solo Cerrar sesión es de peligro, solo Tema no lleva icono y solo las pantallas de Más llevan ruta', () => {

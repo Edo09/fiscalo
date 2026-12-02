@@ -26,6 +26,18 @@ test('screens/imprimir-recibo.ts baja lib/imprimir con import() al tocar, y avis
   assert.match(texto, /export async function imprimirFactura\(facturaId: number\): Promise<void>/)
 })
 
+test('Más tiene la fila «Impresora de recibos» con el ancho del rollo a la vista, y su hoja deja elegir 80, 76 o 72, avisa que el de 58 todavía no existe y guarda al elegir', () => {
+  const mas = leer('express/src/screens/Mas.tsx')
+  assert.match(mas, /import \{ ImpresoraSheet \} from '\.\/ImpresoraSheet'/)
+  assert.match(mas, /fila\.id === 'impresora'/)
+  assert.match(mas, /<ImpresoraSheet abierto=\{impresoraAbierta\}/)
+  const hoja = leer('express/src/screens/ImpresoraSheet.tsx')
+  assert.match(hoja, /ANCHOS\.map\(/)
+  assert.match(hoja, /guardarAncho\(/)
+  assert.match(hoja, /58 mm/)
+  assert.match(hoja, /RawBT/)
+})
+
 test('el detalle y el resultado de emitir imprimen con imprimirFactura, y el detalle rotula la acción «Imprimir recibo» con el icono de la impresora', () => {
   const detalle = leer('express/src/screens/detalle/acciones-detalle.ts')
   assert.match(detalle, /registrarAccionDetalle\('imprimir', \(f\) => imprimirFactura\(f\.id\)\)/)

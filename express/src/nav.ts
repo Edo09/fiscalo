@@ -48,12 +48,12 @@ export function mitadesBarra(slots: Slot[]): { izq: Slot[]; der: Slot[] } {
 }
 
 /**
- * Una fila del menú Más (anexo 5.2). `hash` es la pantalla a la que lleva, y no lo tiene la que no navega: Ayuda abre un enlace de WhatsApp, Tema
+ * Una fila del menú Más (anexo 5.2). `hash` es la pantalla a la que lleva, y no lo tiene la que no navega: Impresora de recibos abre una hoja, Ayuda abre un enlace de WhatsApp, Tema
  * es un control en la propia fila y Cerrar sesión pide confirmación. `icono` es el nombre de un icono de `ui/Icon`, y vacío en Tema, que no
  * tiene icono (su control lo dibuja la fila). `peligro` pinta la fila con el color de peligro.
  */
 export interface FilaMas {
-  id: 'empresa' | 'numeracion' | 'usuarios' | 'ayuda' | 'tema' | 'salir'
+  id: 'empresa' | 'numeracion' | 'usuarios' | 'impresora' | 'ayuda' | 'tema' | 'salir'
   etiqueta: string
   hash?: string
   icono: string
@@ -69,9 +69,10 @@ export interface FilaMas {
 export const PANTALLAS_LISTAS: { empresa: boolean; numeracion: boolean; usuarios: boolean } = { empresa: true, numeracion: true, usuarios: false }
 
 /**
- * Las filas de Más, en este orden (anexo 5.2): Mi empresa, Numeración e-CF, Usuarios, Ayuda y soporte, Tema y Cerrar sesión. Mi empresa y Numeración
+ * Las filas de Más, en este orden (anexo 5.2): Mi empresa, Numeración e-CF, Usuarios, Impresora de recibos, Ayuda y soporte, Tema y Cerrar sesión. Mi empresa y Numeración
  * piden el módulo `configuracion` (Numeración se ve también sin ser administrador, de solo lectura); Usuarios pide ser administrador y el módulo
- * `usuarios`; Ayuda solo sale si hay un número de soporte (`ctx.soporte`); Tema y Cerrar sesión salen siempre, incluso sin entitlements, para poder
+ * `usuarios`; Impresora de recibos pide el módulo `facturacion` (el ancho del rollo es de cada teléfono y solo sirve a quien factura; no es una pantalla: abre una hoja);
+ * Ayuda solo sale si hay un número de soporte (`ctx.soporte`); Tema y Cerrar sesión salen siempre, incluso sin entitlements, para poder
  * salir. Las tres pantallas de Más solo salen cuando `listas` dice que existen.
  */
 export function filasMas(e: Entitlements | null, ctx: { admin: boolean; soporte: boolean }, listas: typeof PANTALLAS_LISTAS = PANTALLAS_LISTAS): FilaMas[] {
@@ -85,6 +86,7 @@ export function filasMas(e: Entitlements | null, ctx: { admin: boolean; soporte:
   if (listas.usuarios && ctx.admin && tieneModulo(e, 'usuarios')) {
     filas.push({ id: 'usuarios', etiqueta: 'Usuarios', hash: formatHash({ id: 'mas-usuarios' }), icono: 'users' })
   }
+  if (tieneModulo(e, 'facturacion')) filas.push({ id: 'impresora', etiqueta: 'Impresora de recibos', icono: 'printer' })
   if (ctx.soporte) filas.push({ id: 'ayuda', etiqueta: 'Ayuda y soporte', icono: 'circle-help' })
   filas.push({ id: 'tema', etiqueta: 'Tema', icono: '' })
   filas.push({ id: 'salir', etiqueta: 'Cerrar sesión', icono: 'log-out', peligro: true })
