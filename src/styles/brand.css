@@ -162,6 +162,13 @@
 .navbar-search:hover { border-color: rgba(255, 255, 255, 0.5); }
 .navbar .kbd { background: transparent; border-color: rgba(255, 255, 255, 0.3); color: #cdd6ee; box-shadow: none; }
 .navbar .co-switch { border: 1.5px solid rgba(255, 255, 255, 0.28); }
+/* Soporte en la empresa de un cliente: en la barra navy los tokens van invertidos (texto
+   blanco), así que el fondo crema de `--warning-soft` dejaba el nombre blanco sobre crema.
+   Aquí el aviso es un tinte ámbar translúcido con borde ámbar: el nombre sigue blanco. */
+.navbar .co-switch.soporte { border-color: #e4aa45; background: rgba(228, 170, 69, 0.16); }
+.navbar .co-switch.soporte:hover { border-color: #f0bd62; background: rgba(228, 170, 69, 0.26); }
+.navbar .co-switch.soporte .co-tag { color: #f3c26b; }
+.navbar .co-switch.soporte .lucide { color: #f3c26b; }
 .navbar .co-logo { background: var(--cta); color: #16244a; }
 .navbar .icon-btn .dot { border-color: var(--frame); background: var(--point); }
 .navbar .navbar-divider { background: rgba(255, 255, 255, 0.2); }
