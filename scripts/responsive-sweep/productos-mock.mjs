@@ -95,6 +95,8 @@ export function listarCatalogo(rows, params, { estricto }) {
 const NO_EXISTE = 'Este producto ya no existe; puede que otra persona lo haya eliminado.'
 const CON_MOVIMIENTOS = 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.'
 const invalido = (error) => ({ status: 422, body: { status: false, error } })
+/** Un entero positivo, como número o como texto de dígitos; 0 si es otra cosa (así lo lee el servidor). */
+const aEntero = (x) => (typeof x === 'number' && Number.isInteger(x) ? x : typeof x === 'string' && /^\d+$/.test(x) ? Number(x) : 0)
 
 /**
  * POST /api/products/lote (cambia `activo` y/o `category_id` de varios) y DELETE /api/products/lote (elimina varios).
@@ -107,7 +109,7 @@ export function aplicarLote(rows, metodo, body) {
   if (!Array.isArray(crudos) || crudos.length === 0) return invalido('Elige al menos un producto.')
   const ids = []
   for (const x of crudos) {
-    const n = typeof x === 'number' && Number.isInteger(x) ? x : typeof x === 'string' && /^\d+$/.test(x) ? Number(x) : 0
+    const n = aEntero(x)
     if (n <= 0) return invalido('Los productos elegidos no son válidos.')
     if (!ids.includes(n)) ids.push(n)
   }
@@ -155,4 +157,18 @@ export function aplicarLote(rows, metodo, body) {
     ok.push(id)
   }
   return { status: 200, body: { status: true, data: { ok, fallidos } } }
+}
+
+/**
+ * DELETE /api/products (un producto, cuerpo `{ id }`), como lo contesta el servidor de hoy: una negativa vuelve con 200 y
+ * `status: false`. Muta `rows`. Un id múltiplo de 7 "tiene movimientos de inventario" (igual que en el lote).
+ */
+export function eliminarUno(rows, body) {
+  const id = aEntero(body && typeof body === 'object' ? body.id : undefined)
+  if (id <= 0) return invalido('No se pudo identificar el producto. Cierra la ventana y ábrelo de nuevo.')
+  const i = rows.findIndex((r) => r.id === id)
+  if (i < 0) return { status: 404, body: { status: false, error: NO_EXISTE } }
+  if (id % 7 === 0) return { status: 200, body: { status: false, error: CON_MOVIMIENTOS } }
+  rows.splice(i, 1)
+  return { status: 200, body: { status: true, data: { message: 'Producto eliminado.' } } }
 }

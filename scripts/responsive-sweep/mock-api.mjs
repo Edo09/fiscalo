@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as fx from './fixtures.mjs'
-import { aplicarLote, listarCatalogo, PARAMETROS_NUEVOS, traeParametrosNuevos } from './productos-mock.mjs'
+import { aplicarLote, eliminarUno, listarCatalogo, PARAMETROS_NUEVOS, traeParametrosNuevos } from './productos-mock.mjs'
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -106,6 +106,13 @@ http
       try { cuerpo = JSON.parse((await readBody(req)).toString() || '{}') } catch { cuerpo = {} }
       console.log(req.method, pathname, JSON.stringify(cuerpo))
       const r = aplicarLote(catalogo, req.method, cuerpo)
+      return send(res, r.status, r.body)
+    }
+    if (pathname === '/api/products' && req.method === 'DELETE') {
+      let cuerpo = {}
+      try { cuerpo = JSON.parse((await readBody(req)).toString() || '{}') } catch { cuerpo = {} }
+      console.log('DELETE', pathname, JSON.stringify(cuerpo))
+      const r = eliminarUno(catalogo, cuerpo)
       return send(res, r.status, r.body)
     }
     if (pathname === '/api/products' && req.method === 'GET' && traeParametrosNuevos(u.searchParams)) {

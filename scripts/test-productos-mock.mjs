@@ -6,7 +6,7 @@
 // Uso:
 //   node scripts/test-productos-mock.mjs
 import { productosCatalogo } from './responsive-sweep/fixtures.mjs'
-import { aplicarLote, listarCatalogo } from './responsive-sweep/productos-mock.mjs'
+import { aplicarLote, eliminarUno, listarCatalogo } from './responsive-sweep/productos-mock.mjs'
 
 let fallos = 0
 let total = 0
@@ -96,6 +96,16 @@ console.log('lote')
   const r = aplicarLote(rows, 'DELETE', { ids: [7, 8] })
   igual('eliminar: el 8 se va y el 7 tiene movimientos', [r.status, r.body.data.ok, r.body.data.fallidos.map((f) => f.id), rows.length, rows.some((x) => x.id === 7), rows.some((x) => x.id === 8)], [200, [8], [7], 136, true, false])
   igual('el texto de lo que tiene movimientos', r.body.data.fallidos[0].error, 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.')
+}
+console.log('eliminar de a uno (DELETE /api/products)')
+{
+  const rows = productosCatalogo()
+  const bien = eliminarUno(rows, { id: 8 })
+  igual('el 8 se elimina', [bien.status, bien.body.status, rows.length, rows.some((x) => x.id === 8)], [200, true, 136, false])
+  const movs = eliminarUno(rows, { id: 7 })
+  igual('el 7 tiene movimientos: vuelve con status false y el texto del servidor, y sigue ahí', [movs.status, movs.body.status, movs.body.error, rows.some((x) => x.id === 7)], [200, false, 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.', true])
+  igual('uno que ya no existe (también con el id como texto): 404', [eliminarUno(rows, { id: 999 }).status, eliminarUno(rows, { id: '8' }).status], [404, 404])
+  igual('sin un id válido: 422', [{}, { id: 0 }, { id: 'x' }, null].map((b) => eliminarUno(productosCatalogo(), b).status), [422, 422, 422, 422])
 }
 igual('201 ids: 422', aplicarLote(productosCatalogo(), 'POST', { ids: Array.from({ length: 201 }, (_, i) => i + 1), activo: 1 }).status, 422)
 igual('sin ids o con ids malos: 422', [{}, { ids: [] }, { ids: [0] }, { ids: ['x'] }].map((b) => aplicarLote(productosCatalogo(), 'DELETE', b).status), [422, 422, 422, 422])
