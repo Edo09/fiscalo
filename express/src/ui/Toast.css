@@ -25,9 +25,8 @@
   justify-content: center;
 }
 
-/* Una hoja navy (el marco de la marca) con su hoja de atrás asomando: texto claro y los iconos con los colores de estado del tema oscuro, que sobre el navy dan
-   contraste en los dos temas. 48px como mínimo para que el botón «Deshacer» de dentro cumpla el objetivo táctil. El texto parte palabras largas (un e-NCF) en
-   vez de ensanchar el aviso. */
+/* Una hoja blanca como las demás (contorno y hoja de atrás asomando): texto navy, y los iconos con el color de estado del tema, que da 3:1 sobre la hoja en los dos temas (lo vigila
+   tokens.test.ts). 48px como mínimo para que el botón «Deshacer» de dentro cumpla el objetivo táctil. El texto parte palabras largas (un e-NCF) en vez de ensanchar el aviso. */
 .toast {
   display: flex;
   align-items: center;
@@ -39,23 +38,23 @@
   padding: var(--sp-2) var(--sp-4);
   border: var(--hoja-borde);
   border-radius: var(--r-md);
-  background: var(--frame);
+  background: var(--sheet);
   box-shadow: var(--hoja-sombra);
-  color: var(--on-frame);
+  color: var(--text);
   pointer-events: auto;
   animation: toast-entra var(--mov) ease-out;
 }
 
 .toast--info .icono {
-  color: #2ec4d0;
+  color: var(--accent);
 }
 
 .toast--ok .icono {
-  color: #43c089;
+  color: var(--success);
 }
 
 .toast--error .icono {
-  color: #f17d7d;
+  color: var(--danger);
 }
 
 .toast__texto {
@@ -73,9 +72,9 @@
   margin-right: calc(var(--sp-2) - var(--sp-4));
 }
 
-/* «Deshacer» sobre el navy: el turquesa del logo (el de acento no tiene contraste ahí). */
+/* «Deshacer» sobre la hoja: el acento oscuro (--accent-text, más de 4.5:1 sobre la hoja en los dos temas). */
 .toast .boton--texto {
-  color: #2ec4d0;
+  color: var(--accent-text);
 }
 
 @keyframes toast-entra {

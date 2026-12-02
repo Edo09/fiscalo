@@ -275,6 +275,8 @@ test('contraste 4.5:1 en los dos temas', () => {
     ['--text', '--bg'], ['--text', '--surface'], ['--text-2', '--bg'], ['--text-2', '--surface'], ['--on-accent', '--accent'],
     ['--accent-text', '--accent-soft'], ['--warning-text', '--warning-soft'], ['--success-text', '--success-soft'], ['--danger-text', '--danger-soft'],
     ['--info', '--info-soft'], ['--text-2', '--neutral-soft'],
+    // Lo que se escribe sobre las barras y el aviso emergente, que son la hoja: el icono de la pestaña activa (--accent), «Verificar» y «Deshacer» (--accent-text) y el sello de ambiente (--warning-text).
+    ['--accent', '--sheet'], ['--accent-text', '--sheet'], ['--warning-text', '--sheet'],
     // La marca: el texto de las teclas turquesa, y todo lo que se escribe sobre el marco navy (la cabecera y la barra de abajo).
     ['--on-cta', '--cta'], ['--on-frame', '--frame'], ['--on-frame-2', '--frame'], ['--on-frame-3', '--frame'], ['--cta', '--frame'], ['--point', '--frame'],
     // y sobre su tono más claro (el degradado va de uno a otro).
@@ -295,6 +297,16 @@ test('el borde de los campos y de los chips (--text-3) da 3:1 sobre la hoja y el
     for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
       const relacion = ratio(resolver(tema, '--text-3'), resolver(tema, fondo))
       assert.ok(relacion >= 3, `${nombre}: --text-3 sobre ${fondo} da ${relacion.toFixed(2)}:1`)
+    }
+  }
+})
+
+// WCAG 1.4.11: los iconos de estado del aviso emergente (Toast.css) van sobre la hoja y piden 3:1.
+test('los iconos de estado del aviso (--accent, --success, --danger) dan 3:1 sobre la hoja en los dos temas', () => {
+  for (const token of ['--accent', '--success', '--danger']) {
+    for (const [nombre, tema] of [['claro', claro], ['oscuro', oscuro]] as const) {
+      const relacion = ratio(resolver(tema, token), resolver(tema, '--sheet'))
+      assert.ok(relacion >= 3, `${nombre}: ${token} sobre --sheet da ${relacion.toFixed(2)}:1`)
     }
   }
 })

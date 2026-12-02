@@ -4,13 +4,15 @@
 // ayudas-css.ts) y fijan cada pieza; las guardas del final (sin degradados, sin sombras suaves, sin marco navy) impiden que vuelvan.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { leer, reglaDe, sinComentarios } from './ayudas-css'
+import { analizar, bloquesDe, leer, mapa, reglaDe, sinComentarios } from './ayudas-css'
 
 const cabecera = leer('express/src/ui/Cabecera.css')
 const barra = leer('express/src/shell/BarraInferior.css')
 const selector = leer('express/src/ui/FullScreenPicker.css')
 const facturas = leer('express/src/screens/Facturas.css')
 const base = leer('express/src/styles/base.css')
+const toast = leer('express/src/ui/Toast.css')
+const esqueleto = leer('express/src/ui/Skeleton.css')
 
 const HOVER = '@media (hover: hover) and (pointer: fine)'
 // Lo que era del marco navy y ya no va en una barra blanca: degradados, los tokens del marco, el blanco fijo y los velos blancos sobre el navy.
@@ -67,4 +69,28 @@ test('lo que se escribe en la cabecera se lee sobre blanco: «Verificar», el se
   const ambiente = reglaDe(facturas, '.facturas__ambiente--warn')
   assert.deepEqual([ambiente['border-color'], ambiente.color], ['var(--warning-text)', 'var(--warning-text)'])
   assert.equal(reglaDe(base, '.paso__numero').color, 'var(--text-2)')
+})
+
+// --- Aviso emergente y esqueletos -------------------------------------------------------------------------------------------------
+
+test('el aviso emergente es una hoja blanca, no un campo navy; sus iconos y «Deshacer» usan colores de estado del tema', () => {
+  const regla = reglaDe(toast, '.toast')
+  assert.equal(regla.background, 'var(--sheet)')
+  assert.equal(regla.color, 'var(--text)')
+  assert.equal(regla['box-shadow'], 'var(--hoja-sombra)')
+  assert.equal(reglaDe(toast, '.toast--info .icono').color, 'var(--accent)')
+  assert.equal(reglaDe(toast, '.toast--ok .icono').color, 'var(--success)')
+  assert.equal(reglaDe(toast, '.toast--error .icono').color, 'var(--danger)')
+  assert.equal(reglaDe(toast, '.toast .boton--texto').color, 'var(--accent-text)')
+  // Un color propio quedaría fuera de tokens.test.ts, que mide el contraste de los tokens sobre la hoja.
+  assert.doesNotMatch(sinComentarios(toast), /#[0-9a-f]{3,8}\b|--frame|--on-frame/i)
+})
+
+test('el esqueleto de carga pulsa en opacidad, sin degradado ni capa de brillo', () => {
+  assert.doesNotMatch(sinComentarios(esqueleto), /gradient|::after/)
+  assert.match(reglaDe(esqueleto, '.esqueleto__fila').animation, /^esqueleto-pulso /)
+  const pulso = bloquesDe(analizar(esqueleto), '@keyframes esqueleto-pulso')
+  assert.equal(pulso.length, 1, 'falta @keyframes esqueleto-pulso')
+  // Con movimiento reducido, base.css deja una sola vuelta: tiene que terminar a opacidad plena.
+  assert.deepEqual(pulso[0].hijos.map((paso) => [paso.preludio, mapa(paso).opacity]), [['from', '0.5'], ['to', '1']])
 })
