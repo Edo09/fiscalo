@@ -1,12 +1,27 @@
 // Servicio: catálogo de productos/servicios (/api/products).
-import { getList, getJson, postJson, request, qs } from './http'
-import type { CreateProductInput, ListResult, ProductListParams, ProductRow } from './types'
+import { getList, getJson, postJson, request } from './http'
+import { productListQuery } from './productosQuery'
+import type { CreateProductInput, ListResult, LoteCambios, LoteRespuesta, ProductListParams, ProductRow } from './types'
 
 export function listProducts(params: ProductListParams = {}): Promise<ListResult<ProductRow>> {
-  const query = qs({
-    page: params.page, pageSize: params.pageSize, query: params.query, category_id: params.categoryId,
+  return getList<ProductRow>(`/api/products${productListQuery(params)}`)
+}
+
+/**
+ * Cambia el estado o la categoría de varios productos a la vez (POST /api/products/lote). El servidor escribe solo esas
+ * columnas: nada de PUT, que reescribe la fila entera. Lo que no se pudo vuelve en `fallidos`, con su razón.
+ */
+export function bulkUpdateProducts(ids: number[], cambios: LoteCambios): Promise<LoteRespuesta> {
+  return postJson<LoteRespuesta>('/api/products/lote', { ids, ...cambios })
+}
+
+/** Elimina varios productos a la vez (DELETE /api/products/lote). Los que no se pueden eliminar vuelven en `fallidos`. */
+export function bulkDeleteProducts(ids: number[]): Promise<LoteRespuesta> {
+  return request<LoteRespuesta>('/api/products/lote', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
   })
-  return getList<ProductRow>(`/api/products${query}`)
 }
 
 export function getProduct(id: number | string): Promise<ProductRow> {

@@ -246,6 +246,21 @@ export interface ProductListParams extends ListParams {
    * productos que la mencionan en su propio nombre o descripción).
    */
   categoryId?: number
+  /** `?activo=`: 1 = solo los activos, 0 = solo los inactivos; ausente = todos. */
+  activo?: 0 | 1
+  /** `?tipo=`: bienes y/o servicios (varios valores = cualquiera de ellos). */
+  tipo?: ('bien' | 'servicio')[]
+  /** `?existencia=`: el estado de la existencia, con la misma regla que los sellos de la pantalla (varios = cualquiera). */
+  existencia?: ('agotado' | 'bajo' | 'disponible' | 'sin_control')[]
+  /** `?falta=`: productos a los que les falta el dato (varios = cualquiera de ellos). */
+  falta?: ('sku' | 'categoria' | 'costo')[]
+  /** `?warehouse_id=`: el almacén del producto. */
+  warehouseId?: number
+  /** `?sort=` y `?dir=`: el orden; sin `sort`, el más reciente primero. */
+  sort?: 'nombre' | 'costo' | 'precio' | 'existencia'
+  dir?: 'asc' | 'desc'
+  /** `?lista=`: con `sort=precio`, ordena por el precio de esa lista (1 a 4). */
+  lista?: 1 | 2 | 3 | 4
 }
 
 // ---------------------------------------------------------------------------
@@ -654,6 +669,19 @@ export interface CreateProductInput {
   stock?: number | null
   stock_minimo?: number | null
   activo?: boolean | number
+}
+
+/** Lo que `POST /api/products/lote` cambia en varios productos a la vez: solo estas columnas, nada más. */
+export interface LoteCambios {
+  activo?: 0 | 1
+  /** null = quitarles la categoría. */
+  category_id?: number | null
+}
+
+/** Respuesta de `/api/products/lote` (POST y DELETE): los ids hechos y los que no, cada uno con su razón. */
+export interface LoteRespuesta {
+  ok: number[]
+  fallidos: { id: number; error: string }[]
 }
 
 // ---------------------------------------------------------------------------
