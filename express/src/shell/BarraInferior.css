@@ -2,8 +2,8 @@
    FISCALPOINT EXPRESS — Barra inferior
    56px (--bar-h) más el área segura, fija abajo, en la capa 10 (bajo la acción anclada, los avisos en banda, las hojas y el aviso emergente). Dos mitades de
    igual ancho alrededor del botón central, que sobresale 14px.
-   El marco navy de la marca, igual que la cabecera: el escritorio queda entre los dos. La pestaña activa se marca con la raya turquesa de abajo, el icono
-   turquesa y la letra blanca en negrita (nunca solo con el color); las demás van en azul claro apagado.
+   Blanca con una raya fina arriba, igual que la cabecera: el escritorio queda entre los dos. La pestaña activa se marca con la letra navy en negrita, el icono en el acento y
+   la raya turquesa de abajo (nunca solo con el color); las demás van en el gris azulado del texto secundario.
    ============================================================ */
 
 /* Los márgenes laterales respetan el área segura (la muesca, con el teléfono de lado); abajo, la barra de inicio de iOS. `box-sizing: border-box` (base.css): el
@@ -18,7 +18,8 @@
   align-items: stretch;
   height: calc(var(--bar-h) + var(--safe-b));
   padding: 0 env(safe-area-inset-right, 0px) var(--safe-b) env(safe-area-inset-left, 0px);
-  background: linear-gradient(var(--frame-lift), var(--frame));
+  background: var(--sheet);
+  box-shadow: 0 -1px 0 var(--rule); /* la raya fina de arriba: una sombra sin desenfoque y no un borde, para que el alto no cambie */
   animation: barra-entra var(--mov-rapido) ease-out;
 }
 
@@ -54,7 +55,7 @@
   padding: 0 1px;
   border: 0;
   background: transparent;
-  color: var(--on-frame-3);
+  color: var(--text-2);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -62,9 +63,8 @@
   cursor: pointer;
 }
 
-/* El anillo de foco del teclado se dibuja por dentro: la pestaña llena la barra y por fuera se recortaría. Blanco: sobre el navy el de acento no se ve. */
+/* El anillo de foco del teclado se dibuja por dentro: la pestaña llena la barra y por fuera se recortaría. */
 .barra__tab:focus {
-  outline-color: #ffffff;
   outline-offset: -3px;
 }
 
@@ -87,7 +87,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 4px;
-  border: 2px solid var(--frame);
+  border: 2px solid var(--sheet);
   border-radius: var(--r-full);
   color: var(--on-accent);
   font-size: 11px;
@@ -113,14 +113,15 @@
   white-space: nowrap;
 }
 
-/* Blanco sobre el navy: más de 15:1. La raya, la negrita y el icono turquesa acompañan al color: nunca va solo. La raya va abajo: arriba la taparía la acción anclada de Clientes y Productos. */
+/* Navy sobre blanco: más de 15:1. La negrita, el icono en el acento (el turquesa pleno da 2.4:1 sobre blanco) y la raya turquesa acompañan al color: nunca va solo. La raya va abajo: arriba la
+   taparía la acción anclada de Clientes y Productos. */
 .barra__tab--activa {
-  color: var(--on-frame);
+  color: var(--text);
   font-weight: 700;
 }
 
 .barra__tab--activa .barra__icono {
-  color: var(--cta);
+  color: var(--accent);
 }
 
 .barra__tab--activa::after {
@@ -136,12 +137,12 @@
 }
 
 .barra__tab:active {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-active);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .barra__tab:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--surface-hover);
   }
 }
 
@@ -195,7 +196,7 @@
   right: -4px;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--frame);
+  border: 2px solid var(--sheet);
   border-radius: var(--r-full);
   background: var(--point);
 }

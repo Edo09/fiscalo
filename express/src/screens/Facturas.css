@@ -31,12 +31,12 @@
    quepa en 320px. Dos clases para ganarle a `.boton`, que se carga antes. */
 .facturas__verificar.boton {
   padding: 0 var(--sp-2);
-  color: var(--cta); /* sobre el navy de la cabecera: el turquesa del logo */
+  color: var(--accent-text); /* sobre la barra blanca: el acento oscuro (el turquesa del logo da 2.4:1 sobre blanco) */
   font-size: 14px;
 }
 
-/* La etiqueta del ambiente (solo cuando no es producción), sobre el navy de la cabecera: el dorado del logo (--point) en contorno y en letra, nunca solo color.
-   --point sobre --frame: más de 5:1 en los dos temas. */
+/* La etiqueta del ambiente (solo cuando no es producción), sobre la barra blanca: un sello de un solo color, contorno y letra en --warning-text (6:1 sobre blanco y sobre la hoja oscura),
+   nunca solo color. El dorado del logo (--point) sobre blanco da 2.5:1. */
 .facturas__ambiente {
   flex: none;
   border: 1.5px solid transparent;
@@ -44,8 +44,8 @@
 }
 
 .facturas__ambiente--warn {
-  border-color: var(--point);
-  color: var(--point);
+  border-color: var(--warning-text);
+  color: var(--warning-text);
 }
 
 /* ---- Los tiles: dos columnas iguales ---- */

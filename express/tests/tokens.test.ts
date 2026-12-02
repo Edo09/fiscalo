@@ -8,75 +8,12 @@
 // efectivos y es la que Express tiene que igualar; cuando brand.css está en el árbol (tras unir esta rama con la de la app completa), otra prueba
 // comprueba que la tabla sigue siendo la de la app. Para cambiar un color de la marca: se cambia en la app, en la tabla y en tokens.css.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import test from 'node:test'
+import { analizar, bloquesDe, leer, mapa, unico } from './ayudas-css'
+import type { Mapa } from './ayudas-css'
 
-const leer = (ruta: string): string => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8') // ruta desde fiscalo/
-
-// --- Un lector de CSS: lo justo para estos archivos -------------------------------------------------------------------------------
-// Bloques `preludio { declaraciones }`, anidados (un @media con su :root dentro). Los comentarios no cuentan, y las cadenas y los
-// paréntesis no se parten (un `;` dentro de un `url()` no termina la declaración).
-
-type Bloque = { preludio: string; declaraciones: Array<[string, string]>; hijos: Bloque[] }
-type Mapa = Record<string, string>
-
-const compactar = (texto: string): string => texto.replace(/\s+/g, ' ').trim()
-
-/** Los bloques de primer nivel de `css`; cada uno trae sus declaraciones (propiedad, valor) y los bloques que contiene. */
-function analizar(css: string): Bloque[] {
-  const texto = css.replace(/\/\*[\s\S]*?\*\//g, ' ')
-  const raiz: Bloque = { preludio: '', declaraciones: [], hijos: [] }
-  const abiertos: Bloque[] = [raiz]
-  let inicio = 0
-  let parentesis = 0
-  let comilla = ''
-  const cerrarSentencia = (fin: number): void => {
-    const sentencia = texto.slice(inicio, fin)
-    const dosPuntos = sentencia.indexOf(':')
-    if (dosPuntos > 0) abiertos[abiertos.length - 1].declaraciones.push([compactar(sentencia.slice(0, dosPuntos)), compactar(sentencia.slice(dosPuntos + 1))])
-    inicio = fin + 1
-  }
-  for (let i = 0; i < texto.length; i++) {
-    const letra = texto[i]
-    if (comilla !== '') {
-      if (letra === '\\') i++
-      else if (letra === comilla) comilla = ''
-    } else if (letra === '"' || letra === "'") {
-      comilla = letra
-    } else if (letra === '(') {
-      parentesis++
-    } else if (letra === ')') {
-      parentesis--
-    } else if (parentesis === 0 && letra === '{') {
-      const bloque: Bloque = { preludio: compactar(texto.slice(inicio, i)), declaraciones: [], hijos: [] }
-      abiertos[abiertos.length - 1].hijos.push(bloque)
-      abiertos.push(bloque)
-      inicio = i + 1
-    } else if (parentesis === 0 && (letra === ';' || letra === '}')) {
-      cerrarSentencia(i)
-      if (letra === '}') {
-        assert.ok(abiertos.length > 1, 'CSS con una } de mas')
-        abiertos.pop()
-      }
-    }
-  }
-  assert.equal(abiertos.length, 1, 'CSS con una { sin cerrar')
-  return raiz.hijos
-}
-
-/** Las declaraciones de esos bloques como un solo mapa propiedad -> valor; si una propiedad se repite gana la última, como en la cascada. */
-const mapa = (...bloques: Bloque[]): Mapa => Object.fromEntries(bloques.flatMap((bloque) => bloque.declaraciones))
-
-/** Los bloques de este nivel cuyo selector (o @media) es exactamente `preludio`, en el orden del archivo. */
-const bloquesDe = (nivel: Bloque[], preludio: string): Bloque[] => nivel.filter((bloque) => bloque.preludio === preludio)
-
-/** El único bloque de la lista; si falta o se repite, la prueba falla diciendo cuál. */
-function unico(bloques: Bloque[], nombre: string): Bloque {
-  assert.equal(bloques.length, 1, `${nombre}: tiene que haber exactamente un bloque y hay ${bloques.length}`)
-  return bloques[0]
-}
-
-// --- Contraste (WCAG 2.x) ---------------------------------------------------------------------------------------------------------
+// --- Contraste (WCAG 2.x)---------------------------------------------------------------------------------------------------------
 
 /** Luminancia relativa de un color `#rrggbb`. */
 function luminancia(color: string): number {

@@ -37,14 +37,15 @@
 }
 
 /* La fila de arriba: la X a 8px del borde (su caja de 48px deja el icono casi a la altura del margen de 16px, como la «Volver» de la cabecera), la búsqueda
-   hasta el margen de 16px de la derecha, y el área segura de arriba, que es 0 salvo en un teléfono con muesca. La raya de abajo es una sombra interior. */
+   hasta el margen de 16px de la derecha, y el área segura de arriba, que es 0 salvo en un teléfono con muesca. Blanca, con la misma raya fina de la cabecera (una sombra sin desenfoque). */
 .selector__cabecera {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--sp-2);
   padding: calc(var(--sp-1) + env(safe-area-inset-top, 0px)) var(--gutter) var(--sp-1) var(--sp-2);
-  background: var(--frame);
+  background: var(--sheet);
+  box-shadow: 0 1px 0 var(--rule);
 }
 
 /* El campo de búsqueda mide 48px aquí (el TextField suelto mide 52): la fila de arriba es la barra fija y tiene que ser compacta. El botón de borrar de

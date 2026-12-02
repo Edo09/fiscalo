@@ -5,9 +5,8 @@
    (el «Volver» de la izquierda, el de actualizar de la derecha) deja su icono casi a la altura del margen de 16px.
    ============================================================ */
 
-/* El marco navy de la marca (el de la barra superior de la app completa): sin raya de abajo, porque debajo viene el escritorio. Las dos esquinas de arriba del
-   escritorio salen redondeadas con un cuarto de círculo navy a cada lado (`::after`, colgando de la cabecera: se queda pegada al desplazar). Dentro, los tokens
-   de texto pasan a los de sobre el marco. */
+/* Una barra blanca (la hoja) con una raya fina debajo (--rule), como el header de la landing: sin degradado y sin campo de color. La raya es un `box-shadow` sin desenfoque y no un
+   borde: así la cabecera no suma alto (48px más el área segura) y no mueve nada. Los tokens de texto son los de siempre: sobre blanco, y sobre la hoja oscura, valen tal cual. */
 .cabecera {
   position: sticky;
   top: 0;
@@ -17,26 +16,13 @@
   gap: var(--sp-2);
   min-height: calc(var(--top-h) + env(safe-area-inset-top, 0px));
   padding: env(safe-area-inset-top, 0px) var(--sp-2) 0 var(--gutter);
-  background: linear-gradient(var(--frame-lift), var(--frame));
-  color: var(--on-frame);
+  background: var(--sheet);
+  box-shadow: 0 1px 0 var(--rule);
+  color: var(--text);
 }
 
-.cabecera::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: 14px;
-  background:
-    radial-gradient(circle at 100% 100%, #0000 13.5px, var(--frame) 14px) left top / 14px 14px no-repeat,
-    radial-gradient(circle at 0 100%, #0000 13.5px, var(--frame) 14px) right top / 14px 14px no-repeat;
-  pointer-events: none;
-}
-
-/* Con «Volver», su caja de 48px arranca a 8px del borde: se le quita al margen izquierdo la diferencia con el margen de 16px. */
-/* El botón redondo de 48px de la cabecera: Volver, actualizar (Facturas), salir del asistente (Paso) y cerrar el selector (FullScreenPicker). Icono claro sobre el navy, con
-   un velo blanco al pulsar. Es uno solo porque el presupuesto del CSS es un total y repetirlo en cuatro archivos lo pagaba cuatro veces. */
+/* El botón redondo de 48px de la cabecera: Volver, actualizar (Facturas), salir del asistente (Paso) y cerrar el selector (FullScreenPicker). Icono navy sobre la barra, con
+   el gris de las hojas al pulsar. Es uno solo porque el presupuesto del CSS es un total y repetirlo en cuatro archivos lo pagaba cuatro veces. */
 .cabecera__atras,
 .facturas__refrescar,
 .paso__salir,
@@ -52,7 +38,7 @@
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
-  color: var(--on-frame);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -65,7 +51,7 @@
 .facturas__refrescar:active,
 .paso__salir:active,
 .selector__cerrar:active {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--surface-active);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -73,13 +59,8 @@
   .facturas__refrescar:hover,
   .paso__salir:hover,
   .selector__cerrar:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--surface-hover);
   }
-}
-
-/* Sobre el navy el anillo de foco del acento casi no se ve: blanco, como en la barra superior de la app completa. */
-.cabecera :focus {
-  outline-color: #ffffff;
 }
 
 /* El logo de la marca en las pantallas raíz (Facturas, Clientes, Productos), con la hoja de atrás asomando: el mismo cuadro blanco del Login y de la barra lateral de la app completa. */
@@ -97,7 +78,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: var(--on-frame);
+  color: var(--text);
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 800;

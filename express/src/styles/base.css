@@ -248,7 +248,7 @@ button {
 .paso__numero {
   flex: none;
   padding: 0 var(--sp-2);
-  color: var(--on-frame-2);
+  color: var(--text-2);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
