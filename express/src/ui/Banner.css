@@ -13,6 +13,7 @@
   border-radius: var(--r-md);
   font-size: 14px;
   line-height: 1.45;
+  animation: entra var(--mov-rapido) ease-out backwards;
 }
 
 .banner--info {

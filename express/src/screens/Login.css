@@ -121,6 +121,11 @@
 
 /* Contraseña: el campo y, a su lado, el botón de mostrarla. `align-items: flex-end` los alinea por abajo: el campo no lleva mensaje debajo, así que su
    caja de 52px y el botón de 48 acaban a la misma altura, y los 2px de margen centran el botón en la caja. */
+/* El error de entrar sacude el aviso, y lo repite con cada intento (Login.tsx lo quita y lo vuelve a poner). Sin `backwards`: aparece de una vez y se mueve; con dos clases le gana al fundido de Banner.css. */
+.login__formulario .banner--danger {
+  animation: sacudida 300ms ease-in-out;
+}
+
 .login__clave {
   display: flex;
   align-items: flex-end;

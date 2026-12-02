@@ -125,6 +125,7 @@
 
 .campo__mensaje--error {
   color: var(--danger-text);
+  animation: entra var(--mov-rapido) ease-out backwards;
 }
 
 /* ---- El formulario de cliente (ui/ClienteForm): los campos y los avisos en una columna a 16px (los avisos de la consulta a la DGII se pegan al campo del RNC con el mismo hueco),

@@ -216,3 +216,21 @@ test('Toast.tsx: se dibuja con conSalida, el aviso que se va lleva aria-hidden, 
   assert.match(TOAST_TSX, /vibrar\('error'\)/)
   assert.match(TOAST_TSX, /vibrar\('toque'\)/)
 })
+
+// --- Totales, líneas y errores -------------------------------------------------------------------------------------------------------
+
+test('movimiento: el total del asistente y el contador de una ficha dan un saltito cada vez que cambian', () => {
+  const css = leer('express/src/screens/facturar/PasoProductos.css')
+  assert.equal(reglaDe(css, '.pp-total__monto').animation, 'pop var(--mov) ease-out')
+  assert.equal(reglaDe(css, '.pp-ficha__cant').animation, 'pop var(--mov) ease-out')
+  // La llave es lo que repite la animación: el elemento se remonta cuando cambia su valor.
+  const tsx = leer('express/src/screens/facturar/PasoProductos.tsx')
+  assert.match(tsx, /<span key=\{totales\.total\} className="pp-total__monto">/)
+  assert.match(tsx, /<span key=\{cant\} className="pp-ficha__cant">/)
+})
+
+test('movimiento: un banner y el mensaje de error de un campo aparecen con entra, y el banner de error del login se sacude', () => {
+  assert.equal(reglaDe(leer('express/src/ui/Banner.css'), '.banner').animation, 'entra var(--mov-rapido) ease-out backwards')
+  assert.equal(reglaDe(leer('express/src/ui/TextField.css'), '.campo__mensaje--error').animation, 'entra var(--mov-rapido) ease-out backwards')
+  assert.equal(reglaDe(leer('express/src/screens/Login.css'), '.login__formulario .banner--danger').animation, 'sacudida 300ms ease-in-out')
+})

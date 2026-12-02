@@ -142,7 +142,11 @@ export default function PasoProductos(): JSX.Element {
                 <button type="button" className="pp-ficha" onClick={() => tocar(p)}>
                   <span className="pp-ficha__nombre">{p.nombre}</span>
                   <span className="pp-ficha__precio">{p.precio > 0 ? `${rd(p.precio)} ${SUFIJO_ITBIS[p.indFact]}` : 'Sin precio'}</span>
-                  {cant > 0 && <span className="pp-ficha__cant">En la factura: {cant}</span>}
+                  {cant > 0 && (
+                    <span key={cant} className="pp-ficha__cant">
+                      En la factura: {cant}
+                    </span>
+                  )}
                 </button>
               </li>
             )
@@ -209,7 +213,9 @@ export default function PasoProductos(): JSX.Element {
           <span>
             {lineas.length} {lineas.length === 1 ? 'línea' : 'líneas'}
           </span>
-          <span className="pp-total__monto">Total {rd(totales.total)}</span>
+          <span key={totales.total} className="pp-total__monto">
+            Total {rd(totales.total)}
+          </span>
         </div>
         <Button bloque disabled={razon !== undefined} razon={razon} onClick={() => navegar({ id: 'facturar-revisar' })}>
           Revisar

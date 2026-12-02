@@ -65,6 +65,9 @@
   font-size: 13px;
   font-weight: 700;
   border: 1.5px solid var(--outline);
+  /* Da un saltito cada vez que cambia la cuenta: PasoProductos.tsx lo remonta con una llave (su valor). */
+  transform-origin: left center;
+  animation: pop var(--mov) ease-out;
 }
 
 /* Las líneas de la factura. */
@@ -175,4 +178,7 @@
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  /* Da un saltito cada vez que cambia el total (crece desde la derecha, donde termina la cifra): PasoProductos.tsx lo remonta con una llave, su valor. */
+  transform-origin: right center;
+  animation: pop var(--mov) ease-out;
 }
