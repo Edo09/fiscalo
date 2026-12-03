@@ -5,9 +5,9 @@
 //   node scripts/test-productos-lista.ts
 import { productListQuery } from '../src/api/productosQuery.ts'
 import {
-  FILTROS_INICIALES, alternarSeleccion, chipsDe, contarFiltros, esVistaInicial, esVistaPorReabastecer, estadoCasillaCabecera,
-  idsQueCambian, llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista, respuestaContradice,
-  respuestaVigente, resumenLote, seleccionarPagina, vistaPorReabastecer,
+  FILTROS_INICIALES, alternarSeleccion, chipsDe, conFiltros, conLista, contarFiltros, esVistaInicial, esVistaPorReabastecer,
+  estadoCasillaCabecera, idsQueCambian, llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista,
+  respuestaContradice, respuestaVigente, resumenLote, seleccionarPagina, vistaPorReabastecer,
   type ExistenciaFiltro, type FaltaFiltro, type TipoFiltro, type VistaProductos,
 } from '../src/lib/productosLista.ts'
 
@@ -68,6 +68,16 @@ igual('pagina tras un cambio', [paginaTrasCambio(3, 40, 25), paginaTrasCambio(3,
 igual('alternar', [arr(alternarSeleccion(new Set([1]), 1)), arr(alternarSeleccion(new Set([1]), 2))], [[], [1, 2]])
 igual('seleccionar la pagina', [arr(seleccionarPagina(new Set([9]), [1, 2], true)), arr(seleccionarPagina(new Set([9, 1, 2]), [1, 2], false))], [[1, 2, 9], [9]])
 igual('casilla de la cabecera', [new Set<number>(), new Set([1]), new Set([1, 2, 5])].map((s) => estadoCasillaCabecera(s, [1, 2])), ['ninguna', 'algunas', 'todas'])
+
+console.log('la pagina tras un cambio de la vista')
+const ftipo = { ...FILTROS_INICIALES, tipos: ['bien'] as TipoFiltro[] }
+const en2: VistaProductos = { ...v0, page: 2, pageSize: 10, busqueda: 'gaza', orden: { campo: 'nombre', dir: 'asc' }, lista: 3 }
+igual('aplicar filtros deja la pagina donde esta', conFiltros({ ...v0, page: 2 }, ftipo), { ...v0, page: 2, filtros: ftipo })
+igual('aplicar filtros no toca busqueda, orden, lista ni tamano de pagina', conFiltros(en2, ftipo), { ...en2, filtros: ftipo })
+igual('quitar un chip (filtros sin ese grupo) tambien deja la pagina', conFiltros({ ...v0, filtros: ftipo, page: 3 }, FILTROS_INICIALES).page, 3)
+igual('la lista de precios de una vista que no se ordena por precio: la pagina se queda (las filas son las mismas)', conLista({ ...v0, page: 3 }, 2), { ...v0, page: 3, lista: 2 })
+igual('lo mismo con otro orden', conLista({ ...v0, page: 3, orden: { campo: 'costo', dir: 'desc' } }, 4).page, 3)
+igual('ordenando por precio la lista cambia el orden: vuelve a la pagina 1', conLista({ ...v0, page: 3, orden: { campo: 'precio', dir: 'asc' } }, 2), { ...v0, page: 1, lista: 2, orden: { campo: 'precio', dir: 'asc' } })
 
 console.log('resumen del lote')
 igual('todo bien', resumenLote({ ok: [1, 2, 3], fallidos: [] }, 'eliminar').texto, '3 productos eliminados.')

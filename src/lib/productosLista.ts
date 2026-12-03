@@ -98,6 +98,24 @@ export function esVistaPorReabastecer(f: FiltrosProductos, busqueda: string): bo
     && f.categoryId === null && f.warehouseId === null && mismos(f.existencia, ['agotado', 'bajo'])
 }
 
+/**
+ * La vista con otros filtros (el botón Aplicar del panel, quitar un chip): la página se queda donde está, para no perder el lugar de
+ * quien está en la 2. Si con los filtros nuevos ya no existe, la pantalla se lleva a la última cuando llega la respuesta
+ * (`paginaTrasCambio`). Búsqueda, orden, lista y tamaño de página no se tocan.
+ */
+export function conFiltros(v: VistaProductos, filtros: FiltrosProductos): VistaProductos {
+  return { ...v, filtros }
+}
+
+/**
+ * La vista con otra lista de precios. Sin orden por precio la lista solo cambia la columna que se ve (el pedido al servidor es el
+ * mismo): la página se queda. Ordenando por precio cambia el orden de las filas y, como con cualquier otro orden, se vuelve a la 1.
+ */
+export function conLista(v: VistaProductos, lista: NumeroLista): VistaProductos {
+  return { ...v, lista, page: v.orden?.campo === 'precio' ? 1 : v.page }
+}
+
+
 export interface Chip {
   clave: 'estado' | 'tipo' | 'existencia' | 'falta' | 'categoria' | 'almacen'
   etiqueta: string

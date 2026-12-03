@@ -7,8 +7,9 @@ import { useInventarioEstricto } from '@/features/inventory/useInventarioEstrict
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { NumeroLista } from '@/lib/listasPrecio'
 import {
-  FILTROS_INICIALES, PAGE_SIZES, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaTrasCambio, parametrosDeLista,
-  respuestaContradice, respuestaVigente, vistaPorReabastecer, type CampoOrden, type FiltrosProductos, type VistaProductos,
+  FILTROS_INICIALES, PAGE_SIZES, conFiltros, conLista, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaTrasCambio,
+  parametrosDeLista, respuestaContradice, respuestaVigente, vistaPorReabastecer,
+  type CampoOrden, type FiltrosProductos, type VistaProductos,
 } from '@/lib/productosLista'
 import { ProductFormModal } from './ProductFormModal'
 import { ProductosBarra } from './ProductosBarra'
@@ -42,11 +43,13 @@ export function ProductsView({ nav }: { nav: Nav }) {
   }
   const limpiarSeleccion = () => setSeleccionIds(new Set())
 
-  // Cualquier cambio de lo que se ve (búsqueda, filtros, orden, lista, tamaño de página) vuelve a la página 1:
-  // la que se estaba mirando puede ya no existir. Solo el paginador cambia la página sin más.
+  // Lo que cambia QUÉ se lista o EN QUÉ ORDEN (el orden y el tamaño de página; la búsqueda lo hace aparte, abajo) vuelve a la página 1:
+  // la que se estaba mirando ya no dice nada. Los filtros (también al quitar un chip) y la lista de precios (si no se ordena por precio)
+  // dejan la página donde está: quien está en la 2 y filtra no pierde su lugar, y si con los filtros nuevos esa página ya no existe,
+  // más abajo se pasa a la última. Solo el paginador cambia la página sin más.
   const cambiar = (c: Partial<VistaProductos>) => setVista((v) => ({ ...v, ...c, page: 1 }))
   const irAPagina = (page: number) => setVista((v) => ({ ...v, page }))
-  const aplicarFiltros = (f: FiltrosProductos) => cambiar({ filtros: f })
+  const aplicarFiltros = (f: FiltrosProductos) => setVista((v) => conFiltros(v, f))
   const limpiar = () => {
     setEscrito('')
     cambiar({ filtros: FILTROS_INICIALES, busqueda: '' })
@@ -117,12 +120,12 @@ export function ProductsView({ nav }: { nav: Nav }) {
     if (await acciones.eliminarLote(ids)) setPorEliminar(null)
   }
 
-  // Si el total baja (se eliminó lo último de la última página) y la página ya no existe, se vuelve a la última.
-  useEffect(() => {
-    if (!data) return
-    const hasta = paginaTrasCambio(vista.page, data.total ?? 0, vista.pageSize)
-    if (hasta !== vista.page) setVista((v) => ({ ...v, page: hasta }))
-  }, [data, vista.page, vista.pageSize])
+  // Si la página que se pide ya no existe (con los filtros nuevos quedan menos resultados, o se eliminó lo último de la última página),
+  // se pasa a la última. Se ajusta al pintar y no en un efecto: así la tabla vacía de una página que no existe, un "Sin resultados"
+  // de un instante, no llega a pintarse. Solo se juzga la respuesta de esta consulta (`vigente`), no la de antes que `keepPrevious`
+  // deja a la vista mientras llega la nueva.
+  const paginaVigente = vigente ? paginaTrasCambio(vista.page, vigente.total ?? 0, vista.pageSize) : vista.page
+  if (paginaVigente !== vista.page) setVista((v) => ({ ...v, page: paginaVigente }))
 
   return (
     <div className="page">
@@ -169,7 +172,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
           <span className="toolbar-spacer" />
           <label className="pc-lista">
             Lista de precios
-            <select className="input" value={vista.lista} onChange={(e) => cambiar({ lista: Number(e.target.value) as NumeroLista })}>
+            <select className="input" value={vista.lista} onChange={(e) => setVista((v) => conLista(v, Number(e.target.value) as NumeroLista))}>
               {([1, 2, 3, 4] as const).map((n) => <option key={n} value={n}>{`Precio ${n}`}</option>)}
             </select>
           </label>
