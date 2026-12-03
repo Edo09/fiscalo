@@ -1,7 +1,7 @@
 // Lista de Productos y servicios: lo que no depende de la pantalla. Los filtros y su estado inicial, cómo se
-// convierten en parámetros del API, los chips, el orden por encabezado, el precio de la lista elegida, la selección
-// de filas y el resumen de un lote. Módulo puro y sin imports de valor (solo tipos): `node scripts/test-productos-lista.ts`
-// lo carga sin compilar.
+// convierten en parámetros del API, los chips, el orden por encabezado, el precio de la lista elegida, qué página queda tras
+// cada cambio de la vista (conFiltros, conLista, paginaSegunRespuesta), el texto del subtítulo, la selección de filas y el
+// resumen de un lote. Módulo puro y sin imports de valor (solo tipos): `node scripts/test-productos-lista.ts` lo carga sin compilar.
 import type { LoteRespuesta, ProductCatalogoParams } from '../api/types.ts'
 import type { NumeroLista, OtrosPrecios } from './listasPrecio.ts'
 
@@ -174,6 +174,24 @@ export function llevaSello(estado: string): boolean {
 /** La página que corresponde tras un cambio: nunca más allá de la última (una tabla vacía) ni menos de 1. */
 export function paginaTrasCambio(page: number, total: number, pageSize: number): number {
   return Math.min(Math.max(page, 1), Math.max(1, Math.ceil(total / pageSize)))
+}
+
+/**
+ * Qué hacer con la página que se pide a la luz de la respuesta de ESTA consulta (`undefined` mientras no llega). Si esa página ya
+ * no existe y la respuesta está asentada, se pasa a la última. Mientras la misma consulta se sigue pidiendo (`fetching`: una
+ * respuesta guardada de cuando la página no existía, que se revalida porque el total pudo crecer) no se decide: la página se
+ * queda y `revalidando` pide mostrar la espera, no el vacío de una página que quizá ya existe.
+ */
+export function paginaSegunRespuesta(
+  page: number,
+  pageSize: number,
+  respuesta: { total?: number | null } | undefined,
+  fetching: boolean,
+): { pagina: number; revalidando: boolean } {
+  if (respuesta === undefined) return { pagina: page, revalidando: false }
+  const ultima = paginaTrasCambio(page, respuesta.total ?? 0, pageSize)
+  if (ultima === page) return { pagina: page, revalidando: false }
+  return fetching ? { pagina: page, revalidando: true } : { pagina: ultima, revalidando: false }
 }
 
 export function alternarSeleccion(sel: ReadonlySet<number>, id: number): Set<number> {

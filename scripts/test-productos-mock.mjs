@@ -72,6 +72,8 @@ console.log('paginas y orden')
 const pagina1 = consulta('pageSize=25')
 igual('sin parametros: el mas reciente primero', ids(pagina1).slice(0, 3), [137, 136, 135])
 igual('25 por pagina: 6 paginas y la sexta trae 12', [pagina1.pagination.totalPages, consulta('page=6&pageSize=25').items.length], [6, 12])
+// Lo que la pantalla da por sentado al pasar a la ultima pagina cuando la que pide ya no existe (igual que el API real: el total sale de un COUNT aparte).
+igual('una pagina que no existe: sin filas, pero con el total y las paginas de verdad', ((r) => [r.items.length, r.pagination.total, r.pagination.totalPages, r.pagination.page])(consulta('page=9&pageSize=25')), [0, 137, 6, 9])
 const porPrecio2 = consulta(`sort=precio&dir=desc&lista=2&${TODO}`).items
 const clave = (r) => (r.precio_2 === null || Number(r.precio_2) === 0 ? null : Number(r.precio_2))
 const conClave = porPrecio2.filter((r) => clave(r) !== null)
@@ -83,6 +85,7 @@ igual('precio de la lista 2, de mayor a menor, y al final los que no la tienen',
 igual('empates por id descendente', conClave.every((r, i) => i === 0 || clave(conClave[i - 1]) !== clave(r) || conClave[i - 1].id > r.id), true)
 {
   // La lista 1 trata el precio 0 (o ninguno) como "no tiene precio", igual que las listas 2 a 4: al final en los dos sentidos.
+  // (La columna real `precio` es NOT NULL; el null de la fila 77 cubre la rama defensiva del orden.)
   const rows = productosCatalogo()
   for (const id of [5, 60, 100]) rows.find((r) => r.id === id).precio = '0.00'
   rows.find((r) => r.id === 77).precio = null

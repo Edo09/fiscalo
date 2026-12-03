@@ -5,9 +5,9 @@
 //   node scripts/test-productos-lista.ts
 import { productListQuery } from '../src/api/productosQuery.ts'
 import {
-  FILTROS_INICIALES, alternarSeleccion, chipsDe, conFiltros, conLista, contarFiltros, esVistaInicial, esVistaPorReabastecer,
+  FILTROS_INICIALES, PAGE_SIZES, alternarSeleccion, chipsDe, conFiltros, conLista, contarFiltros, esVistaInicial, esVistaPorReabastecer,
   estadoCasillaCabecera, idsQueCambian, llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista,
-  respuestaContradice, respuestaVigente, resumenLote, seleccionarPagina, subtituloConteo, vistaPorReabastecer,
+  paginaSegunRespuesta, respuestaContradice, respuestaVigente, resumenLote, seleccionarPagina, subtituloConteo, vistaPorReabastecer,
   type ExistenciaFiltro, type FaltaFiltro, type TipoFiltro, type VistaProductos,
 } from '../src/lib/productosLista.ts'
 
@@ -78,6 +78,26 @@ igual('quitar un chip (filtros sin ese grupo) tambien deja la pagina', conFiltro
 igual('la lista de precios de una vista que no se ordena por precio: la pagina se queda (las filas son las mismas)', conLista({ ...v0, page: 3 }, 2), { ...v0, page: 3, lista: 2 })
 igual('lo mismo con otro orden', conLista({ ...v0, page: 3, orden: { campo: 'costo', dir: 'desc' } }, 4).page, 3)
 igual('ordenando por precio la lista cambia el orden: vuelve a la pagina 1', conLista({ ...v0, page: 3, orden: { campo: 'precio', dir: 'asc' } }, 2), { ...v0, page: 1, lista: 2, orden: { campo: 'precio', dir: 'asc' } })
+
+console.log('la pagina que se pide frente a la respuesta de esa consulta')
+igual('sin respuesta todavia no hay nada que juzgar', [paginaSegunRespuesta(3, 25, undefined, false), paginaSegunRespuesta(3, 25, undefined, true)], [{ pagina: 3, revalidando: false }, { pagina: 3, revalidando: false }])
+igual('una pagina que existe se queda, asentada o no', [paginaSegunRespuesta(2, 25, { total: 40 }, false), paginaSegunRespuesta(2, 25, { total: 40 }, true)], [{ pagina: 2, revalidando: false }, { pagina: 2, revalidando: false }])
+igual('una pagina que ya no existe pasa a la ultima cuando la respuesta esta asentada', [paginaSegunRespuesta(3, 25, { total: 40 }, false), paginaSegunRespuesta(6, 25, { total: 125 }, false)], [{ pagina: 2, revalidando: false }, { pagina: 5, revalidando: false }])
+igual('sin ningun resultado, a la 1; un total que no viene cuenta como 0', [paginaSegunRespuesta(2, 25, { total: 0 }, false), paginaSegunRespuesta(2, 25, {}, false), paginaSegunRespuesta(2, 25, { total: null }, false)], [{ pagina: 1, revalidando: false }, { pagina: 1, revalidando: false }, { pagina: 1, revalidando: false }])
+igual('una respuesta guardada que se esta pidiendo de nuevo no decide (el total pudo crecer): la pagina se queda y se espera', paginaSegunRespuesta(6, 25, { total: 125 }, true), { pagina: 6, revalidando: true })
+// paginaTrasCambio se llama al pintar: tiene que converger (nunca sube una pagina que ya es valida ni da una menor que 1, y repetirla no cambia nada).
+{
+  let malas = 0
+  for (const pageSize of PAGE_SIZES) {
+    for (let total = 0; total <= 260; total += 7) {
+      for (let page = -2; page <= 14; page++) {
+        const p = paginaTrasCambio(page, total, pageSize)
+        if (p < 1 || paginaTrasCambio(p, total, pageSize) !== p || (page >= 1 && p > page)) malas++
+      }
+    }
+  }
+  igual('paginaTrasCambio: nunca menos de 1, nunca sube una pagina y es idempotente', malas, 0)
+}
 
 console.log('subtitulo')
 igual('vista inicial: los que se cuentan son los activos', [subtituloConteo(true, 126), subtituloConteo(true, 1), subtituloConteo(true, 0)], ['126 artículos activos', '1 artículo activo', '0 artículos activos'])

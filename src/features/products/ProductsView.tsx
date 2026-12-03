@@ -7,7 +7,7 @@ import { useInventarioEstricto } from '@/features/inventory/useInventarioEstrict
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { NumeroLista } from '@/lib/listasPrecio'
 import {
-  FILTROS_INICIALES, PAGE_SIZES, conFiltros, conLista, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaTrasCambio,
+  FILTROS_INICIALES, PAGE_SIZES, conFiltros, conLista, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaSegunRespuesta,
   parametrosDeLista, respuestaContradice, respuestaVigente, subtituloConteo, vistaPorReabastecer,
   type CampoOrden, type FiltrosProductos, type VistaProductos,
 } from '@/lib/productosLista'
@@ -43,10 +43,10 @@ export function ProductsView({ nav }: { nav: Nav }) {
   }
   const limpiarSeleccion = () => setSeleccionIds(new Set())
 
-  // Lo que cambia QUÉ se lista o EN QUÉ ORDEN (el orden y el tamaño de página; la búsqueda lo hace aparte, abajo) vuelve a la página 1:
-  // la que se estaba mirando ya no dice nada. Los filtros (también al quitar un chip) y la lista de precios (si no se ordena por precio)
-  // dejan la página donde está: quien está en la 2 y filtra no pierde su lugar, y si con los filtros nuevos esa página ya no existe,
-  // más abajo se pasa a la última. Solo el paginador cambia la página sin más.
+  // A la página 1 vuelven el orden, el tamaño de página, la búsqueda (abajo), "Limpiar filtros" del renglón de chips y el enlace "por
+  // reabastecer": la página que se miraba ya no dice nada. La conservan los filtros (aplicar desde el panel, quitar un chip) y la lista
+  // de precios si no se ordena por precio: quien está en la 2 y filtra no pierde su lugar, y si con los filtros nuevos esa página ya no
+  // existe, más abajo se pasa a la última. El paginador mueve la página sin más.
   const cambiar = (c: Partial<VistaProductos>) => setVista((v) => ({ ...v, ...c, page: 1 }))
   const irAPagina = (page: number) => setVista((v) => ({ ...v, page }))
   const aplicarFiltros = (f: FiltrosProductos) => setVista((v) => conFiltros(v, f))
@@ -68,12 +68,14 @@ export function ProductsView({ nav }: { nav: Nav }) {
   // que piden otra cosa. Las dos cuelgan de ['products'], así que guardar un producto refresca ambas.
   const params = parametrosDeLista(vista)
   const claveConsulta = JSON.stringify(params)
+  const inicial = esVistaInicial(vista.filtros) && vista.busqueda === ''
   // La respuesta lleva la clave de la consulta que la pidió: con keepPrevious, mientras llega la nueva queda a la vista la de antes
   // (la tabla no parpadea), y esa no debe juzgarse con los filtros de ahora (la alarma del servidor viejo) ni pintarse como el
-  // vacío de esta vista.
+  // vacío de esta vista. También lleva si esa consulta era la vista inicial: el rótulo del subtítulo sale de la misma respuesta
+  // que su número.
   const { data: respuesta, error, loading, fetching, reload } = useApiQuery(
     ['products', 'catalogo', params],
-    async () => ({ clave: claveConsulta, respuesta: await listProductsCatalogo(params) }),
+    async () => ({ clave: claveConsulta, inicial, respuesta: await listProductsCatalogo(params) }),
     { keepPrevious: true },
   )
   const data = respuesta?.respuesta
@@ -105,14 +107,26 @@ export function ProductsView({ nav }: { nav: Nav }) {
   const seleccion = new Set([...seleccionIds].filter((id) => idsVisibles.has(id)))
   const total = data?.total ?? rows.length
   const totalPages = data?.totalPages ?? null
-  const inicial = esVistaInicial(vista.filtros) && vista.busqueda === ''
+  // El rótulo del subtítulo va con el número que se ve: mientras llega la consulta nueva `data` es la de antes, y su total no es el de la vista de ahora.
+  const inicialMostrado = respuesta?.inicial ?? inicial
   // Un servidor anterior a los filtros los ignora: la pantalla no debe aparentar que está filtrada. Solo se juzga la respuesta de
   // esta consulta (no la de antes, que queda a la vista mientras llega); la del enlace de por reabastecer, que es una sola fila, igual.
   const contradice = vigente ? respuestaContradice(vista.filtros, vigente.items) : false
   const contradiceReabastecer = porReabastecer.data ? respuestaContradice(FILTROS_POR_REABASTECER, porReabastecer.data.items) : false
   const verReabastecer = nReabastecer > 0 && !esVistaPorReabastecer(vista.filtros, vista.busqueda) && !contradice && !contradiceReabastecer
-  // Esperando la respuesta de esta consulta con la de antes vacía: ni el vacío de antes ni el "Sin resultados" de ahora son ciertos.
-  const esperando = vigente === undefined && !error
+
+  // La página que se pide frente a la respuesta de esta consulta (ver paginaSegunRespuesta): si ya no existe (con los filtros nuevos
+  // quedan menos resultados, o se eliminó lo último de la última página) y la respuesta está asentada, se pasa a la última. Se ajusta
+  // al pintar y no en un efecto: así la tabla vacía de una página que no existe, un "Sin resultados" de un instante, no llega a
+  // pintarse. Solo se juzga la respuesta de esta consulta (`vigente`), no la de antes que `keepPrevious` deja a la vista mientras
+  // llega la nueva, ni una guardada que se está pidiendo de nuevo: el pintado que se descarta al ajustar no manda la petición, y esa
+  // respuesta vieja puede decir que la página no existe cuando el total ya creció (por ejemplo tras "Deshacer").
+  const { pagina, revalidando } = paginaSegunRespuesta(vista.page, vista.pageSize, vigente, fetching)
+  if (pagina !== vista.page) setVista((v) => ({ ...v, page: pagina }))
+  // Esperando la respuesta de esta consulta (o la que se revalida de una página que quizá ya existe): con la de antes vacía, ni
+  // ese vacío ni el "Sin resultados" de ahora son ciertos.
+  const esperando = (vigente === undefined || revalidando) && !error
+  const cargando = loading || (esperando && rows.length === 0)
 
   // Los ids de la ventana se eliminaron o no: de cualquier forma la ventana se cierra (el aviso lo da el toast).
   // Si otra acción de la barra seguía en curso (`false`), la ventana se queda.
@@ -120,19 +134,12 @@ export function ProductsView({ nav }: { nav: Nav }) {
     if (await acciones.eliminarLote(ids)) setPorEliminar(null)
   }
 
-  // Si la página que se pide ya no existe (con los filtros nuevos quedan menos resultados, o se eliminó lo último de la última página),
-  // se pasa a la última. Se ajusta al pintar y no en un efecto: así la tabla vacía de una página que no existe, un "Sin resultados"
-  // de un instante, no llega a pintarse. Solo se juzga la respuesta de esta consulta (`vigente`), no la de antes que `keepPrevious`
-  // deja a la vista mientras llega la nueva.
-  const paginaVigente = vigente ? paginaTrasCambio(vista.page, vigente.total ?? 0, vista.pageSize) : vista.page
-  if (paginaVigente !== vista.page) setVista((v) => ({ ...v, page: paginaVigente }))
-
   return (
     <div className="page">
       <PageHead title="Productos y servicios"
         sub={(
           <>
-            {subtituloConteo(inicial, total)}
+            {subtituloConteo(inicialMostrado, total)}
             {verReabastecer && (
               <>
                 {' · '}
@@ -197,7 +204,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
           />
         )}
 
-        {loading || (esperando && rows.length === 0) ? (
+        {cargando ? (
           <LoadingState rows={8} />
         ) : error ? (
           <ErrorState title="No se pudieron cargar los productos" onRetry={reload}>{error}</ErrorState>
@@ -229,7 +236,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
         )}
       </Card>
 
-      {!loading && !error && (rows.length > 0 || vista.page > 1) && (
+      {!cargando && !error && (rows.length > 0 || vista.page > 1) && (
         <Pagination
           page={vista.page}
           totalPages={totalPages}
