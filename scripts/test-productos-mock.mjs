@@ -81,6 +81,23 @@ igual('precio de la lista 2, de mayor a menor, y al final los que no la tienen',
   porPrecio2.length,
 ], [true, true, 137])
 igual('empates por id descendente', conClave.every((r, i) => i === 0 || clave(conClave[i - 1]) !== clave(r) || conClave[i - 1].id > r.id), true)
+{
+  // La lista 1 trata el precio 0 (o ninguno) como "no tiene precio", igual que las listas 2 a 4: al final en los dos sentidos.
+  const rows = productosCatalogo()
+  for (const id of [5, 60, 100]) rows.find((r) => r.id === id).precio = '0.00'
+  rows.find((r) => r.id === 77).precio = null
+  const clave1 = (r) => (r.precio === null || Number(r.precio) === 0 ? null : Number(r.precio))
+  for (const dir of ['asc', 'desc']) {
+    const items = listarCatalogo(rows, new URLSearchParams(`sort=precio&dir=${dir}&${TODO}`), { estricto: false }).items
+    const conPrecio = items.filter((r) => clave1(r) !== null)
+    igual(`precio de la lista 1, ${dir}: en orden, y al final los de precio 0 o sin precio`, [
+      conPrecio.every((r, i) => i === 0 || (dir === 'asc' ? clave1(conPrecio[i - 1]) <= clave1(r) : clave1(conPrecio[i - 1]) >= clave1(r))),
+      items.slice(conPrecio.length).map((r) => r.id),
+      items.length,
+    ], [true, [100, 77, 60, 5], 137])
+    igual(`precio de la lista 1, ${dir}: los empates van por id descendente`, conPrecio.every((r, i) => i === 0 || clave1(conPrecio[i - 1]) !== clave1(r) || conPrecio[i - 1].id > r.id), true)
+  }
+}
 igual('nombre de la A a la Z', ((n) => n.every((x, i) => i === 0 || n[i - 1].localeCompare(x, 'es', { sensitivity: 'base' }) <= 0))(consulta(`sort=nombre&dir=asc&${TODO}`).items.map((r) => r.nombre)), true)
 
 console.log('lote')
@@ -97,7 +114,7 @@ console.log('lote')
   const rows = productosCatalogo()
   const r = aplicarLote(rows, 'DELETE', { ids: [7, 8] })
   igual('eliminar: el 8 se va y el 7 tiene movimientos', [r.status, r.body.data.ok, r.body.data.fallidos.map((f) => f.id), rows.length, rows.some((x) => x.id === 7), rows.some((x) => x.id === 8)], [200, [8], [7], 136, true, false])
-  igual('el texto de lo que tiene movimientos', r.body.data.fallidos[0].error, 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.')
+  igual('el texto de lo que tiene movimientos, dicho para una lista (no el del formulario de un producto)', r.body.data.fallidos[0].error, 'Ya tiene movimientos de inventario (ventas, compras o ajustes), así que no se puede eliminar. Si ya no lo usas, desactívalo.')
 }
 console.log('eliminar de a uno (DELETE /api/products)')
 {

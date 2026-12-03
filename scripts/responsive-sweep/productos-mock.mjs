@@ -29,13 +29,15 @@ function estadoStock(r, estricto) {
 
 const sinSku = (r) => r.sku === null || r.sku === ''
 
-/** La clave de orden de una fila; null = no la tiene (va al final en los dos sentidos). */
+/**
+ * La clave de orden de una fila; null = no la tiene (va al final en los dos sentidos). En el precio, de las cuatro listas, tanto
+ * NULL como 0 quieren decir "esta lista no aplica" (la pantalla los pinta "—"); el costo 0 sí es un valor.
+ */
 function claveDeOrden(r, sort, lista, estricto) {
   if (sort === 'nombre') return r.nombre
   if (sort === 'costo') return Number(r.costo)
   if (sort === 'existencia') return existenciaVista(r, estricto)
-  if (lista === 1) return Number(r.precio)
-  const p = r[`precio_${lista}`]
+  const p = lista === 1 ? r.precio : r[`precio_${lista}`]
   return p === null || Number(p) === 0 ? null : Number(p)
 }
 
@@ -94,6 +96,8 @@ export function listarCatalogo(rows, params, { estricto }) {
 
 const NO_EXISTE = 'Este producto ya no existe; puede que otra persona lo haya eliminado.'
 const CON_MOVIMIENTOS = 'No puedes eliminar este producto porque ya tiene movimientos de inventario (ventas, compras o ajustes). Si ya no lo usas, desactívalo y guarda los cambios.'
+/** Lo mismo, dicho para una lista (el aviso de un lote junto al botón "Desactivar esos"): así lo contesta DELETE /api/products/lote. */
+const CON_MOVIMIENTOS_LOTE = 'Ya tiene movimientos de inventario (ventas, compras o ajustes), así que no se puede eliminar. Si ya no lo usas, desactívalo.'
 const invalido = (error) => ({ status: 422, body: { status: false, error } })
 /** Un entero positivo, como número o como texto de dígitos; 0 si es otra cosa (así lo lee el servidor). */
 const aEntero = (x) => (typeof x === 'number' && Number.isInteger(x) ? x : typeof x === 'string' && /^\d+$/.test(x) ? Number(x) : 0)
@@ -101,7 +105,8 @@ const aEntero = (x) => (typeof x === 'number' && Number.isInteger(x) ? x : typeo
 /**
  * POST /api/products/lote (cambia `activo` y/o `category_id` de varios) y DELETE /api/products/lote (elimina varios).
  * Muta `rows`. Cada id va por su cuenta: lo hecho en `ok` y lo que no, con su razón, en `fallidos`, con 200; un cuerpo
- * inválido, 422. En DELETE, un id múltiplo de 7 "tiene movimientos de inventario" y no se elimina.
+ * inválido, 422. En DELETE, un id múltiplo de 7 "tiene movimientos de inventario" y no se elimina (con el texto de una lista, no el
+ * del formulario de un producto).
  */
 export function aplicarLote(rows, metodo, body) {
   if (metodo !== 'POST' && metodo !== 'DELETE') return { status: 405, body: { status: false, error: 'Usa POST para cambiar o DELETE para eliminar.' } }
@@ -121,7 +126,7 @@ export function aplicarLote(rows, metodo, body) {
     for (const id of ids) {
       const i = rows.findIndex((r) => r.id === id)
       if (i < 0) fallidos.push({ id, error: NO_EXISTE })
-      else if (id % 7 === 0) fallidos.push({ id, error: CON_MOVIMIENTOS })
+      else if (id % 7 === 0) fallidos.push({ id, error: CON_MOVIMIENTOS_LOTE })
       else {
         rows.splice(i, 1)
         ok.push(id)
