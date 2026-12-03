@@ -7,7 +7,7 @@ import { productListQuery } from '../src/api/productosQuery.ts'
 import {
   FILTROS_INICIALES, alternarSeleccion, chipsDe, conFiltros, conLista, contarFiltros, esVistaInicial, esVistaPorReabastecer,
   estadoCasillaCabecera, idsQueCambian, llevaSello, ordenSiguiente, paginaTrasCambio, parametrosDeLista, precioDeLista,
-  respuestaContradice, respuestaVigente, resumenLote, seleccionarPagina, vistaPorReabastecer,
+  respuestaContradice, respuestaVigente, resumenLote, seleccionarPagina, subtituloConteo, vistaPorReabastecer,
   type ExistenciaFiltro, type FaltaFiltro, type TipoFiltro, type VistaProductos,
 } from '../src/lib/productosLista.ts'
 
@@ -78,6 +78,10 @@ igual('quitar un chip (filtros sin ese grupo) tambien deja la pagina', conFiltro
 igual('la lista de precios de una vista que no se ordena por precio: la pagina se queda (las filas son las mismas)', conLista({ ...v0, page: 3 }, 2), { ...v0, page: 3, lista: 2 })
 igual('lo mismo con otro orden', conLista({ ...v0, page: 3, orden: { campo: 'costo', dir: 'desc' } }, 4).page, 3)
 igual('ordenando por precio la lista cambia el orden: vuelve a la pagina 1', conLista({ ...v0, page: 3, orden: { campo: 'precio', dir: 'asc' } }, 2), { ...v0, page: 1, lista: 2, orden: { campo: 'precio', dir: 'asc' } })
+
+console.log('subtitulo')
+igual('vista inicial: los que se cuentan son los activos', [subtituloConteo(true, 126), subtituloConteo(true, 1), subtituloConteo(true, 0)], ['126 artículos activos', '1 artículo activo', '0 artículos activos'])
+igual('con filtros o busqueda: resultados', [subtituloConteo(false, 14), subtituloConteo(false, 1), subtituloConteo(false, 0)], ['14 resultados', '1 resultado', '0 resultados'])
 
 console.log('resumen del lote')
 igual('todo bien', resumenLote({ ok: [1, 2, 3], fallidos: [] }, 'eliminar').texto, '3 productos eliminados.')

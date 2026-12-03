@@ -8,7 +8,7 @@ import { useApiQuery } from '@/hooks/useApiQuery'
 import type { NumeroLista } from '@/lib/listasPrecio'
 import {
   FILTROS_INICIALES, PAGE_SIZES, conFiltros, conLista, esVistaInicial, esVistaPorReabastecer, ordenSiguiente, paginaTrasCambio,
-  parametrosDeLista, respuestaContradice, respuestaVigente, vistaPorReabastecer,
+  parametrosDeLista, respuestaContradice, respuestaVigente, subtituloConteo, vistaPorReabastecer,
   type CampoOrden, type FiltrosProductos, type VistaProductos,
 } from '@/lib/productosLista'
 import { ProductFormModal } from './ProductFormModal'
@@ -132,9 +132,7 @@ export function ProductsView({ nav }: { nav: Nav }) {
       <PageHead title="Productos y servicios"
         sub={(
           <>
-            {inicial
-              ? `${total} ${total === 1 ? 'artículo' : 'artículos'} en el catálogo`
-              : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
+            {subtituloConteo(inicial, total)}
             {verReabastecer && (
               <>
                 {' · '}

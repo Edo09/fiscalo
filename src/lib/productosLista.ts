@@ -115,6 +115,11 @@ export function conLista(v: VistaProductos, lista: NumeroLista): VistaProductos 
   return { ...v, lista, page: v.orden?.campo === 'precio' ? 1 : v.page }
 }
 
+/** El conteo del subtítulo: en la vista inicial (solo activos, sin búsqueda) son los artículos activos; con filtros o búsqueda, los resultados. */
+export function subtituloConteo(inicial: boolean, total: number): string {
+  const uno = total === 1
+  return inicial ? `${total} ${uno ? 'artículo activo' : 'artículos activos'}` : `${total} ${uno ? 'resultado' : 'resultados'}`
+}
 
 export interface Chip {
   clave: 'estado' | 'tipo' | 'existencia' | 'falta' | 'categoria' | 'almacen'
