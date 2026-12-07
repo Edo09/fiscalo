@@ -11,6 +11,7 @@
 // Si la vista en pantalla tiene algo sin guardar (hooks/useAvisoSalida), el
 // cambio de vista se detiene hasta que el usuario confirme (`salidaPendiente`).
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import {
   mismoDestino, payloadAlVolver,
   type Nav, type NavOptions, type NavPayload, type ViewId,
@@ -154,8 +155,11 @@ export function useHistoryNav({ inicial, sinPayload, onCambio }: Opciones): {
         let guardado = false
         try {
           guardado = guardar !== null && guardar()
-        } catch {
-          // Un borrador que no se pudo guardar no deja el diálogo abierto ni saca a la persona: se queda con lo escrito.
+        } catch (e) {
+          // Un fallo inesperado del guardado no deja el diálogo abierto ni saca a la persona: se queda con lo escrito. Con
+          // false la propia función ya explicó el motivo; con una excepción nadie lo hizo, y sin esto el botón parecería muerto.
+          console.error('[borradores] falló el guardado al salir', e)
+          toast.error('No se pudo guardar el borrador.')
         }
         if (guardado) {
           descartarSinGuardar()
