@@ -243,6 +243,12 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
   const [precioDe, setPrecioDe] = useState<Producto | null>(null)
   /** Id de la línea libre que se está convirtiendo en producto del catálogo. */
   const [nuevoProdLinea, setNuevoProdLinea] = useState<number | null>(null)
+  /**
+   * Alta de un producto desde el selector («Nuevo producto»). Mientras está abierta, el selector se oculta en vez de
+   * apilarse: con dos diálogos a la vez, un Escape los cerraría a los dos (cada Modal escucha el teclado por su cuenta).
+   * `prodPicker` y la búsqueda se conservan, así que al cancelar el selector vuelve tal como estaba.
+   */
+  const [nuevoProdSelector, setNuevoProdSelector] = useState(false)
   // Se resuelve contra el estado actual en vez de guardar una copia: si la línea
   // se borra con el modal abierto, esto queda en undefined y el modal se cierra
   // solo, sin quedar apuntando a algo que ya no existe.
@@ -414,7 +420,8 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
   }
 
   const addLinea = (p: Producto, precio: number = p.precio) => {
-    setLineas([...lineas, {
+    // En forma de función: «Nuevo producto» llega aquí después de esperar al API, y las líneas pudieron cambiar mientras.
+    setLineas((ls) => [...ls, {
       id: Date.now(), prodId: p.id, nombre: p.nombre, descripcion: '', cant: 1,
       // El producto define el indicador y la unidad por defecto; el precio, la lista elegida.
       precio, desc: descuentoCliente, indFact: indFactFromItbis(p.itbis),
@@ -1291,14 +1298,20 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
           }}
         />
       )}
-      {prodPicker && (
+      {prodPicker && !nuevoProdSelector && (
         <Modal title="Agregar producto o servicio" icon="package" onClose={() => { setProdPicker(false); setProdQuery(''); setPrecioDe(null) }}>
           {!precioDe && (
-            <div className="search-input mb-md" style={{ width: '100%' }}>
-              <Icon name="search" />
-              <input placeholder="Buscar por nombre, SKU o categoría…" value={prodQuery} onChange={(e) => setProdQuery(e.target.value)} autoFocus />
-              {productos.fetching && !productos.loading && <Icon name="loader" className="spin" />}
-            </div>
+            <>
+              <div className="search-input mb-md" style={{ width: '100%' }}>
+                <Icon name="search" />
+                <input placeholder="Buscar por nombre, SKU o categoría…" value={prodQuery} onChange={(e) => setProdQuery(e.target.value)} autoFocus />
+                {productos.fetching && !productos.loading && <Icon name="loader" className="spin" />}
+              </div>
+              {/* Arriba de la lista y siempre a la vista, también cuando la búsqueda no encuentra nada: ahí es cuando más falta hace. */}
+              <button type="button" className="fx-add fx-add--bloque" onClick={() => setNuevoProdSelector(true)}>
+                <Icon name="plus" size={14} />Nuevo producto
+              </button>
+            </>
           )}
           {precioDe ? (
             <ElegirPrecio producto={precioDe} onElegir={(precio) => addLinea(precioDe, precio)} onVolver={() => setPrecioDe(null)} />
@@ -1344,6 +1357,17 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
             </div>
           )}
         </Modal>
+      )}
+      {nuevoProdSelector && (
+        <ProductFormModal
+          product={null}
+          // Lo que ya escribió en el buscador no se vuelve a teclear. Pasar `initial` (aunque la búsqueda esté vacía)
+          // también quita «Guardar y nuevo»: aquí el producto se agrega a la factura al guardar y el diálogo se cierra.
+          initial={{ nombre: prodQuery.trim() }}
+          onClose={() => setNuevoProdSelector(false)}
+          // Igual que tocar el producto en la lista: con varias listas de precio, el selector vuelve a preguntar cuál.
+          onSaved={(creado) => { if (creado) elegirProducto(creado) }}
+        />
       )}
     </div>
   )

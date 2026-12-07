@@ -577,6 +577,15 @@
 
 .fx-add-row .fx-add { margin-top: 0; }
 
+/* El mismo botón, a lo ancho: «Nuevo producto» sobre la lista del selector de productos. */
+.fx-add--bloque {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
 /* Ficha de producto dentro del selector. */
 .fx-prod {
   display: flex;
