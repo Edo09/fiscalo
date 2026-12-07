@@ -21,3 +21,11 @@
 
 /* Una línea tenue dentro de un diálogo (la del aviso de salida o la del cliente al eliminar): secundaria, no un segundo mensaje. */
 .bd-nota { margin-top: 8px; color: var(--text-2); }
+
+/* La barra de acciones (.fx-bar) que lleva «Guardar borrador»: el botón la ensancha y la barra nunca partía líneas por encima de
+   720 px, así que con la barra lateral a la vista (de ~720 a ~990 px en la factura e-CF) el botón principal se salía de la barra y
+   de la ventana. Con el botón puesto, los botones bajan debajo del total si no caben lado a lado, y la fila se parte si ni sola
+   cabe. A propósito solo en las barras que lo llevan: las demás se quedan idénticas. Todo formulario que pinte el botón le pone
+   la clase bd-guardar. */
+.fx-bar:has(.bd-guardar) { flex-wrap: wrap; }
+.fx-bar:has(.bd-guardar) > .row { flex-wrap: wrap; }

@@ -681,11 +681,6 @@
   margin: var(--fx-bar-mt) auto 0;
   max-width: 880px;
   display: flex;
-  /* Si el total y los botones no caben lado a lado, los botones bajan debajo del
-     total en vez de salirse de la barra (la factura e-CF, con "Guardar borrador",
-     lo necesita por debajo de ~990 px con la barra lateral a la vista). En un
-     teléfono ya van apilados: ver "Angosto". */
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -709,10 +704,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
-
-/* Los botones pasan a otra línea en vez de salirse de la barra o de la pantalla,
-   también cuando ni solos caben (p. ej. con el motivo del botón en gris al lado). */
-.fx-bar > .row { flex-wrap: wrap; }
 
 /* Botón dividido: la acción de todos los días a un clic y sus variantes en el
    menú pegado a ella. Las dos mitades comparten borde y las separa una línea. */
@@ -776,6 +767,8 @@
 
   .fx-gutter { opacity: 1; justify-self: end; }
   .fx-bar { flex-direction: column; align-items: stretch; }
+  /* Los botones de la barra pasan a otra línea en vez de salirse de la pantalla. */
+  .fx-bar > .row { flex-wrap: wrap; }
 
   /* Factura simple: en un teléfono las acciones no caben lado a lado. Cada una
      va en su renglón y la principal queda abajo, a mano del pulgar. */
