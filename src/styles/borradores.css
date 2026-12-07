@@ -1,0 +1,23 @@
+/* Borradores locales (src/features/borradores): lo que styles.css no trae. Todo con las variables del tema (claro y oscuro). */
+
+/* La franja sobre un formulario abierto desde un borrador: delgada y neutra, como una tarjeta de una línea. */
+.bd-banner {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--grid-gap-sm); padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
+  font-size: 12.5px; color: var(--text-2);
+}
+/* La línea del borrador: etiqueta, cuándo se guardó y el botón de eliminar. En un teléfono el botón baja a su propia línea. */
+.bd-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bd-texto { flex: 1 1 180px; min-width: 0; }
+.bd-linea .btn { margin-left: auto; }
+/* Avisos del formulario: ícono y texto en --info sobre el fondo de la franja (--surface); da más de 5:1 en claro y en oscuro. */
+.bd-aviso { display: flex; align-items: flex-start; gap: 8px; color: var(--info); }
+.bd-aviso .lucide { flex-shrink: 0; margin-top: 2px; }
+
+/* Fila de un borrador en un listado: un fondo apenas distinto al de los documentos, y el clic abre el borrador. Con el
+   hover propio (más específico que los .tbl tbody tr:hover globales) para que no dependa del orden en que carguen las hojas. */
+.tbl tbody tr.bd-fila { background: var(--surface-2); cursor: pointer; }
+.tbl tbody tr.bd-fila:hover { background: var(--surface-hover); }
+
+/* Una línea tenue dentro de un diálogo (la del aviso de salida o la del cliente al eliminar): secundaria, no un segundo mensaje. */
+.bd-nota { margin-top: 8px; color: var(--text-2); }
