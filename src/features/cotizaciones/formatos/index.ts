@@ -22,8 +22,10 @@
 // "Agregar un formato para un tenant nuevo".
 import type { ComponentType } from 'react'
 import { getBranding } from '@/api'
+import type { BorradorAbierto } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { Nav } from '@/config/navigation'
+import type { ContenidoCotizacion } from '@/lib/borradores'
 import { CotizacionFormView } from '../CotizacionFormView'
 import { EstandarCotizacionForm } from './estandar/EstandarCotizacionForm'
 import { FerreteriaCotizacionForm } from './ferreteria/FerreteriaCotizacionForm'
@@ -33,8 +35,12 @@ export { esFormato, formatoDeFila, type FormatoId } from './formatoId'
 
 export interface CotizacionFormatoUI {
   id: FormatoId
-  /** Formulario de alta y edición. `cotizacionId` null = cotización nueva. */
-  Form: ComponentType<{ nav: Nav; cotizacionId: number | null }>
+  /**
+   * Formulario de alta y edición. `cotizacionId` null = cotización nueva. `borradorGuardado` es el borrador guardado en este
+   * equipo desde el que se abrió una nueva (features/borradores): llega con el contenido de cualquier formato y cada
+   * formulario toma solo el suyo.
+   */
+  Form: ComponentType<{ nav: Nav; cotizacionId: number | null; borradorGuardado?: BorradorAbierto<ContenidoCotizacion> | null }>
 }
 
 export const FORMATOS: Record<FormatoId, CotizacionFormatoUI> = {

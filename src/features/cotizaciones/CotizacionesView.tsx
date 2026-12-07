@@ -4,8 +4,11 @@ import {
 } from '@/components/ui'
 import { listCotizaciones, formatApiDate } from '@/api'
 import type { CotizacionRow } from '@/api'
+import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
-import type { Nav } from '@/config/navigation'
+import { etiquetaGuardado, kindDeCotizacion, mostrarBorradores } from '@/lib/borradores'
+import { borradorRef, type Nav } from '@/config/navigation'
 import { useCotizacionFormato, type FormatoId } from './formatos'
 import { AccionesCotizacion } from './AccionesCotizacion'
 import { usePermisosCotizacion } from './permisosCotizacion'
@@ -42,6 +45,19 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
   const hasNext = total != null ? page * PAGE_SIZE < total : rows.length === PAGE_SIZE
   const submitSearch = () => { setQuery(input.trim()); setPage(1) }
 
+  // Los borradores guardados en este equipo van arriba, solo en la primera página y sin búsqueda, y son los del formato de la
+  // empresa (un cubo por formato: los de otro no se mezclan). No son cotizaciones: no entran en el subtítulo ni en el pie de
+  // página (`total` sigue siendo lo que cuenta el servidor). Esta lista no tiene más filtro que la búsqueda y arranca sin ella
+  // (page 1, input y query vacíos): ningún valor inicial que descontar. Sin saber el formato (cargando, o branding falló y las
+  // columnas son las de Gratex por omisión) no se sabe de cuál cubo leer: no se muestran.
+  const kind = kindDeCotizacion(columnas)
+  const borradores = useBorradoresDe(kind)
+  const { pedirEliminar, modalEliminar } = useEliminarBorrador(kind)
+  const verBorradores = formatoTenant.error == null && !formatoTenant.cargando && borradores.length > 0 && mostrarBorradores({
+    pagina: page,
+    hayFiltro: input.trim() !== '' || query !== '',
+  })
+
   return (
     <div className="page page-wide">
       <PageHead title="Cotizaciones" sub={total != null ? `${total} cotizaciones registradas` : 'Propuestas para tus clientes'}
@@ -68,7 +84,7 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
           <LoadingState rows={6} />
         ) : error ? (
           <ErrorState title="No se pudieron cargar las cotizaciones" onRetry={reload}>{error}</ErrorState>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !verBorradores ? (
           <EmptyState icon="file-plus" title="No hay cotizaciones"
             action={<Btn variant="primary" icon="plus" onClick={() => abrir(null)}>Nueva cotización</Btn>}>
             {query ? `Sin resultados para "${query}".` : 'Crea tu primera cotización para enviarla a un cliente.'}
@@ -91,6 +107,31 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
                 </tr>
               </thead>
               <tbody>
+                {/* Borradores de este equipo, primero. Mismas celdas que una fila (y las mismas clases de plegado): el clic abre
+                    el borrador, y la papelera lo elimina con confirmación sin abrirlo. */}
+                {verBorradores && borradores.map((b) => (
+                  <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('cotizacion-nueva', borradorRef(kind, b.id))}>
+                    <td><CeldaNumeroBorrador /></td>
+                    <td>
+                      <div className="row gap-sm">
+                        <Avatar name={b.cliente || '—'} size={28} />
+                        <span className={'cell-main' + (b.cliente ? '' : ' muted')} title={b.cliente ?? undefined}>{b.cliente ?? 'Sin cliente'}</span>
+                      </div>
+                    </td>
+                    {columnas === 'gratex' && <td className="text-sm muted pl-1">—</td>}
+                    <td className="muted text-sm pl-2">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="row gap-sm" style={{ justifyContent: 'flex-end' }}>
+                        <Btn
+                          variant="ghost" size="sm" icon="trash-2"
+                          onClick={() => pedirEliminar(b)}
+                          aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
                 {rows.map((c) => (
                   <tr key={c.id} onClick={() => abrir(c)}>
                     <td><span className="mono text-sm fw6">{c.code || `#${c.id}`}</span></td>
@@ -123,6 +164,8 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      {/* A nivel de página, fuera de la tabla: un clic en el diálogo no debe llegar a la fila (que abre el borrador). */}
+      {modalEliminar}
     </div>
   )
 }

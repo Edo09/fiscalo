@@ -7,17 +7,21 @@ import {
   getCotizacion, getClient, getBranding, getEmisor, listProducts, mapClientRow, mapProductRow,
 } from '@/api'
 import type { CotizacionItemInput } from '@/api'
+import { BorradorBanner } from '@/features/borradores/BorradorBanner'
+import { useBorrador, type BorradorAbierto } from '@/features/borradores/useBorradores'
 import { ClientCombobox } from '@/features/clients/ClientCombobox'
 import { NewClientModal } from '@/features/clients/NewClientModal'
 import { problemaCantidad } from '@/components/unidadesMedida'
 import { r2, redondear } from '@/features/invoices/montosLinea'
 import { presentDocument } from '@/lib/file'
 import { ahoraLocal } from '@/lib/date'
+import type { ContenidoCotizacion, ContenidoGratex } from '@/lib/borradores'
 import { aNumero } from '@/lib/format'
 import { eleccionDePrecio, precioParaMostrar } from '@/lib/listasPrecio'
 import { ElegirPrecio } from '@/features/products/ElegirPrecio'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
+import { useAvisoSalida } from '@/hooks/useAvisoSalida'
 import { useSession } from '@/stores/auth'
 import type { Nav } from '@/config/navigation'
 import type { Cliente, Producto } from '@/types/domain'
@@ -40,6 +44,8 @@ interface Linea {
 }
 
 const LINEA_VACIA = (): Linea => ({ id: Date.now() + Math.random(), description: '', quantity: 1, amount: 0 })
+/** Una fila a la que no se le escribió nada (la que agrega «Descripción»): no cuenta como contenido de un borrador. */
+const lineaEnBlanco = (l: Linea) => l.description.trim() === '' && l.amount === 0
 
 // La cotización se convierte en e-CF: la cantidad admite los mismos 2 decimales
 // que CantidadItem, para que convertirla no la cambie. No lleva unidad, así que
@@ -50,18 +56,32 @@ const cantDe = (l: Linea) => redondear(l.quantity, 2)
 const precioDe = (l: Linea) => redondear(l.amount, 4)
 const importeDe = (l: Linea) => r2(cantDe(l) * precioDe(l))
 
-export function CotizacionFormView({ nav, cotizacionId = null }: {
+export function CotizacionFormView({ nav, cotizacionId = null, borradorGuardado = null }: {
   nav: Nav
   /** null => nueva; un id => se carga y se edita. */
   cotizacionId?: number | null
+  /**
+   * El borrador guardado en este equipo (features/borradores) desde el que se abrió una cotización NUEVA; null = en blanco.
+   * Llega con el contenido de cualquier formato (ver CotizacionFormatoUI.Form): aquí solo vale el de Gratex.
+   */
+  borradorGuardado?: BorradorAbierto<ContenidoCotizacion> | null
 }) {
   const queryClient = useQueryClient()
   const { user } = useSession()
   const editing = cotizacionId != null
 
-  const [cliente, setCliente] = useState<Cliente | null>(null)
-  const [lineas, setLineas] = useState<Linea[]>([])
-  const [enviarCorreo, setEnviarCorreo] = useState(false)
+  // Lo guardado en el borrador de origen, si es de este formato (null en una cotización en blanco o al editar). Solo alimenta
+  // los valores iniciales de abajo, que tienen que quedar completos en el PRIMER render: useBorrador toma de ese render la
+  // firma de «lo guardado», y un borrador sin tocar sale limpio (sin aviso al salir) solo si el formulario ya nace tal como estaba.
+  const abierto: BorradorAbierto<ContenidoGratex> | null =
+    borradorGuardado != null && borradorGuardado.contenido.formato === 'gratex'
+      ? { ...borradorGuardado, contenido: borradorGuardado.contenido }
+      : null
+
+  const [cliente, setCliente] = useState<Cliente | null>(() => abierto?.contenido.cliente ?? null)
+  // Las líneas de un borrador traen ids 1..n (al leerlo, ver lib/borradores.ts); las que se agreguen después usan Date.now().
+  const [lineas, setLineas] = useState<Linea[]>(() => abierto?.contenido.lineas ?? [])
+  const [enviarCorreo, setEnviarCorreo] = useState(() => abierto?.contenido.enviarCorreo ?? false)
   const [codigo, setCodigo] = useState<string>('')
   const [nuevoCliente, setNuevoCliente] = useState(false)
   const [prodPicker, setProdPicker] = useState(false)
@@ -178,6 +198,32 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
   // Suma de importes redondeados por línea, como los guarda el backend.
   const total = useMemo(() => r2(lineas.reduce((a, l) => a + importeDe(l), 0)), [lineas])
 
+  // --- Salir sin guardar y borrador local ---
+  // Una cotización nueva avisa al salir en cuanto tiene un cliente o una línea con descripción, y sin guardar (esta pantalla
+  // nunca avisó antes); editar una guardada sigue como siempre, sin aviso.
+  const hayAlgoEscrito = cliente != null || lineas.some((l) => l.description.trim() !== '')
+  // El borrador local de esta cotización (features/borradores): solo se guarda si la persona lo pide, y crearla lo quita (ver
+  // guardar). Solo una cotización NUEVA lo ofrece; al editar también se llama al hook (no hay hooks condicionales) pero nada
+  // lo ata ni lo guarda. Se guarda lo escrito sin las filas en blanco que agrega «Descripción»: una fila vacía nunca hace
+  // sucio a un borrador.
+  const borr = useBorrador({
+    kind: 'cotizacion_gratex',
+    contenido: { formato: 'gratex', cliente, enviarCorreo, lineas: lineas.filter((l) => !lineaEnBlanco(l)) },
+    resumen: { cliente: cliente?.nombre ?? null, total, etiqueta: null },
+    abierto,
+  })
+  const salida = useAvisoSalida(
+    !editing && hayAlgoEscrito && borr.sucio,
+    'Esta cotización no se ha guardado: no tiene código y no aparecerá en el listado. Si sales ahora, se pierde.',
+    // Mientras se guarda o se borra no se pregunta: la navegación espera.
+    guardando || borrando,
+    // Con algo escrito, el diálogo de salida ofrece dejarlo como borrador (no mientras se guarda).
+    !editing && hayAlgoEscrito && !guardando ? borr.guardar : null,
+  )
+  const tituloGuardar = !hayAlgoEscrito
+    ? 'Escribe un cliente o una línea para guardar el borrador.'
+    : !borr.sucio ? 'El borrador está al día.' : undefined
+
   /** Valida y arma el cuerpo que espera el API. null => hay un error en pantalla. */
   const construir = () => {
     setErrorCliente(null)
@@ -236,10 +282,15 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
         toast.success(`Cotización ${codigo} actualizada.`)
       } else {
         const res = await createCotizacion(payload)
+        // La cotización ya existe: su borrador (si la persona lo guardó) ya no hace falta. Una creación que falla salta al
+        // catch de abajo y lo conserva.
+        borr.alCrearDocumento()
         toast.success(`Cotización ${res.code} creada.`)
       }
       if (enviarCorreo) toast.info('Se solicitó el envío por correo al cliente.')
       void queryClient.invalidateQueries({ queryKey: ['cotizaciones'] })
+      // Ya está guardada: sin esto el aviso de salida detendría la navegación que sigue.
+      salida.liberar()
       nav('cotizaciones', null, { replace: true })
     } catch (e) {
       setErrorForm(e instanceof ApiError ? e.message : 'No se pudo guardar la cotización.')
@@ -273,6 +324,7 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
       await deleteCotizacion(cotizacionId)
       void queryClient.invalidateQueries({ queryKey: ['cotizaciones'] })
       toast.success(`Cotización ${codigo} eliminada.`)
+      salida.liberar()
       nav('cotizaciones', null, { replace: true })
     } catch (e) {
       setErrorForm(e instanceof ApiError ? e.message : 'No se pudo eliminar la cotización.')
@@ -300,6 +352,12 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
           </Btn>
         ) : null}
       </div>
+
+      {/* Borrador guardado en este equipo: dice cuándo se guardó y deja eliminarlo. Eliminado, ya no hay nada que perder. */}
+      <BorradorBanner
+        borr={borr}
+        onEliminado={() => { salida.liberar(); nav('cotizaciones', null, { replace: true }) }}
+      />
 
       <article className="fx-sheet fx-sheet--ancha">
         {/* --- Emisor + identificación del documento --- */}
@@ -490,6 +548,16 @@ export function CotizacionFormView({ nav, cotizacionId = null }: {
           <Btn variant="secondary" icon="eye" onClick={() => void vistaPrevia()} disabled={previewing}>
             {previewing ? 'Generando…' : 'Vista previa'}
           </Btn>
+          {/* Solo en una cotización nueva: editar una guardada no se deja como borrador. La clase bd-guardar es la que deja
+              partir en líneas esta barra cuando el botón la ensancha (ver styles/borradores.css). */}
+          {!editing && (
+            <Btn
+              variant="secondary" icon="save" className="bd-guardar" onClick={() => void borr.guardar()}
+              disabled={!hayAlgoEscrito || !borr.sucio || guardando} title={tituloGuardar}
+            >
+              Guardar borrador
+            </Btn>
+          )}
           <Btn variant="primary" icon="save" onClick={() => void guardar()} disabled={guardando}>
             {guardando ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear cotización'}
           </Btn>

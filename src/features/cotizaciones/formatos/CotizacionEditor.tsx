@@ -2,8 +2,10 @@ import { useRef, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Btn, Card, EmptyState, ErrorState, LoadingState, PageHead } from '@/components/ui'
 import { getCotizacion } from '@/api'
+import { BorradorAbrir } from '@/features/borradores/BorradorAbrir'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import type { Nav } from '@/config/navigation'
+import { kindDeCotizacion } from '@/lib/borradores'
 import { FORMATOS, formatoDeFila, useCotizacionFormato, type FormatoId } from './index'
 
 /* FISCALO — Editor de cotizaciones: elige el formulario del formato.
@@ -14,10 +16,17 @@ import { FORMATOS, formatoDeFila, useCotizacionFormato, type FormatoId } from '.
    otro al llegar el dato perdería lo que el usuario ya escribió. Por lo mismo,
    una vez elegido, el formulario se queda aunque un refresco posterior falle o
    traiga otra cosa (si el formato del tenant cambió, el backend responde 409
-   al guardar y el formulario pide recargar). */
-export function CotizacionEditor({ nav, cotizacionId }: { nav: Nav; cotizacionId: number | null }) {
+   al guardar y el formulario pide recargar).
+
+   Un borrador guardado en este equipo (`borradorId`, de una cotización nueva) se abre en el formulario del formato de la
+   empresa: el de otro formato no está en el cubo de este (ver BorradorAbrir: "ya no existe"). */
+export function CotizacionEditor({ nav, cotizacionId, borradorId = null }: {
+  nav: Nav
+  cotizacionId: number | null
+  borradorId?: string | null
+}) {
   return cotizacionId == null
-    ? <EditorNueva nav={nav} />
+    ? <EditorNueva nav={nav} borradorId={borradorId} />
     : <EditorExistente nav={nav} cotizacionId={cotizacionId} />
 }
 
@@ -31,7 +40,7 @@ function Marco({ nav, children }: { nav: Nav; children: ReactNode }) {
   )
 }
 
-function EditorNueva({ nav }: { nav: Nav }) {
+function EditorNueva({ nav, borradorId }: { nav: Nav; borradorId: string | null }) {
   const queryClient = useQueryClient()
   const { formato, cargando, error } = useCotizacionFormato()
   // Primera decisión, y la única (ver arriba).
@@ -40,6 +49,13 @@ function EditorNueva({ nav }: { nav: Nav }) {
 
   if (elegido.current != null) {
     const { Form } = FORMATOS[elegido.current]
+    if (borradorId != null) {
+      return (
+        <BorradorAbrir key={borradorId} kind={kindDeCotizacion(elegido.current)} id={borradorId} nav={nav} listado="cotizaciones">
+          {(abierto) => <Form nav={nav} cotizacionId={null} borradorGuardado={abierto} />}
+        </BorradorAbrir>
+      )
+    }
     return <Form nav={nav} cotizacionId={null} />
   }
   if (cargando) return <Marco nav={nav}><LoadingState rows={6} /></Marco>

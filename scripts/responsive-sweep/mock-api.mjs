@@ -1,6 +1,6 @@
 // API falsa de fiscalo, SOLO para medir la interfaz con el barrido (nunca toca produccion).
 // Uso: node scripts/responsive-sweep/mock-api.mjs [--port=8795] [--vacio] [--api-vieja] [--out=<carpeta>]
-//        [--lento=<ms>] [--falla] [--incierto] [--estricto]
+//        [--lento=<ms>] [--falla] [--incierto] [--estricto] [--formato=<gratex|estandar|ferreteria>]
 //   --vacio  listas sin filas, como una empresa nueva
 //   --api-vieja  los productos se portan como en un API anterior a los filtros nuevos: ignoran activo, tipo, existencia, falta,
 //                warehouse_id, sort, dir y lista, y /api/products/lote no existe (sirve para ver el aviso de la lista)
@@ -11,6 +11,9 @@
 //   --incierto    POST /api/facturas responde el 502 de una emisión sin confirmar con la DGII: la factura 9002 (E320000000902)
 //                 quedó guardada y sin veredicto (ENVIO_INCIERTO)
 //   --estricto    GET /api/branding trae inventario_estricto: true (la empresa bloquea las ventas sin existencia)
+//   --formato=<gratex|estandar|ferreteria>  el formato de cotizacion de la empresa: GET /api/branding lo trae en cotizacion_formato y
+//                 toda cotizacion que sirve el mock se guardo con el (su fila dice `formato`, y de ella salen las acciones de Facturar).
+//                 Sin la bandera no hay campo ni formato en las filas: Gratex, como siempre
 //   --out    donde se guardan los resultados (por defecto <carpeta temporal>/fiscalo-sweep, o SWEEP_OUT)
 // Ademas guarda los resultados del barrido: POST /api/__sweep/save?name=<ruta relativa> -> <out>/<ruta>
 import http from 'node:http'
@@ -31,6 +34,13 @@ const vacio = Boolean(args.vacio)
 const apiVieja = Boolean(args['api-vieja'])
 const incierto = Boolean(args.incierto)
 const estricto = Boolean(args.estricto)
+// El formato de cotizacion de la empresa (ver --formato). null = sin bandera: Gratex.
+const FORMATOS_COTIZACION = ['gratex', 'estandar', 'ferreteria']
+const formato = args.formato === undefined ? null : String(args.formato)
+if (formato !== null && !FORMATOS_COTIZACION.includes(formato)) {
+  console.error(`--formato debe ser uno de: ${FORMATOS_COTIZACION.join(', ')}`)
+  process.exit(1)
+}
 // Las altas de documentos: --lento las demora y --falla las rechaza, igual en todas (ver filtrarCreacion).
 const CREACIONES = ['/api/facturas', '/api/facturas-simples', '/api/cotizaciones', '/api/conduces']
 const lentoMs = typeof args.lento === 'string' ? Math.max(0, Number(args.lento) || 0) : 0
@@ -103,11 +113,20 @@ async function pos(req, res, pathname, u) {
   return ok({})
 }
 
+// Las cotizaciones del mock: con --formato todas se guardaron con ese formato (la fila lo dice), y llevan su renglon, como las del
+// listado real: de ahi parten Facturar y el editor. Una sola por id (GET /api/cotizaciones?id=) es la misma fila.
+const cotizacionesMock = () =>
+  fx.cotizaciones().map((c) => ({
+    ...c,
+    ...(formato ? { formato } : {}),
+    items: [{ id: c.id, description: c.description, quantity: '1.00', amount: c.total, subtotal: c.total }],
+  }))
+
 const listas = {
   '/api/clients': fx.clients, '/api/products': fx.products, '/api/categories': fx.categories, '/api/warehouses': fx.warehouses,
   '/api/facturas': fx.facturas, '/api/facturas-simples': fx.facturasSimples, '/api/gastos': fx.gastos, '/api/users': fx.users,
   '/api/roles': fx.roles, '/api/proveedores': fx.proveedores, '/api/audit-logs': fx.auditLogs, '/api/ncf/rangos': fx.ncfRangos,
-  '/api/inventario/ajustes': fx.ajustes, '/api/cotizaciones': fx.cotizaciones, '/api/ecf/recepcion': fx.ecfRecibidos,
+  '/api/inventario/ajustes': fx.ajustes, '/api/cotizaciones': cotizacionesMock, '/api/ecf/recepcion': fx.ecfRecibidos,
 }
 
 http
@@ -178,6 +197,13 @@ http
       return send(res, 200, { status: true, data: { id: 9101, no_factura: 'FS-9101' } })
     }
 
+    // Crear una cotizacion: el generico de abajo responde {}, y sin id ni codigo el formulario no puede decir cual creo (Gratex lee
+    // `code`; Ferreteria y Estandar, `numero` y `total`). Igual que arriba, --lento y --falla ya pasaron por filtrarCreacion.
+    if (req.method === 'POST' && pathname === '/api/cotizaciones') {
+      console.log(req.method, pathname)
+      return send(res, 200, { status: true, data: { id: 9201, code: 'COT-009201', numero: 9201, total: 1180 } })
+    }
+
     if (req.method !== 'GET') {
       console.log(req.method, pathname)
       return send(res, 200, { status: true, data: {} })
@@ -186,7 +212,15 @@ http
     if (pathname === '/api/emisor')
       return send(res, 200, { status: true, data: { rnc: '131880681', razon_social: 'EMPRESA DEMO SRL', nombre_comercial: 'Empresa Demo' } })
     if (pathname === '/api/branding') {
-      return send(res, 200, { status: true, pos_enabled: true, data: { pos_enabled: true, ...(estricto ? { inventario_estricto: true } : {}) } })
+      return send(res, 200, {
+        status: true, pos_enabled: true,
+        data: { pos_enabled: true, ...(estricto ? { inventario_estricto: true } : {}), ...(formato ? { cotizacion_formato: formato } : {}) },
+      })
+    }
+    // Una cotizacion por id: el backend responde [fila] (con su renglon), o [] si no existe. Sin id sigue el listado generico.
+    if (pathname === '/api/cotizaciones' && u.searchParams.has('id')) {
+      const fila = vacio ? undefined : cotizacionesMock().find((c) => String(c.id) === u.searchParams.get('id'))
+      return send(res, 200, { status: true, data: fila ? [fila] : [] })
     }
 
     if (pathname === '/api/facturas/stats') return send(res, 200, { status: true, data: vacio ? { secuencias: [] } : fx.stats() })

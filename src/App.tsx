@@ -232,9 +232,19 @@ function AppShell() {
       // El editor elige el formulario del formato (Gratex, Ferretería…). Con
       // key: pasar de una cotización a otra, o a una nueva, monta un editor
       // limpio en vez de heredar las líneas y el aviso de salida del anterior.
+      // Un borrador guardado en este equipo (de cualquier formato de cotización) se abre en el editor, que lo lee una sola vez
+      // en el formulario del formato de la empresa, con su propia key (claveBorrador).
       case 'cotizacion-nueva': {
         const id = isCotizacionRef(payload) ? payload.id : null
-        return <CotizacionEditor key={id ?? 'nueva'} nav={nav} cotizacionId={id} />
+        const borrador = isBorradorRef(payload) && payload.tipo.startsWith('cotizacion_') ? payload : null
+        return (
+          <CotizacionEditor
+            key={borrador != null ? claveBorrador(borrador) : (id ?? 'nueva')}
+            nav={nav}
+            cotizacionId={id}
+            borradorId={borrador?.id ?? null}
+          />
+        )
       }
       // Solo Ferretería: la vista espera al formato, y App saca de aquí a otro (debeSalirDeVista).
       case 'conduces': return <ConducesView nav={nav} />
