@@ -298,6 +298,38 @@ console.log('Almacén que falla o está roto (RF1)')
     && sinLanzar(() => guardarBorrador(null, S, 'conduce', entrada(null, CONDUCE, R1, 1)))
     && sinLanzar(() => guardarBorrador(cuota.almacen, null, 'conduce', entrada(null, CONDUCE, R1, 1))))
 
+  // Contenido que JSON no puede serializar (un formulario no debería armarlo, pero guardar tampoco lanza con él): falla con
+  // `grande` (la causa realista es "Invalid string length"), no escribe nada y deja intacta la versión que ya estaba guardada.
+  const circular: ContenidoConduce = { ...CONDUCE }
+  Object.assign(circular, { yo: circular })
+  const noSerializables: [string, ContenidoConduce][] = [
+    ['una referencia circular', circular],
+    ['un BigInt', { ...CONDUCE, clienteLibre: BigInt(1) as unknown as string }],
+    ['un toJSON que lanza (RangeError: Invalid string length)', {
+      ...CONDUCE, clienteLibre: { toJSON: () => { throw new RangeError('Invalid string length') } } as unknown as string,
+    }],
+  ]
+  for (const [nombre, contenido] of noSerializables) {
+    const clave = claveAlmacen(S, 'conduce')
+    const nuevo = fakeAlmacen()
+    const salidaNuevo: ResultadoGuardar<ContenidoConduce>[] = []
+    const sinErrorNuevo = sinLanzar(() => salidaNuevo.push(guardarBorrador(nuevo.almacen, S, 'conduce', entrada(null, contenido, R1, 1))))
+    const rNuevo = salidaNuevo[0]
+    chk(`borrador nuevo con ${nombre}: guardar no lanza, dice grande y no escribe nada`,
+      sinErrorNuevo && rNuevo !== undefined && !rNuevo.ok && rNuevo.motivo === 'grande' && nuevo.llamadas.set === 0 && nuevo.m.size === 0)
+
+    const previo = fakeAlmacen()
+    guardarBorrador(previo.almacen, S, 'conduce', entrada('previo', CONDUCE, R1, 1))
+    const antes = previo.m.get(clave)
+    previo.llamadas.set = 0
+    const salidaPrevio: ResultadoGuardar<ContenidoConduce>[] = []
+    const sinErrorPrevio = sinLanzar(() => salidaPrevio.push(guardarBorrador(previo.almacen, S, 'conduce', entrada('previo', contenido, R1, 2))))
+    const rPrevio = salidaPrevio[0]
+    chk(`actualizar con ${nombre}: no lanza, dice grande, no escribe y la versión anterior sigue intacta`,
+      sinErrorPrevio && rPrevio !== undefined && !rPrevio.ok && rPrevio.motivo === 'grande' && previo.llamadas.set === 0
+      && previo.m.get(clave) === antes && listarBorradores(previo.almacen, S, 'conduce').length === 1)
+  }
+
   // getItem que lanza: se lee como vacío, y guardar no escribe encima de lo que no se pudo leer.
   const sinLectura = fakeAlmacen({ getLanza: new Error('SecurityError') })
   chk('getItem lanza: listarBorradores devuelve [] y leerBorrador null, sin lanzar',

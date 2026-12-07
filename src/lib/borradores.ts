@@ -494,10 +494,10 @@ function motivoDeEscritura(err: unknown): MotivoFallo {
 
 /**
  * Guarda un borrador, nuevo (`id` null o vacío; un id que no está en el cubo también cuenta como nuevo y se respeta) o en su
- * sitio (`id` de uno que ya está). Las comprobaciones van en este orden: sin almacén o sesión → bloqueado; más de MAX_BYTES →
- * grande; uno nuevo con el cubo en MAX_BORRADORES → limite; setItem que lanza → lleno (cuota) o bloqueado. Si el almacén ni
- * se deja leer también es bloqueado y no se escribe (no se sabe qué había). Reescribe el cubo solo con lo legible: lo
- * ilegible se purga. Nunca lanza.
+ * sitio (`id` de uno que ya está). Las comprobaciones van en este orden: sin almacén o sesión → bloqueado; más de MAX_BYTES, o
+ * un contenido que JSON no puede serializar (circular, BigInt, toJSON que lanza) → grande; uno nuevo con el cubo en
+ * MAX_BORRADORES → limite; setItem que lanza → lleno (cuota) o bloqueado. Si el almacén ni se deja leer también es bloqueado
+ * y no se escribe (no se sabe qué había). Reescribe el cubo solo con lo legible: lo ilegible se purga. Nunca lanza.
  */
 export function guardarBorrador<K extends BorradorKind>(
   almacen: Almacen | null, sesion: string | null, kind: K, e: EntradaBorrador<ContenidoDe<K>>,
@@ -512,7 +512,14 @@ export function guardarBorrador<K extends BorradorKind>(
     etiqueta: e.resumen.etiqueta,
     contenido: e.contenido,
   }
-  if (bytesUtf8(JSON.stringify(borrador)) > MAX_BYTES) return { ok: false, motivo: 'grande' }
+  let json: string
+  try {
+    json = JSON.stringify(borrador)
+  } catch {
+    // Referencia circular, BigInt, un toJSON que lanza o un texto tan enorme que JSON da "Invalid string length": no se puede guardar.
+    return { ok: false, motivo: 'grande' }
+  }
+  if (bytesUtf8(json) > MAX_BYTES) return { ok: false, motivo: 'grande' }
 
   const clave = claveAlmacen(sesion, kind)
   const previos = leerCubo(almacen, clave, kind)
