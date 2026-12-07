@@ -15,7 +15,9 @@ import {
   mismoDestino, payloadAlVolver,
   type Nav, type NavOptions, type NavPayload, type ViewId,
 } from '@/config/navigation'
-import { descartarSinGuardar, guardandoAhora, haySinGuardar, mensajeSinGuardar } from './useAvisoSalida'
+import {
+  descartarSinGuardar, guardandoAhora, guardarComoBorrador, haySinGuardar, mensajeSinGuardar,
+} from './useAvisoSalida'
 
 interface EntradaVista {
   fiscalo: 'vista'
@@ -66,6 +68,11 @@ export interface SalidaPendiente {
   salir: () => void
   /** Seguir en la vista (y deshacer lo que el navegador ya movió, si fue atrás). */
   quedarse: () => void
+  /**
+   * Dejar lo escrito como borrador y salir; si no se pudo guardar, se queda. null si el formulario en pantalla no ofrece
+   * guardarse así (ver el cuarto parámetro de useAvisoSalida): el diálogo no muestra la tercera opción.
+   */
+  guardarBorrador: (() => void) | null
 }
 
 export function useHistoryNav({ inicial, sinPayload, onCambio }: Opciones): {
@@ -131,6 +138,33 @@ export function useHistoryNav({ inicial, sinPayload, onCambio }: Opciones): {
         if (pendiente.current !== dialogo) return
         cerrarSalida()
         acciones.quedarse()
+      },
+      // Solo si el formulario registró cómo guardarse (borrador local). Qué función corre se decide al hacer clic, no
+      // ahora: el formulario registra una nueva en cada render y la vigente es la que lee lo que hay escrito.
+      guardarBorrador: guardarComoBorrador() === null ? null : () => {
+        if (pendiente.current !== dialogo) return
+        // Igual que salir: si se empezó a guardar de verdad con el diálogo abierto, es quedarse.
+        if (guardandoAhora()) {
+          cerrarSalida()
+          acciones.quedarse()
+          return
+        }
+        // Null: el formulario ya no tiene nada sin guardar (se vació, o se guardó); no hay qué dejar, se queda.
+        const guardar = guardarComoBorrador()
+        let guardado = false
+        try {
+          guardado = guardar !== null && guardar()
+        } catch {
+          // Un borrador que no se pudo guardar no deja el diálogo abierto ni saca a la persona: se queda con lo escrito.
+        }
+        if (guardado) {
+          descartarSinGuardar()
+          cerrarSalida()
+          acciones.salir()
+        } else {
+          cerrarSalida()
+          acciones.quedarse()
+        }
       },
     }
     pendiente.current = dialogo

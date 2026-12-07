@@ -15,6 +15,8 @@ interface Registro {
   ocupado: boolean
   /** Ya no hay nada que perder aunque `activo` siga en true (se guardó o se descartó). */
   liberado: boolean
+  /** Guardar lo escrito como borrador (ver el parámetro de useAvisoSalida); null = el formulario no lo ofrece. */
+  guardarBorrador: (() => boolean) | null
 }
 
 let registro: Registro | null = null
@@ -36,6 +38,15 @@ export function guardandoAhora(): boolean {
 /** Qué se perdería, para el diálogo de confirmación. */
 export function mensajeSinGuardar(): string {
   return registro?.mensaje ?? ''
+}
+
+/**
+ * La acción "dejar como borrador" que registró el formulario en pantalla, solo mientras hay algo sin guardar; si no, null
+ * (el diálogo de salida no ofrece la tercera opción, o la que ofrecía ya no vale). Pedirla en cada uso y no guardarla: el
+ * formulario registra una función nueva en cada render, y la vigente es la que lee lo que hay escrito ahora.
+ */
+export function guardarComoBorrador(): (() => boolean) | null {
+  return registro != null && haySinGuardar() ? registro.guardarBorrador : null
 }
 
 /**
@@ -67,18 +78,27 @@ const alDescargar = (e: BeforeUnloadEvent) => {
  * @param activo  La vista tiene algo que se perdería al salir.
  * @param mensaje Qué se pierde, dicho para el diálogo.
  * @param ocupado Hay un guardado en curso (ver guardandoAhora).
+ * @param guardarBorrador Guarda lo escrito como borrador en este equipo: true = quedó guardado, false = no se pudo (la
+ *   propia función ya le dijo a la persona por qué). Con ella el diálogo de salida ofrece "Dejar como borrador"; sin ella
+ *   (null) ofrece solo salir o seguir editando.
  * @returns `liberar()`: llamarlo justo antes de salir tras guardar. El estado de
  *   React se aplica en el siguiente render, y el nav() que sigue al guardado
  *   todavía vería `activo` en true.
  */
-export function useAvisoSalida(activo: boolean, mensaje: string, ocupado = false): { liberar: () => void } {
-  const propio = useRef<Registro>({ activo, mensaje, ocupado, liberado: false })
+export function useAvisoSalida(
+  activo: boolean,
+  mensaje: string,
+  ocupado = false,
+  guardarBorrador: (() => boolean) | null = null,
+): { liberar: () => void } {
+  const propio = useRef<Registro>({ activo, mensaje, ocupado, liberado: false, guardarBorrador })
 
   // Se actualiza tras cada render, igual que las refs de useHistoryNav.
   useEffect(() => {
     propio.current.activo = activo
     propio.current.mensaje = mensaje
     propio.current.ocupado = ocupado
+    propio.current.guardarBorrador = guardarBorrador
   })
 
   useEffect(() => {

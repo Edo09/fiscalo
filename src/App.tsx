@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
-import { Btn, Modal } from '@/components/ui'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Navbar } from '@/components/layout/Navbar'
 import { SearchPalette } from '@/components/layout/SearchPalette'
@@ -44,6 +43,7 @@ import { AuditLogView } from '@/features/audit/AuditLogView'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { NotificationsView } from '@/features/notifications/NotificationsView'
 import { LoginView } from '@/features/auth/LoginView'
+import { SalidaSinGuardarModal } from '@/features/borradores/SalidaSinGuardarModal'
 import { useSession, getToken, setSession } from '@/stores/auth'
 import { me } from '@/api/auth'
 import { useHistoryNav } from '@/hooks/useHistoryNav'
@@ -299,22 +299,7 @@ function AppShell() {
       {search && <SearchPalette nav={nav} formato={formato} posActivo={posActivo} onClose={() => setSearch(false)} />}
       {/* key: cada pregunta es un Modal nuevo. El Modal fija su Escape al montar,
           y uno reciclado cerraría con las acciones del diálogo anterior. */}
-      {salidaPendiente && (
-        <Modal
-          key={salidaPendiente.id}
-          title="¿Salir sin guardar?"
-          icon="alert-triangle"
-          onClose={salidaPendiente.quedarse}
-          footer={
-            <>
-              <Btn variant="danger" onClick={salidaPendiente.salir}>Salir sin guardar</Btn>
-              <Btn variant="primary" onClick={salidaPendiente.quedarse} autoFocus>Seguir editando</Btn>
-            </>
-          }
-        >
-          <p className="text-sm">{salidaPendiente.mensaje}</p>
-        </Modal>
-      )}
+      {salidaPendiente && <SalidaSinGuardarModal key={salidaPendiente.id} salida={salidaPendiente} />}
       <Toaster theme={theme} position="top-right" richColors closeButton />
     </div>
   )
