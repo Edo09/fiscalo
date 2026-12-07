@@ -7,11 +7,14 @@ import {
 } from '@/components/ui'
 import { ApiError, listFacturasSimples, deleteFacturaSimple, getFacturaSimplePdf } from '@/api'
 import type { FacturaSimpleRow, FormatoImpresion } from '@/api'
+import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
+import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
 import { presentDocument } from '@/lib/file'
 import { useAnchoTirilla } from '@/stores/impresora'
 import { imprimirRecibo } from './imprimirRecibo'
-import type { Nav } from '@/config/navigation'
+import { borradorRef, type Nav } from '@/config/navigation'
 
 const PAGE_SIZES = [10, 25, 50]
 const SEARCH_DEBOUNCE_MS = 350
@@ -59,6 +62,16 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
   const totalPages = data?.totalPages ?? null
   const searching = fetching && !loading
   const sumaPagina = rows.reduce((c, f) => c + Number(f.total ?? 0), 0)
+
+  // Los borradores guardados en este equipo van arriba, solo en la primera página y sin búsqueda. No son facturas: no entran
+  // en el subtítulo, la paginación ni el total de la página (sumaPagina sigue sumando solo lo que trae el servidor). Esta lista
+  // no tiene más filtro que la búsqueda y arranca sin ella (page 1, input y query vacíos): ningún valor inicial que descontar.
+  const borradores = useBorradoresDe('factura_simple')
+  const { pedirEliminar, modalEliminar } = useEliminarBorrador('factura_simple')
+  const verBorradores = borradores.length > 0 && mostrarBorradores({
+    pagina: page,
+    hayFiltro: input.trim() !== '' || query !== '',
+  })
 
   const changePageSize = (n: number) => { setPageSize(n); setPage(1) }
 
@@ -157,7 +170,7 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
           <LoadingState rows={7} />
         ) : error ? (
           <ErrorState title="No se pudieron cargar las facturas simples" onRetry={reload}>{error}</ErrorState>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !verBorradores ? (
           <EmptyState
             icon="file"
             title="No hay facturas simples"
@@ -180,6 +193,25 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                 </tr>
               </thead>
               <tbody>
+                {/* Borradores de este equipo, primero. Mismas celdas que una fila (y las mismas clases de plegado): el clic
+                    abre el borrador, y la papelera lo elimina con confirmación sin abrirlo. */}
+                {verBorradores && borradores.map((b) => (
+                  <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('factura-simple-nueva', borradorRef('factura_simple', b.id))}>
+                    <td><CeldaNumeroBorrador /></td>
+                    <td><span className={'cell-main' + (b.cliente ? '' : ' muted')} title={b.cliente ?? undefined}>{b.cliente ?? 'Sin cliente'}</span></td>
+                    <td className="muted text-sm pl-1">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="row gap-xs">
+                        <Btn
+                          variant="ghost" size="sm" icon="trash-2"
+                          onClick={() => pedirEliminar(b)}
+                          aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
                 {rows.map((f) => {
                   // La venta de respaldo del POS no se edita ni se elimina (el API responde 409):
                   // se puede ver e imprimir, nada más.
@@ -226,19 +258,22 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                   )
                 })}
               </tbody>
-              <tfoot>
-                {/* Una celda por columna que se pliega (la etiqueta abarca Número y Cliente): ver TblWrap. */}
-                <tr style={{ background: 'var(--surface-2)' }}>
-                  <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>
-                    Total en esta página ({rows.length})
-                  </td>
-                  <td className="pl-1"></td>
-                  <td className="num fw6" style={{ padding: '11px 14px' }}>
-                    <Money value={sumaPagina} cur={false} />
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
+              {/* Sin facturas (solo borradores) no hay total de página que mostrar. */}
+              {rows.length > 0 && (
+                <tfoot>
+                  {/* Una celda por columna que se pliega (la etiqueta abarca Número y Cliente): ver TblWrap. */}
+                  <tr style={{ background: 'var(--surface-2)' }}>
+                    <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>
+                      Total en esta página ({rows.length})
+                    </td>
+                    <td className="pl-1"></td>
+                    <td className="num fw6" style={{ padding: '11px 14px' }}>
+                      <Money value={sumaPagina} cur={false} />
+                    </td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </TblWrap>
         )}
@@ -277,6 +312,9 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
           </p>
         </Modal>
       )}
+
+      {/* A nivel de página, fuera de la tabla: un clic en el diálogo no debe llegar a la fila (que abre el borrador). */}
+      {modalEliminar}
     </div>
   )
 }

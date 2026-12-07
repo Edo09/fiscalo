@@ -7,6 +7,8 @@ import {
   listProducts, mapClientRow, mapProductRow, previewFacturaSimple, previewReciboFacturaSimple, updateFacturaSimple,
 } from '@/api'
 import type { DocBase64, FacturaSimpleInput, FacturaSimpleItemInput, FormatoImpresion, ReciboDatos } from '@/api'
+import { BorradorBanner } from '@/features/borradores/BorradorBanner'
+import { useBorrador, type BorradorAbierto } from '@/features/borradores/useBorradores'
 import { ClientCombobox } from '@/features/clients/ClientCombobox'
 import { NewClientModal } from '@/features/clients/NewClientModal'
 import { NombreClienteLibre } from '@/features/clients/NombreClienteLibre'
@@ -19,6 +21,7 @@ import { useInventarioEstricto } from '@/features/inventory/useInventarioEstrict
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
 import { useAvisoSalida } from '@/hooks/useAvisoSalida'
+import { fechaAlReabrir, type ContenidoSimple } from '@/lib/borradores'
 import { presentDocument, printDocument } from '@/lib/file'
 import { hoyLocal } from '@/lib/date'
 import { aNumero, fmtCantidad } from '@/lib/format'
@@ -143,14 +146,26 @@ const claveMetodo = (m: string) => (esMetodoCredito(m) ? m : 'contado')
    queda donde va a imprimirse. Estilos en styles/factura-doc.css.
    Documento interno: no se envía a la DGII, no lleva e-NCF ni NCF fiscal.
    `prefill` llega al convertir una cotización (Ferretería): la factura nueva
-   arranca con su cliente y sus líneas, y todo sigue editable. */
+   arranca con su cliente y sus líneas, y todo sigue editable.
+   `borradorGuardado` la abre con lo que la persona dejó guardado en este equipo
+   (features/borradores). OJO con el nombre: en este archivo `borrador` es el
+   relleno de una conversión, otra cosa; los dos nunca llegan juntos. */
 export function SimpleInvoiceFormView({
-  nav, facturaId, prefill = null,
-}: { nav: Nav; facturaId: number | null; prefill?: FacturaSimplePrefill | null }) {
+  nav, facturaId, prefill = null, borradorGuardado = null,
+}: {
+  nav: Nav
+  facturaId: number | null
+  prefill?: FacturaSimplePrefill | null
+  borradorGuardado?: BorradorAbierto<ContenidoSimple> | null
+}) {
   const queryClient = useQueryClient()
   const editando = facturaId != null
   // Al editar manda la factura guardada: un borrador nunca la pisa.
   const borrador = editando ? null : prefill
+  // Lo guardado en el borrador de origen (null en una factura en blanco, en una conversión o al editar). Solo alimenta los
+  // valores iniciales de abajo, que tienen que quedar completos en el PRIMER render: useBorrador toma de ese render la firma
+  // de «lo guardado», y un borrador sin tocar sale limpio (sin aviso al salir) solo si el formulario ya nace tal como estaba.
+  const deBorrador = borradorGuardado?.contenido ?? null
   // Borrador de un conduce (Facturar en Conduces): cambia los textos de la
   // conversión y no deja guardar una línea sin precio (ver sinPrecio).
   const deConduce = borrador?.origenTipo === 'conduce'
@@ -171,9 +186,10 @@ export function SimpleInvoiceFormView({
           balance: 0, facturas: 0, estado: '', desde: '',
           descuento: 0, permiteCredito: false, listaPrecio: null,
         }
-      : null,
+      : deBorrador?.cliente ?? null,
   )
-  const [metodo, setMetodo] = useState('Efectivo')
+  // `||` y no `??`: un método guardado vacío (un borrador ilegible) vuelve al de siempre, el que el <select> ya mostraría.
+  const [metodo, setMetodo] = useState(deBorrador?.metodo || 'Efectivo')
   const [clienteActual, setClienteActual] = useState<string | null>(null)
   /**
    * Ficha del cliente de la factura que se edita (con sus condiciones). En
@@ -181,18 +197,25 @@ export function SimpleInvoiceFormView({
    * elegir crédito para un cliente que ya no lo tiene: el backend lo rechazaba.
    */
   const [clienteGuardado, setClienteGuardado] = useState<Cliente | null>(null)
-  const [clienteLibre, setClienteLibre] = useState('')
+  const [clienteLibre, setClienteLibre] = useState(deBorrador?.clienteLibre ?? '')
   /** Lo escrito en el buscador de clientes sin elegir un resultado (ver ClientCombobox). */
   const [busquedaCliente, setBusquedaCliente] = useState('')
   /** Ya se intentó seguir con un problema: desde ahí los campos se marcan en rojo. */
   const [intentoFallido, setIntentoFallido] = useState(false)
   const clienteCajaRef = useRef<HTMLDivElement | null>(null)
-  const [fecha, setFecha] = useState(hoyLocal)
+  // Un borrador guardado reabre con la fecha de hoy si la que tenía era la del día en que se guardó (la que el formulario
+  // trae por defecto); una fecha escrita a propósito se queda (ver fechaAlReabrir).
+  const [fecha, setFecha] = useState(() =>
+    borradorGuardado ? fechaAlReabrir(borradorGuardado.contenido.fecha, borradorGuardado.dia, hoyLocal()) : hoyLocal(),
+  )
   // Con borrador, sus líneas: el precio ya trae el ITBIS (ver conversion.ts de
   // Ferretería) y el descuento lo pone el cliente al cargar, salvo que la
   // cotización traiga el suyo: entonces cada línea ya llega con su %. Sin fila
   // vacía al final, como al abrir una factura guardada: "Descripción" agrega otra.
+  // Un borrador guardado trae las suyas (al leerlo sus ids pasan a ser 1..n, ver lib/borradores.ts: las nuevas siguen
+  // desde el mayor, ver addLinea); si no tenía ninguna, arranca con la fila vacía de siempre.
   const [lineas, setLineas] = useState<Linea[]>(() =>
+    deBorrador && deBorrador.lineas.length > 0 ? deBorrador.lineas :
     borrador && borrador.lineas.length > 0
       ? borrador.lineas.map((l, i) => ({
           id: i + 1, prodId: l.prodId ?? '', descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precio,
@@ -704,14 +727,32 @@ export function SimpleInvoiceFormView({
   // Salir con la factura a medias pide confirmación. Una nueva cuenta en cuanto
   // tiene algo escrito; una existente, cuando se tocó algo.
   const hayAlgoEscrito = cliente != null || clienteLibre.trim() !== '' || lineas.some((l) => !estaEnBlanco(l))
+
+  // El borrador local de esta factura (features/borradores): solo se guarda si la persona lo pide, y crear la factura lo
+  // quita (ver guardar). Solo una factura EN BLANCO lo ofrece; editar una guardada o convertir una cotización o un conduce
+  // sigue como siempre (también llaman al hook: no hay hooks condicionales). Se guarda lo escrito sin la fila vacía del
+  // final, que nunca hace sucio a un borrador.
+  const puedeBorrador = !editando && prefill == null
+  const borr = useBorrador({
+    kind: 'factura_simple',
+    contenido: { cliente, clienteLibre, metodo, fecha, lineas: lineas.filter((l) => !estaEnBlanco(l)) },
+    resumen: { cliente: cliente?.nombre ?? (clienteLibre.trim() || null), total, etiqueta: null },
+    abierto: borradorGuardado,
+  })
   const salida = useAvisoSalida(
-    editando ? hayCambios : hayAlgoEscrito,
+    // En blanco pregunta con algo escrito Y sin guardar: un borrador recién guardado, o abierto y sin tocar, sale sin avisar.
+    editando ? hayCambios : puedeBorrador ? hayAlgoEscrito && borr.sucio : hayAlgoEscrito,
     editando
       ? `Los cambios de la factura ${numero ?? ''} no se han guardado. Si sales ahora, se pierden.`
       : 'Esta factura no se ha guardado: no tiene número, no descontó inventario y no aparecerá en las ventas. Si sales ahora, se pierde.',
     // Mientras se guarda no se pregunta: la navegación espera a que termine.
     guardando,
+    // Con algo escrito, el diálogo de salida ofrece dejarlo como borrador (no mientras se guarda).
+    puedeBorrador && hayAlgoEscrito && !guardando ? borr.guardar : null,
   )
+  const tituloGuardar = !hayAlgoEscrito
+    ? 'Escribe un cliente o una línea para guardar el borrador.'
+    : !borr.sucio ? 'El borrador está al día.' : undefined
 
   // El guardado sigue aunque la pantalla se cierre a mitad (p. ej. la sesión
   // venció): en ese caso no debe navegar ni imprimir desde una vista que ya no está.
@@ -745,6 +786,9 @@ export function SimpleInvoiceFormView({
         toast.success('Factura simple actualizada.')
       } else {
         const creada = await createFacturaSimple({ ...clienteBody(), date: fecha, ...pago(), items: items() })
+        // La factura ya existe: su borrador (si la persona lo guardó) ya no hace falta. Una creación que falla (existencia
+        // incluida) salta al catch de abajo y lo conserva.
+        borr.alCrearDocumento()
         id = creada?.id
         toast.success(`Factura simple ${creada?.no_factura ?? ''} creada.`)
       }
@@ -868,6 +912,12 @@ export function SimpleInvoiceFormView({
           </div>
         )}
       </div>
+
+      {/* Borrador guardado en este equipo: dice cuándo se guardó y deja eliminarlo. Eliminado, ya no hay nada que perder. */}
+      <BorradorBanner
+        borr={borr}
+        onEliminado={() => { salida.liberar(); nav('facturas-simples', null, { replace: true }) }}
+      />
 
       <article className="fx-sheet">
         {/* --- Identidad del emisor + datos del documento --- */}
@@ -1194,6 +1244,17 @@ export function SimpleInvoiceFormView({
                 <MenuItem icon="file" onClick={() => void vistaPrevia('carta')}>Hoja carta</MenuItem>
                 <MenuItem icon="receipt" onClick={() => void vistaPrevia('pos')}>Recibo {anchoTirilla} mm</MenuItem>
               </Dropdown>
+
+              {/* Solo en una factura en blanco: una conversión no se deja como borrador. La clase bd-guardar es la que
+                  deja partir en líneas esta barra cuando el botón la ensancha (ver styles/borradores.css). */}
+              {puedeBorrador && (
+                <Btn
+                  variant="secondary" icon="save" className="bd-guardar" onClick={() => void borr.guardar()}
+                  disabled={!hayAlgoEscrito || !borr.sucio || guardando} title={tituloGuardar}
+                >
+                  Guardar borrador
+                </Btn>
+              )}
 
               {/* Lo de todos los días (guardar e imprimir la tirilla) va a un clic;
                   las variantes, en el menú del mismo botón. */}

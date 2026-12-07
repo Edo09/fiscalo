@@ -171,6 +171,13 @@ http
       })
     }
 
+    // Crear una factura simple: el genérico de abajo responde {}, y sin id ni número el formulario no puede decir cuál creó.
+    // (--lento y --falla ya pasaron por filtrarCreacion: esta ruta solo responde el caso feliz.)
+    if (req.method === 'POST' && pathname === '/api/facturas-simples') {
+      console.log(req.method, pathname)
+      return send(res, 200, { status: true, data: { id: 9101, no_factura: 'FS-9101' } })
+    }
+
     if (req.method !== 'GET') {
       console.log(req.method, pathname)
       return send(res, 200, { status: true, data: {} })

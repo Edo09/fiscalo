@@ -208,8 +208,16 @@ function AppShell() {
       // formulario limpio en vez de heredar el cliente y el aviso de salida del anterior.
       // El borrador de una cotización o de un conduce convertido solo llega a la factura
       // NUEVA, con su propia key (la misma regla que la e-CF): no se mezcla con una nueva en
-      // blanco ni con otra conversión.
+      // blanco ni con otra conversión. Un borrador guardado en este equipo se abre con BorradorAbrir, que lo lee una sola
+      // vez, con su propia key (claveBorrador).
       case 'factura-simple-nueva': {
+        if (isBorradorRef(payload) && payload.tipo === 'factura_simple') {
+          return (
+            <BorradorAbrir key={claveBorrador(payload)} kind="factura_simple" id={payload.id} nav={nav} listado="facturas-simples">
+              {(abierto) => <SimpleInvoiceFormView nav={nav} facturaId={null} borradorGuardado={abierto} />}
+            </BorradorAbrir>
+          )
+        }
         const prefill = isFacturaSimplePrefill(payload) ? payload : null
         return (
           <SimpleInvoiceFormView key={claveFormularioFactura(prefill)} nav={nav} facturaId={null} prefill={prefill} />
