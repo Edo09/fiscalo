@@ -1,8 +1,16 @@
 // API falsa de fiscalo, SOLO para medir la interfaz con el barrido (nunca toca produccion).
 // Uso: node scripts/responsive-sweep/mock-api.mjs [--port=8795] [--vacio] [--api-vieja] [--out=<carpeta>]
+//        [--lento=<ms>] [--falla] [--incierto] [--estricto]
 //   --vacio  listas sin filas, como una empresa nueva
 //   --api-vieja  los productos se portan como en un API anterior a los filtros nuevos: ignoran activo, tipo, existencia, falta,
 //                warehouse_id, sort, dir y lista, y /api/products/lote no existe (sirve para ver el aviso de la lista)
+//   --lento=<ms>  las cuatro altas de documentos (POST /api/facturas, /api/facturas-simples, /api/cotizaciones y
+//                 /api/conduces) tardan esos milisegundos en responder: sirve para ver el formulario mientras espera
+//   --falla       esas cuatro altas responden 422 {status:false, error:'El servidor rechazó el documento.'} y no crean nada
+//                 (si se combina con --lento, primero espera). Una alta nueva en este archivo se anota en CREACIONES
+//   --incierto    POST /api/facturas responde el 502 de una emisión sin confirmar con la DGII: la factura 9002 (E320000000902)
+//                 quedó guardada y sin veredicto (ENVIO_INCIERTO)
+//   --estricto    GET /api/branding trae inventario_estricto: true (la empresa bloquea las ventas sin existencia)
 //   --out    donde se guardan los resultados (por defecto <carpeta temporal>/fiscalo-sweep, o SWEEP_OUT)
 // Ademas guarda los resultados del barrido: POST /api/__sweep/save?name=<ruta relativa> -> <out>/<ruta>
 import http from 'node:http'
@@ -21,6 +29,12 @@ const args = Object.fromEntries(
 const port = Number(args.port || 8795)
 const vacio = Boolean(args.vacio)
 const apiVieja = Boolean(args['api-vieja'])
+const incierto = Boolean(args.incierto)
+const estricto = Boolean(args.estricto)
+// Las altas de documentos: --lento las demora y --falla las rechaza, igual en todas (ver filtrarCreacion).
+const CREACIONES = ['/api/facturas', '/api/facturas-simples', '/api/cotizaciones', '/api/conduces']
+const lentoMs = typeof args.lento === 'string' ? Math.max(0, Number(args.lento) || 0) : 0
+const falla = Boolean(args.falla)
 // El catálogo de la lista nueva de Productos: un solo arreglo, para que lo que se escribe por lote siga ahí toda la sesión.
 const catalogo = fx.productosCatalogo()
 const outDir = path.resolve(String(args.out || process.env.SWEEP_OUT || path.join(os.tmpdir(), 'fiscalo-sweep')))
@@ -40,6 +54,19 @@ const readBody = (req) =>
     req.on('data', (c) => chunks.push(c))
     req.on('end', () => resolve(Buffer.concat(chunks)))
   })
+const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Lo común a toda alta de documento (ver CREACIONES): espera --lento y, con --falla, responde 422 sin crear nada. Devuelve
+ * true si ya respondió, y entonces la ruta no debe seguir. Las rutas de alta que se agreguen pasan por aquí antes de responder.
+ */
+async function filtrarCreacion(req, res, pathname) {
+  if (lentoMs > 0) await esperar(lentoMs)
+  if (!falla) return false
+  console.log(req.method, pathname, '(--falla)')
+  send(res, 422, { status: false, error: 'El servidor rechazó el documento.' })
+  return true
+}
 
 function pagina(items, u) {
   const q = (u.searchParams.get('query') || '').toLowerCase()
@@ -99,6 +126,9 @@ http
 
     if (pathname.startsWith('/api/pos/')) return pos(req, res, pathname, u)
 
+    // Las altas de documentos: --lento y --falla valen para todas.
+    if (req.method === 'POST' && CREACIONES.includes(pathname) && (await filtrarCreacion(req, res, pathname))) return
+
     // Productos: el contrato nuevo de la lista (filtros, orden y lote). Sin parámetros nuevos todo sigue como antes.
     if (pathname === '/api/products/lote') {
       if (apiVieja) return send(res, 404, { status: false, error: 'No existe.' })
@@ -122,6 +152,25 @@ http
       return send(res, 200, { status: true, data: r.items, pagination: r.pagination })
     }
 
+    // Emitir un e-CF: el genérico de abajo responde {}, y emitir() no puede leer una emisión sin factura_id ni e-NCF.
+    if (req.method === 'POST' && pathname === '/api/facturas') {
+      console.log(req.method, pathname)
+      if (incierto) {
+        return send(res, 502, {
+          status: false,
+          error: 'No se pudo confirmar con la DGII. Revisa la factura antes de volver a emitir.',
+          data: { factura_id: 9002, e_ncf: 'E320000000902', tipo_ecf: 'E32', estado_dgii: 'ENVIO_INCIERTO' },
+        })
+      }
+      return send(res, 200, {
+        status: true,
+        data: {
+          factura_id: 9001, e_ncf: 'E320000000901', track_id: 'mock-track', estado_dgii: 'ACEPTADO', codigo_seguridad: 'ABC123',
+          total: 1180, tipo_ecf: 'E32', ambiente: 'mock', fecha_emision_dgii: '2026-12-07 10:00:00',
+        },
+      })
+    }
+
     if (req.method !== 'GET') {
       console.log(req.method, pathname)
       return send(res, 200, { status: true, data: {} })
@@ -129,7 +178,9 @@ http
     if (pathname === '/api/auth/me') return send(res, 200, { success: true, data: { user } })
     if (pathname === '/api/emisor')
       return send(res, 200, { status: true, data: { rnc: '131880681', razon_social: 'EMPRESA DEMO SRL', nombre_comercial: 'Empresa Demo' } })
-    if (pathname === '/api/branding') return send(res, 200, { status: true, pos_enabled: true, data: { pos_enabled: true } })
+    if (pathname === '/api/branding') {
+      return send(res, 200, { status: true, pos_enabled: true, data: { pos_enabled: true, ...(estricto ? { inventario_estricto: true } : {}) } })
+    }
 
     if (pathname === '/api/facturas/stats') return send(res, 200, { status: true, data: vacio ? { secuencias: [] } : fx.stats() })
     if (pathname === '/api/gastos/stats') return send(res, 200, { status: true, data: fx.gastosStats() })

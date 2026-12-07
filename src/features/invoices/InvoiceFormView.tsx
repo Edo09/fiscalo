@@ -9,6 +9,8 @@ import {
 import type {
   CreateFacturaInput, FacturaItemInput, IndicadorFacturacion, InformacionReferencia, TipoEcf, StatsSecuencia,
 } from '@/api'
+import { BorradorBanner } from '@/features/borradores/BorradorBanner'
+import { useBorrador, type BorradorAbierto } from '@/features/borradores/useBorradores'
 import { ClientCombobox } from '@/features/clients/ClientCombobox'
 import { NewClientModal } from '@/features/clients/NewClientModal'
 import { MSG_SIN_PRECIO } from '@/features/conduces/conversion'
@@ -23,6 +25,7 @@ import { UnidadMedidaSelect } from '@/components/UnidadMedidaSelect'
 import {
   MSG_UNIDAD, admiteDecimales, problemaCantidad, unidadValida, useUnidadesMedida,
 } from '@/components/unidadesMedida'
+import { avisoSalidaEcf, type ContenidoEcf } from '@/lib/borradores'
 import { presentDocument } from '@/lib/file'
 import { isoLocal } from '@/lib/date'
 import { fmtCantidad } from '@/lib/format'
@@ -194,10 +197,20 @@ function existenciaDe(p: Producto): ExistenciaConocida {
 
 /* FISCALO — Crear factura (emite contra POST /api/facturas).
    `prefill` permite llegar con cliente y líneas precargados (ej. al convertir
-   una cotización); todo sigue siendo editable antes de emitir. */
-export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: FacturaPrefill | null }) {
+   una cotización); todo sigue siendo editable antes de emitir.
+   `borradorGuardado` la abre con lo que la persona dejó guardado en este equipo
+   (features/borradores); nunca llegan los dos: una conversión no es un borrador. */
+export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }: {
+  nav: Nav
+  prefill?: FacturaPrefill | null
+  borradorGuardado?: BorradorAbierto<ContenidoEcf> | null
+}) {
   const queryClient = useQueryClient()
   const { user } = useSession()
+  // Lo guardado en el borrador de origen (null en una factura nueva o en una conversión). Solo alimenta los valores
+  // iniciales de abajo, que tienen que quedar completos en el PRIMER render: useBorrador toma de ese render la firma de
+  // «lo guardado», y un borrador sin tocar sale limpio (sin aviso al salir) solo si el formulario ya nace tal como estaba.
+  const deBorrador = borradorGuardado?.contenido ?? null
   const [cliente, setCliente] = useState<Cliente | null>(() =>
     prefill && prefill.clienteId
       ? {
@@ -208,25 +221,31 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
           // con el sus condiciones reales (descuento, lista de precio y credito).
           descuento: 0, permiteCredito: false, listaPrecio: null,
         }
-      : null,
+      : deBorrador?.cliente ?? null,
   )
-  const [tipo, setTipo] = useState<TipoEcf>('32')
+  const [tipo, setTipo] = useState<TipoEcf>(deBorrador?.tipo ?? '32')
   // Notas E33/E34: la factura que modifican (InformacionReferencia DGII). Se
-  // conserva al cambiar de tipo; solo viaja si el tipo es una nota.
-  const [referencia, setReferencia] = useState<ReferenciaNotaForm>({ original: null, codigo: '', razon: '' })
+  // conserva al cambiar de tipo; solo viaja si el tipo es una nota. Un borrador
+  // guarda el código y la razón, pero no la factura original: su saldo cambia, así
+  // que se vuelve a elegir (ver avisosBanner).
+  const [referencia, setReferencia] = useState<ReferenciaNotaForm>({
+    original: null, codigo: deBorrador?.referencia.codigo ?? '', razon: deBorrador?.referencia.razon ?? '',
+  })
   const esNota = tipo === '33' || tipo === '34'
   /** Lo escrito en el buscador de clientes sin elegir un resultado (ver ClientCombobox). */
   const [busquedaCliente, setBusquedaCliente] = useState('')
-  const [metodo, setMetodo] = useState('Efectivo')
-  const [obs, setObs] = useState('')
+  // `||` y no `??`: un método guardado vacío (un borrador ilegible) vuelve al de siempre, el que el <select> ya mostraría.
+  const [metodo, setMetodo] = useState(deBorrador?.metodo || 'Efectivo')
+  const [obs, setObs] = useState(deBorrador?.obs ?? '')
   // ¿Los precios de las líneas YA incluyen ITBIS? Una cotización de Gratex se
   // cotiza con impuesto incluido, así que al convertirla arranca en true; la de
   // Ferretería trae precios sin ITBIS y lo dice con precioConItbis: false. Una
   // factura en blanco arranca apagado. Siempre editable.
   // Solo cambia cómo se leen los precios escritos: a la DGII siempre viajan
   // sin ITBIS (ver montosLinea).
-  const [precioConItbis, setPrecioConItbis] = useState(prefill != null && (prefill.precioConItbis ?? true))
+  const [precioConItbis, setPrecioConItbis] = useState(deBorrador?.precioConItbis ?? (prefill != null && (prefill.precioConItbis ?? true)))
   const [lineas, setLineas] = useState<Linea[]>(() =>
+    deBorrador?.lineas ??
     (prefill?.lineas ?? []).map((l, i) => ({
       id: i + 1, prodId: l.prodId ?? '', nombre: l.nombre, descripcion: '', cant: l.cantidad, precio: l.precio,
       // Lo que el origen no trae sale con los defaults de una línea libre:
@@ -510,19 +529,50 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
     if (rechazo) avisoExistenciaRef.current?.scrollIntoView({ block: 'center' })
   }, [rechazo])
 
-  // La e-CF no guarda borrador: con la regla activa el aviso lleva a Ajuste de
-  // inventario, y las líneas escritas aquí se perderían (C9). Solo con la regla
-  // activa y con líneas (C14); sin ella la pantalla sale como siempre. Se libera
-  // en cuanto la factura existe (ver emitir): lo emitido no se pierde al salir.
-  // Mientras la emisión está en vuelo (`emitting`) no se pregunta ni se sale: el
-  // diálogo diría «no se ha emitido» de una factura que ya reservó su e-NCF. El
-  // `estricto &&` es obligatorio: guardandoAhora() ignora `activo`, y sin la regla
-  // la pantalla tiene que navegar como siempre.
+  // El borrador local de esta factura (features/borradores): solo se guarda si la persona lo pide, y emitir lo quita (ver
+  // emitir). Una conversión también llama al hook (no hay hooks condicionales) pero no lo ofrece: ver puedeBorrador.
+  const borr = useBorrador({
+    kind: 'factura_ecf',
+    contenido: {
+      cliente,
+      tipo,
+      referencia: { codigo: referencia.codigo, razon: referencia.razon, originalENcf: referencia.original?.e_ncf ?? '' },
+      metodo,
+      precioConItbis,
+      obs,
+      lineas,
+    },
+    resumen: { cliente: cliente?.nombre ?? null, total, etiqueta: 'E' + tipo },
+    abierto: borradorGuardado,
+  })
+
+  // El aviso de salida lo decide avisoSalidaEcf (lib/borradores). Una factura en blanco le pregunta a todos, con líneas y
+  // algo sin guardar (decisión del dueño): lo escrito se perdería, y el diálogo ofrece dejarlo como borrador. La regla de
+  // existencias solo cambia lo que pasa con la emisión en vuelo (`emitting`): con ella no se pregunta ni se sale, porque
+  // el diálogo diría «no se ha emitido» de una factura que ya reservó su e-NCF; sin ella se navega como siempre, sin
+  // preguntar ni esperar. Una conversión (`prefill`) conserva la regla de siempre (C9, C14): solo con la regla activa y
+  // con líneas, y sin borrador. Se libera en cuanto la factura existe (ver emitir): lo emitido no se pierde al salir.
+  const puedeBorrador = prefill == null
+  // Con una emisión en vuelo no se guarda (la factura puede existir ya), y sin líneas no hay nada que dejar.
+  const puedeGuardar = puedeBorrador && lineas.length > 0 && !emitting && facturaEnVuelo == null
+  const { activo, ocupado } = avisoSalidaEcf({
+    enBlanco: puedeBorrador, estricto, hayLineas: lineas.length > 0, sucio: borr.sucio, emitiendo: emitting,
+  })
   const salida = useAvisoSalida(
-    estricto && lineas.length > 0,
+    activo,
     'Esta factura no se ha emitido: no tiene e-NCF, no descontó inventario y no aparecerá en las ventas. Si sales ahora, se pierden sus líneas.',
-    estricto && emitting,
+    ocupado,
+    puedeGuardar ? borr.guardar : null,
   )
+  // El borrador de una nota E33/E34 guardó cuál factura modificaba, pero ya no se restaura (su saldo cambia): la franja
+  // lo dice. Solo mientras haya borrador atado: tras un 502 incierto el borrador ya no existe y la franja se va.
+  const originalDelBorrador = borradorGuardado?.contenido.referencia.originalENcf ?? ''
+  const avisosBanner = borr.guardado !== null && originalDelBorrador !== ''
+    ? [`Vuelve a elegir la factura que modifica (era ${originalDelBorrador}).`]
+    : []
+  const tituloGuardar = lineas.length === 0
+    ? 'Agrega al menos una línea para guardar el borrador.'
+    : !borr.sucio ? 'El borrador está al día.' : undefined
 
   // Las notas piden además el comprobante que modifican (bloque NotaReferencia).
   // E41, E43 y E47 no van aquí: la empresa los emite como comprador, desde Gastos.
@@ -688,6 +738,7 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
     const tid = toast.loading('Emitiendo e-CF a la DGII…')
     try {
       const res = await createFactura(payload)
+      borr.alCrearDocumento()
       // La factura ya existe: no quedan líneas sin emitir que perder al salir (C14).
       // Va antes del nav de abajo, que corre tras una pausa: el estado de React llegaría tarde.
       salida.liberar()
@@ -727,6 +778,7 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
       if (incierta) {
         // La factura existe (en vuelo): el listado y la secuencia cambiaron.
         void queryClient.invalidateQueries({ queryKey: ['facturas'] })
+        borr.alCrearDocumento()
         // También existe para el aviso de salida: «Ver factura» no debe preguntar si se descartan las líneas.
         salida.liberar()
         const f = facturaEmisionIncierta(incierta, {
@@ -826,6 +878,13 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
           </div>
         )}
       </div>
+
+      {/* Borrador guardado en este equipo: dice cuándo se guardó y deja eliminarlo. Eliminado, ya no hay nada que perder. */}
+      <BorradorBanner
+        borr={borr}
+        avisos={avisosBanner}
+        onEliminado={() => { salida.liberar(); nav('facturas', null, { replace: true }) }}
+      />
 
       <article className="fx-sheet fx-sheet--ancha">
         {/* --- Emisor + identificación del comprobante --- */}
@@ -1230,6 +1289,13 @@ export function InvoiceFormView({ nav, prefill = null }: { nav: Nav; prefill?: F
           <Btn variant="secondary" icon="eye" onClick={previsualizar} disabled={previewing}>
             {previewing ? 'Generando…' : 'Vista previa'}
           </Btn>
+          {/* Solo en una factura en blanco: una conversión no se deja como borrador. Tampoco con la emisión sin confirmar:
+              la factura ya existe y, junto a «Ver factura», el botón ensancha la barra hasta recortar el principal (1024 px). */}
+          {puedeBorrador && facturaEnVuelo == null && (
+            <Btn variant="secondary" icon="save" onClick={() => void borr.guardar()} disabled={!puedeGuardar || !borr.sucio} title={tituloGuardar}>
+              Guardar borrador
+            </Btn>
+          )}
           {facturaEnVuelo && (
             // El aviso sin duración no hace falta en el detalle: allí lo dice la tarjeta.
             <Btn variant="secondary" icon="eye" onClick={() => { toast.dismiss(); nav('factura-ver', facturaEnVuelo, { replace: true }) }}>

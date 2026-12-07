@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
 import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap } from '@/components/ui'
 import { listFacturas, mapFacturaRow, getStats, isAceptado, isRechazo } from '@/api'
+import { CeldaNumeroBorrador, EtiquetaBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { useBorradoresDe } from '@/features/borradores/useBorradores'
+import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useFacturasList } from '@/stores/facturasList'
 import type { FacturaEstadoUi } from '@/stores/facturasList'
-import type { Nav } from '@/config/navigation'
+import { borradorRef, type Nav } from '@/config/navigation'
 import { conSigno, esNotaCredito, lineasVinculo, montoTotalKpi, sumaConSigno } from './notasVinculadas'
 import { contarSinConfirmar, textoChipSinConfirmar } from './enVuelo'
 
@@ -91,6 +94,17 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
   const totalPages = data?.totalPages ?? null
   // La nota de crédito resta: una factura anulada y su nota suman 0.
   const { total: totalSum, itbis: itbisSum } = sumaConSigno(rows)
+
+  // Los borradores guardados en este equipo van arriba, solo en la primera página y sin filtro ni búsqueda. No son
+  // comprobantes: no entran en los KPIs, el subtítulo, la paginación ni el total de la página. «Aprobados» es el estado con
+  // que arranca el listado (ver stores/facturasList), no un filtro que alguien haya puesto: con él, igual que con «Todos»,
+  // los borradores se ven; Rechazados y Pendientes (y cualquier otro estado) los esconden.
+  const borradores = useBorradoresDe('factura_ecf')
+  const { pedirEliminar, modalEliminar } = useEliminarBorrador('factura_ecf')
+  const verBorradores = borradores.length > 0 && mostrarBorradores({
+    pagina: page,
+    hayFiltro: input.trim() !== '' || query !== '' || (estado !== 'todos' && estado !== 'aprobado') || tipo !== 'todos',
+  })
 
   const submitSearch = () => { patch({ query: input.trim(), page: 1 }) }
   const clearSearch = () => { patch({ input: '', query: '', page: 1 }) }
@@ -181,7 +195,7 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
           <LoadingState rows={7} />
         ) : error ? (
           <ErrorState title="No se pudieron cargar las facturas" onRetry={reload}>{error}</ErrorState>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !verBorradores ? (
           <EmptyState
             icon="file-text"
             title="No hay facturas aquí"
@@ -205,6 +219,26 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
                 </tr>
               </thead>
               <tbody>
+                {/* Borradores de este equipo, primero. Mismas celdas que una fila (y las mismas clases de plegado): el clic
+                    abre el borrador, y la papelera lo elimina con confirmación sin abrirlo. */}
+                {verBorradores && borradores.map((b) => (
+                  <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('factura-nueva', borradorRef('factura_ecf', b.id))}>
+                    <td><CeldaNumeroBorrador /></td>
+                    <td><span className={'cell-main' + (b.cliente ? '' : ' muted')}>{b.cliente ?? 'Sin cliente'}</span></td>
+                    <td className="pl-2"><span className="ecf-tag">{b.etiqueta}</span></td>
+                    <td className="muted text-sm">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td><EtiquetaBorrador /></td>
+                    <td className="num pl-3"><span className="muted-3">—</span></td>
+                    <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
+                    <td className="pl-1" onClick={(e) => e.stopPropagation()}>
+                      <Btn
+                        variant="ghost" size="sm" icon="trash-2"
+                        aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
+                        onClick={() => pedirEliminar(b)}
+                      />
+                    </td>
+                  </tr>
+                ))}
                 {rows.map((f) => (
                   <tr key={f.id} onClick={() => nav('factura-ver', f)}>
                     <td>
@@ -240,18 +274,21 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
-                {/* Una celda por columna (la etiqueta abarca Comprobante y Cliente): al plegarse una columna se oculta su
-                    celda en todas las filas y el pie sigue cuadrando. */}
-                <tr style={{ background: 'var(--surface-2)' }}>
-                  <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
-                  <td className="pl-2"></td>
-                  <td colSpan={2}></td>
-                  <td className="num fw6 pl-3" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
-                  <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={totalSum} cur={false} /></td>
-                  <td className="pl-1"></td>
-                </tr>
-              </tfoot>
+              {/* Sin comprobantes (solo borradores) no hay total de página que mostrar. */}
+              {rows.length > 0 && (
+                <tfoot>
+                  {/* Una celda por columna (la etiqueta abarca Comprobante y Cliente): al plegarse una columna se oculta su
+                      celda en todas las filas y el pie sigue cuadrando. */}
+                  <tr style={{ background: 'var(--surface-2)' }}>
+                    <td colSpan={2} className="fw6 text-sm" style={{ padding: '11px 14px' }}>Total en esta página ({rows.length})</td>
+                    <td className="pl-2"></td>
+                    <td colSpan={2}></td>
+                    <td className="num fw6 pl-3" style={{ padding: '11px 14px' }}><Money value={itbisSum} cur={false} /></td>
+                    <td className="num fw6" style={{ padding: '11px 14px' }}><Money value={totalSum} cur={false} /></td>
+                    <td className="pl-1"></td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </TblWrap>
         )}
@@ -269,6 +306,9 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
           pageSizeOptions={PAGE_SIZES}
         />
       )}
+
+      {/* A nivel de página, fuera de la tabla: un clic en el diálogo no debe llegar a la fila (que abre el borrador). */}
+      {modalEliminar}
     </div>
   )
 }

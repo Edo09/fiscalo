@@ -43,14 +43,15 @@ import { AuditLogView } from '@/features/audit/AuditLogView'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { NotificationsView } from '@/features/notifications/NotificationsView'
 import { LoginView } from '@/features/auth/LoginView'
+import { BorradorAbrir } from '@/features/borradores/BorradorAbrir'
 import { SalidaSinGuardarModal } from '@/features/borradores/SalidaSinGuardarModal'
 import { useSession, getToken, setSession } from '@/stores/auth'
 import { me } from '@/api/auth'
 import { useHistoryNav } from '@/hooks/useHistoryNav'
 import {
-  claveEditorConduce, claveFormularioAjuste, claveFormularioFactura, debeSalirDeVista, isAjustePrefill, isClienteCobrosRef,
-  isCotizacionRef, isFacturaPrefill, isFacturaSimplePrefill, isFacturaSimpleRef, isNuevoSignal, navTopFor, payloadConduce,
-  type Nav, type ViewId,
+  claveBorrador, claveEditorConduce, claveFormularioAjuste, claveFormularioFactura, debeSalirDeVista, isAjustePrefill,
+  isBorradorRef, isClienteCobrosRef, isCotizacionRef, isFacturaPrefill, isFacturaSimplePrefill, isFacturaSimpleRef,
+  isNuevoSignal, navTopFor, payloadConduce, type Nav, type ViewId,
 } from '@/config/navigation'
 import type { EcfTipo, Factura } from '@/types/domain'
 
@@ -188,8 +189,16 @@ function AppShell() {
       // factura convertida a Nueva > Factura (o a la conversión de otro documento) monta un
       // formulario limpio; si no, quedarían las líneas del documento anterior, y en un
       // conduce, sin su bloqueo del precio 0. Una nueva en blanco conserva la key 'nueva': el
-      // menú Nueva no le borra lo escrito (ver claveFormularioFactura).
+      // menú Nueva no le borra lo escrito (ver claveFormularioFactura). Un borrador guardado en este equipo se abre con
+      // BorradorAbrir, que lo lee una sola vez, con su propia key (claveBorrador).
       case 'factura-nueva': {
+        if (isBorradorRef(payload) && payload.tipo === 'factura_ecf') {
+          return (
+            <BorradorAbrir key={claveBorrador(payload)} kind="factura_ecf" id={payload.id} nav={nav} listado="facturas">
+              {(abierto) => <InvoiceFormView nav={nav} borradorGuardado={abierto} />}
+            </BorradorAbrir>
+          )
+        }
         const prefill = isFacturaPrefill(payload) ? payload : null
         return <InvoiceFormView key={claveFormularioFactura(prefill)} nav={nav} prefill={prefill} />
       }
