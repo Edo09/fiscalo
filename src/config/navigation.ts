@@ -6,6 +6,7 @@
 import type { IconName } from '@/components/ui/Icon'
 import type { Factura, EcfTipo, FacturaPrefill, FacturaSimplePrefill } from '@/types/domain'
 import type { FormatoId } from '@/features/cotizaciones/formatos'
+import type { BorradorKind } from '../lib/borradores.ts'
 import { esRolAdmin, hasModule } from './permissions.ts'
 
 export type ViewId =
@@ -69,6 +70,16 @@ export interface ConduceRef { kind: 'conduce'; id: number }
 /** Conduce nuevo a partir de una cotización de Ferretería (botón "Conduce"). */
 export interface ConduceDesdeCotizacion { kind: 'conduce-desde-cotizacion'; cotizacionId: number }
 
+/**
+ * Referencia a un borrador guardado en este equipo (ver lib/borradores) para
+ * abrirlo en el formulario de su documento: lo que manda la fila "(Borrador)" de
+ * un listado. `tipo` es el cubo del almacén y `id` el del borrador dentro de él;
+ * con los dos el formulario lo vuelve a leer al montarse. No es una vista nueva:
+ * el borrador es el documento mismo (ver payloadAlVolver), y se manda a la vista
+ * del formulario en blanco de ese documento.
+ */
+export interface BorradorRef { kind: 'borrador-guardado'; tipo: BorradorKind; id: string }
+
 /** Abre Cobros con el panel de ese cliente (botón "Cobros" de la ficha del cliente). */
 export interface ClienteCobrosRef { kind: 'cliente-cobros'; clientId: number }
 
@@ -87,7 +98,7 @@ export interface AjustePrefill {
 
 export type NavPayload =
   | Factura | EcfTipo | FacturaPrefill | FacturaSimplePrefill | NuevoSignal | FacturaSimpleRef | CotizacionRef
-  | ConduceRef | ConduceDesdeCotizacion | AjustePrefill | ClienteCobrosRef | null
+  | ConduceRef | ConduceDesdeCotizacion | AjustePrefill | ClienteCobrosRef | BorradorRef | null
 
 /** ¿El payload es un borrador de factura (conversión de cotización)? */
 export function isFacturaPrefill(p: NavPayload): p is FacturaPrefill {
@@ -141,6 +152,34 @@ export function isConduceDesdeCotizacion(p: unknown): p is ConduceDesdeCotizacio
 }
 
 /**
+ * ¿El payload apunta a un borrador guardado en este equipo? Se valida la forma
+ * entera: el kind, un tipo de texto y un id de texto que no esté vacío (un id
+ * vacío no apunta a ningún borrador). El tipo solo se comprueba como texto: la
+ * lista de tipos es de lib/borradores, que aquí entra solo como tipo.
+ */
+export function isBorradorRef(p: unknown): p is BorradorRef {
+  if (p === null || typeof p !== 'object') return false
+  const { kind, tipo, id } = p as { kind?: unknown; tipo?: unknown; id?: unknown }
+  return kind === 'borrador-guardado' && typeof tipo === 'string' && typeof id === 'string' && id !== ''
+}
+
+/** Arma la referencia a un borrador guardado: el payload que manda la fila "(Borrador)" de un listado a su formulario. */
+export function borradorRef(tipo: BorradorKind, id: string): BorradorRef {
+  return { kind: 'borrador-guardado', tipo, id }
+}
+
+/**
+ * La `key` con que App monta el formulario de un borrador guardado: una por
+ * borrador (`b-<tipo>-<id>`). El formulario toma el borrador solo al montarse
+ * (después sus líneas son estado propio), así que sin una key distinta, pasar de
+ * un borrador a otro dejaría lo del primero. Los tipos no llevan guion (los ids
+ * sí), así que dos borradores distintos nunca comparten key.
+ */
+export function claveBorrador(p: BorradorRef): string {
+  return `b-${p.tipo}-${p.id}`
+}
+
+/**
  * ¿El payload es un ajuste con líneas ya puestas? Se valida la forma entera
  * (productos enteros positivos y cantidades mayores que 0): el formulario de
  * Ajuste las usa tal cual para pedir cada producto al API, y un ajuste de 0 no
@@ -173,23 +212,31 @@ export function isNuevoSignal(p: NavPayload): p is NuevoSignal {
   return p != null && (p as NuevoSignal).kind === 'nuevo'
 }
 
-/** Lo que `conduce-editar` sabe abrir: un conduce guardado, uno nuevo desde una cotización, o uno nuevo en blanco. */
-export type PayloadConduce = ConduceRef | ConduceDesdeCotizacion | NuevoSignal
+/**
+ * Lo que `conduce-editar` sabe abrir: un conduce guardado, uno nuevo desde una
+ * cotización, uno nuevo en blanco, o un borrador de conduce guardado en este equipo.
+ */
+export type PayloadConduce = ConduceRef | ConduceDesdeCotizacion | NuevoSignal | BorradorRef
 
 /**
  * El payload de `conduce-editar`, o null si no es de un conduce (App vuelve
- * entonces al listado: sin payload no se sabe qué conduce era).
+ * entonces al listado: sin payload no se sabe qué conduce era). Un borrador
+ * guardado solo cuenta si es de un conduce: el de una factura o una cotización
+ * no abre este editor.
  */
 export function payloadConduce(p: NavPayload): PayloadConduce | null {
+  if (isBorradorRef(p)) return p.tipo === 'conduce' ? p : null
   return isConduceRef(p) || isConduceDesdeCotizacion(p) || isNuevoSignal(p) ? p : null
 }
 
 /**
  * La `key` con que App monta el editor de conduces: una por documento, para que
  * pasar de uno a otro monte un editor limpio. Un conduce nuevo en blanco es
- * siempre el mismo documento: dos señales "nuevo" distintas dan la misma key.
+ * siempre el mismo documento: dos señales "nuevo" distintas dan la misma key. Un
+ * borrador guardado es un documento más, con la key de claveBorrador.
  */
 export function claveEditorConduce(p: PayloadConduce): string {
+  if (isBorradorRef(p)) return claveBorrador(p)
   return isConduceRef(p) ? `c-${p.id}` : isConduceDesdeCotizacion(p) ? `q-${p.cotizacionId}` : 'nuevo'
 }
 
@@ -208,6 +255,8 @@ export function mismoDestino(v1: ViewId, p1: NavPayload, v2: ViewId, p2: NavPayl
   if (isConduceRef(p1) && isConduceRef(p2)) return p1.id === p2.id
   if (isConduceDesdeCotizacion(p1) && isConduceDesdeCotizacion(p2)) return p1.cotizacionId === p2.cotizacionId
   if (isClienteCobrosRef(p1) && isClienteCobrosRef(p2)) return p1.clientId === p2.clientId
+  // Dos referencias al mismo borrador guardado (mismo tipo y mismo id) abren lo mismo.
+  if (isBorradorRef(p1) && isBorradorRef(p2)) return p1.tipo === p2.tipo && p1.id === p2.id
   // Dos ajustes con las mismas líneas (mismo producto y cantidad, en el mismo orden) abren lo mismo.
   if (isAjustePrefill(p1) && isAjustePrefill(p2)) {
     return p1.lineas.length === p2.lineas.length
@@ -222,7 +271,8 @@ export function mismoDestino(v1: ViewId, p1: NavPayload, v2: ViewId, p2: NavPayl
  * "adelante". La señal "nuevo" abre el formulario de alta al llegar a la vista
  * (Nueva > Gasto) y no se repite al volver: cae a null. En `conduce-editar` es
  * el documento mismo (el conduce en blanco), y sin ella volver a esa entrada
- * mostraría el listado.
+ * mostraría el listado. La referencia a un borrador guardado también es el
+ * documento mismo: vuelve tal cual, en cualquier vista.
  */
 export function payloadAlVolver(view: ViewId, guardado: NavPayload): NavPayload {
   return isNuevoSignal(guardado) && view !== 'conduce-editar' ? null : guardado
