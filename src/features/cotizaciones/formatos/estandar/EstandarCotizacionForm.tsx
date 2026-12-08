@@ -257,8 +257,8 @@ export function EstandarCotizacionForm({ nav, cotizacionId, borradorGuardado = n
       : 'Esta cotización no se ha guardado: no tiene número y no aparecerá en el listado. Si sales ahora, se pierde.',
     // Mientras se guarda o se borra no se pregunta: la navegación espera.
     guardando || borrando,
-    // Con algo escrito, el diálogo de salida ofrece dejarlo como borrador (no mientras se guarda).
-    !editando && hayAlgoEscrito && !guardando ? borr.guardar : null,
+    // Con algo escrito, el diálogo de salida ofrece dejarlo como borrador (no mientras se guarda, ni con el formato desactualizado).
+    !editando && hayAlgoEscrito && !guardando && !desactualizada ? borr.guardar : null,
   )
   const tituloGuardar = !hayAlgoEscrito
     ? 'Escribe un cliente o una línea para guardar el borrador.'
