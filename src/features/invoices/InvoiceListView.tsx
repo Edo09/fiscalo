@@ -5,7 +5,7 @@ import { CeldaNumeroBorrador, EtiquetaBorrador, useEliminarBorrador } from '@/fe
 import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
-import { useFacturasList } from '@/stores/facturasList'
+import { ESTADO_INICIAL, useFacturasList } from '@/stores/facturasList'
 import type { FacturaEstadoUi } from '@/stores/facturasList'
 import { borradorRef, type Nav } from '@/config/navigation'
 import { conSigno, esNotaCredito, lineasVinculo, montoTotalKpi, sumaConSigno } from './notasVinculadas'
@@ -103,7 +103,7 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
   const { pedirEliminar, modalEliminar } = useEliminarBorrador('factura_ecf')
   const verBorradores = borradores.length > 0 && mostrarBorradores({
     pagina: page,
-    hayFiltro: input.trim() !== '' || query !== '' || (estado !== 'todos' && estado !== 'aprobado') || tipo !== 'todos',
+    hayFiltro: input.trim() !== '' || query !== '' || (estado !== 'todos' && estado !== ESTADO_INICIAL) || tipo !== 'todos',
   })
 
   const submitSearch = () => { patch({ query: input.trim(), page: 1 }) }

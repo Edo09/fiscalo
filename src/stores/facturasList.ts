@@ -19,12 +19,15 @@ export interface FacturasListState {
   patch: (partial: Partial<Omit<FacturasListState, 'patch'>>) => void
 }
 
+/** El estado con que arranca el listado. Cuenta como "sin filtro": con él se ven los borradores (ver `hayFiltro` en InvoiceListView). */
+export const ESTADO_INICIAL: FacturaEstadoUi = 'aprobado'
+
 export const useFacturasList = create<FacturasListState>((set) => ({
   page: 1,
   pageSize: 10,
   input: '',
   query: '',
-  estado: 'aprobado',
+  estado: ESTADO_INICIAL,
   tipo: 'todos',
   patch: (partial) => set(partial),
 }))
