@@ -6,6 +6,10 @@
   border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
   font-size: 12.5px; color: var(--text-2);
 }
+/* Del ancho de la hoja que tiene debajo, centrada como ella (880 px; 1040 px en las hojas anchas), no del ancho de la página: en una
+   pantalla grande la franja sobresalía por los lados de la hoja y de su barra. Con menos ancho que eso llena el contenedor, igual que la hoja. */
+.bd-banner { max-width: 880px; margin-inline: auto; }
+.bd-banner:has(+ .fx-sheet--ancha) { max-width: 1040px; }
 /* La línea del borrador: etiqueta, cuándo se guardó y el botón de eliminar. En un teléfono el botón baja a su propia línea. */
 .bd-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .bd-texto { flex: 1 1 180px; min-width: 0; }
