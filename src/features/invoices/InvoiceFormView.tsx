@@ -565,9 +565,10 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
     puedeGuardar ? borr.guardar : null,
   )
   // El borrador de una nota E33/E34 guardó cuál factura modificaba, pero ya no se restaura (su saldo cambia): la franja
-  // lo dice. Solo mientras haya borrador atado: tras un 502 incierto el borrador ya no existe y la franja se va.
+  // lo dice, y el aviso se va en cuanto se vuelve a elegir la factura (referencia.original). Solo mientras haya borrador
+  // atado: tras un 502 incierto el borrador ya no existe y la franja se va.
   const originalDelBorrador = borradorGuardado?.contenido.referencia.originalENcf ?? ''
-  const avisosBanner = borr.guardado !== null && originalDelBorrador !== ''
+  const avisosBanner = borr.guardado !== null && originalDelBorrador !== '' && referencia.original == null
     ? [`Vuelve a elegir la factura que modifica (era ${originalDelBorrador}).`]
     : []
   const tituloGuardar = lineas.length === 0
