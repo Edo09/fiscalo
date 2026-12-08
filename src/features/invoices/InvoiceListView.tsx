@@ -220,23 +220,28 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
               </thead>
               <tbody>
                 {/* Borradores de este equipo, primero. Mismas celdas que una fila (y las mismas clases de plegado): el clic
-                    abre el borrador, y la papelera lo elimina con confirmación sin abrirlo. */}
+                    abre el borrador, y la papelera lo elimina con confirmación sin abrirlo. La papelera va junto a la
+                    pastilla de estado y no en la columna del chevron: esa (pl-1) es la primera que se pliega en una ventana
+                    angosta y se llevaría la única forma de eliminar el borrador desde la lista. */}
                 {verBorradores && borradores.map((b) => (
                   <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('factura-nueva', borradorRef('factura_ecf', b.id))}>
                     <td><CeldaNumeroBorrador /></td>
                     <td><span className={'cell-main' + (b.cliente ? '' : ' muted')}>{b.cliente ?? 'Sin cliente'}</span></td>
                     <td className="pl-2"><span className="ecf-tag">{b.etiqueta}</span></td>
                     <td className="muted text-sm">{etiquetaGuardado(b.guardadoEn)}</td>
-                    <td><EtiquetaBorrador /></td>
+                    <td>
+                      <div className="row gap-xs">
+                        <EtiquetaBorrador />
+                        <Btn
+                          variant="ghost" size="sm" icon="trash-2"
+                          aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
+                          onClick={(e) => { e.stopPropagation(); pedirEliminar(b) }}
+                        />
+                      </div>
+                    </td>
                     <td className="num pl-3"><span className="muted-3">—</span></td>
                     <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
-                    <td className="pl-1" onClick={(e) => e.stopPropagation()}>
-                      <Btn
-                        variant="ghost" size="sm" icon="trash-2"
-                        aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
-                        onClick={() => pedirEliminar(b)}
-                      />
-                    </td>
+                    <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
                 {rows.map((f) => (
