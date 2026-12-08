@@ -5,10 +5,10 @@ import {
 } from '@/components/ui'
 import { ApiError, listConduces, getConducePdf, formatApiDate } from '@/api'
 import type { ConduceRow } from '@/api'
-import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { CeldaFechaBorrador, CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
 import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
-import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
+import { mostrarBorradores } from '@/lib/borradores'
 import { presentDocument } from '@/lib/file'
 import { useSession } from '@/stores/auth'
 import { borradorRef, puedeVerVista, type Nav } from '@/config/navigation'
@@ -162,7 +162,7 @@ export function ConducesView({ nav }: { nav: Nav }) {
                         <span className={'cell-main' + (b.cliente ? '' : ' muted')} title={b.cliente ?? undefined}>{b.cliente ?? 'Sin cliente'}</span>
                       </div>
                     </td>
-                    <td className="muted text-sm pl-2">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="muted text-sm pl-2"><CeldaFechaBorrador fecha={formatApiDate(b.dia)} guardadoEn={b.guardadoEn} /></td>
                     <td className="pl-1"><span className="muted text-sm">Sin cotización</span></td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-sm" style={{ justifyContent: 'flex-end' }}>

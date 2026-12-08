@@ -15,7 +15,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { Cliente } from '../src/types/domain.ts'
 import {
   BORRADOR_KINDS, MAX_BORRADORES, MAX_BYTES, PREFIJO_CLAVE, TEXTO_MOTIVO,
-  avisoSalidaEcf, claveAlmacen, claveSesion, eliminarBorrador, etiquetaGuardado, fechaAlReabrir, guardarBorrador, kindDeCotizacion,
+  avisoSalidaEcf, claveAlmacen, claveSesion, eliminarBorrador, etiquetaGuardado, fechaAlReabrir, guardarBorrador, horaGuardado, kindDeCotizacion,
   leerBorrador, leerContenido, listarBorradores, mostrarBorradores,
   type Almacen, type BorradorKind, type ContenidoDe, type ContenidoConduce, type ContenidoEcf, type ContenidoEstandar,
   type ContenidoFerreteria, type ContenidoGratex, type ContenidoSimple, type EntradaBorrador, type LineaEcf, type LineaFerreteria,
@@ -733,6 +733,19 @@ chk('etiquetaGuardado: día y mes con dos cifras, hora sin ceros a la izquierda 
 chk('etiquetaGuardado: solo ASCII con espacios normales (idéntica en cualquier Node/ICU)',
   /^[\x20-\x7e]+$/.test(etiquetaGuardado(new Date(2026, 11, 7, 15, 45).getTime())) && !etiquetaGuardado(new Date(2026, 11, 7, 15, 45).getTime()).includes(' '))
 chk('etiquetaGuardado: NaN → "" (también infinito)', etiquetaGuardado(NaN) === '' && etiquetaGuardado(Infinity) === '')
+chk('horaGuardado: 15:45 → "3:45 p. m.", 00:05 → "12:05 a. m." y 12:30 → "12:30 p. m."',
+  horaGuardado(new Date(2026, 11, 7, 15, 45).getTime()) === '3:45 p. m.' && horaGuardado(new Date(2026, 11, 7, 0, 5).getTime()) === '12:05 a. m.'
+  && horaGuardado(new Date(2026, 11, 7, 12, 30).getTime()) === '12:30 p. m.')
+chk('horaGuardado: 00:00, 11:59, 12:00 y 23:59',
+  horaGuardado(new Date(2026, 11, 7, 0, 0).getTime()) === '12:00 a. m.' && horaGuardado(new Date(2026, 11, 7, 11, 59).getTime()) === '11:59 a. m.'
+  && horaGuardado(new Date(2026, 11, 7, 12, 0).getTime()) === '12:00 p. m.' && horaGuardado(new Date(2026, 11, 7, 23, 59).getTime()) === '11:59 p. m.')
+chk('horaGuardado: hora sin ceros a la izquierda y minutos con dos cifras (9:07)', horaGuardado(new Date(2027, 0, 1, 9, 7).getTime()) === '9:07 a. m.')
+chk('horaGuardado: solo ASCII con espacios normales (idéntica en cualquier Node/ICU)',
+  /^[\x20-\x7e]+$/.test(horaGuardado(new Date(2026, 11, 7, 15, 45).getTime())) && !horaGuardado(new Date(2026, 11, 7, 15, 45).getTime()).includes(' '))
+chk('horaGuardado: NaN → "" (también infinito)', horaGuardado(NaN) === '' && horaGuardado(Infinity) === '')
+chk('etiquetaGuardado es el día "dd/mm/aaaa", un espacio y la horaGuardado (la franja y las filas no se desfasan)',
+  [new Date(2026, 11, 7, 15, 45), new Date(2026, 11, 7, 0, 0), new Date(2027, 0, 1, 9, 7)].every((d) =>
+    etiquetaGuardado(d.getTime()) === `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${horaGuardado(d.getTime())}`))
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

@@ -7,10 +7,10 @@ import {
 } from '@/components/ui'
 import { ApiError, listFacturasSimples, deleteFacturaSimple, getFacturaSimplePdf } from '@/api'
 import type { FacturaSimpleRow, FormatoImpresion } from '@/api'
-import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { CeldaFechaBorrador, CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
 import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
-import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
+import { mostrarBorradores } from '@/lib/borradores'
 import { presentDocument } from '@/lib/file'
 import { useAnchoTirilla } from '@/stores/impresora'
 import { imprimirRecibo } from './imprimirRecibo'
@@ -19,9 +19,9 @@ import { borradorRef, type Nav } from '@/config/navigation'
 const PAGE_SIZES = [10, 25, 50]
 const SEARCH_DEBOUNCE_MS = 350
 
-function fecha(v: string): string {
+function fecha(v: string | number): string {
   const d = new Date(v)
-  return Number.isNaN(d.getTime()) ? (v ?? '—') : d.toLocaleDateString('es-DO')
+  return Number.isNaN(d.getTime()) ? (typeof v === 'string' ? v : '—') : d.toLocaleDateString('es-DO')
 }
 
 function cliente(f: FacturaSimpleRow): string {
@@ -199,7 +199,7 @@ export function SimpleInvoiceListView({ nav }: { nav: Nav }) {
                   <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('factura-simple-nueva', borradorRef('factura_simple', b.id))}>
                     <td><CeldaNumeroBorrador /></td>
                     <td><span className={'cell-main' + (b.cliente ? '' : ' muted')} title={b.cliente ?? undefined}>{b.cliente ?? 'Sin cliente'}</span></td>
-                    <td className="muted text-sm pl-1">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="muted text-sm pl-1"><CeldaFechaBorrador fecha={fecha(b.guardadoEn)} guardadoEn={b.guardadoEn} /></td>
                     <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-xs">

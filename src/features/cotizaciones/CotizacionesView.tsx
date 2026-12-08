@@ -4,10 +4,10 @@ import {
 } from '@/components/ui'
 import { listCotizaciones, formatApiDate } from '@/api'
 import type { CotizacionRow } from '@/api'
-import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { CeldaFechaBorrador, CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
 import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
-import { etiquetaGuardado, kindDeCotizacion, mostrarBorradores } from '@/lib/borradores'
+import { kindDeCotizacion, mostrarBorradores } from '@/lib/borradores'
 import { borradorRef, type Nav } from '@/config/navigation'
 import { useCotizacionFormato, type FormatoId } from './formatos'
 import { AccionesCotizacion } from './AccionesCotizacion'
@@ -119,7 +119,7 @@ export function CotizacionesView({ nav }: { nav: Nav }) {
                       </div>
                     </td>
                     {columnas === 'gratex' && <td className="text-sm muted pl-1">—</td>}
-                    <td className="muted text-sm pl-2">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="muted text-sm pl-2"><CeldaFechaBorrador fecha={formatApiDate(b.dia)} guardadoEn={b.guardadoEn} /></td>
                     <td className="num fw6">{b.total != null ? <Money value={b.total} cur={false} /> : <span className="muted-3">—</span>}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row gap-sm" style={{ justifyContent: 'flex-end' }}>

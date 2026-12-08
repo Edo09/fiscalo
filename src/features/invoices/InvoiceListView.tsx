@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap } from '@/components/ui'
-import { listFacturas, mapFacturaRow, getStats, isAceptado, isRechazo } from '@/api'
-import { CeldaNumeroBorrador, EtiquetaBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { listFacturas, mapFacturaRow, getStats, isAceptado, isRechazo, formatApiDate } from '@/api'
+import { CeldaFechaBorrador, CeldaNumeroBorrador, EtiquetaBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
 import { useBorradoresDe } from '@/features/borradores/useBorradores'
-import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
+import { mostrarBorradores } from '@/lib/borradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { ESTADO_INICIAL, useFacturasList } from '@/stores/facturasList'
 import type { FacturaEstadoUi } from '@/stores/facturasList'
@@ -228,7 +228,7 @@ export function InvoiceListView({ nav }: { nav: Nav }) {
                     <td><CeldaNumeroBorrador /></td>
                     <td><span className={'cell-main' + (b.cliente ? '' : ' muted')}>{b.cliente ?? 'Sin cliente'}</span></td>
                     <td className="pl-2"><span className="ecf-tag">{b.etiqueta}</span></td>
-                    <td className="muted text-sm">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="muted text-sm"><CeldaFechaBorrador fecha={formatApiDate(b.dia)} guardadoEn={b.guardadoEn} /></td>
                     <td>
                       <div className="row gap-xs">
                         <EtiquetaBorrador />

@@ -1,9 +1,9 @@
-// Las piezas que comparten los listados y la franja de un borrador guardado en este equipo: la etiqueta, la celda del
-// número, el diálogo de "Eliminar borrador" y el hook que lo maneja para las filas de una lista.
+// Las piezas que comparten los listados y la franja de un borrador guardado en este equipo: la etiqueta, las celdas del
+// número y de la fecha, el diálogo de "Eliminar borrador" y el hook que lo maneja para las filas de una lista.
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Badge, Btn, Modal } from '@/components/ui'
-import { claveSesion, eliminarBorrador, type BorradorKind } from '@/lib/borradores'
+import { claveSesion, eliminarBorrador, horaGuardado, type BorradorKind } from '@/lib/borradores'
 import { useSession } from '@/stores/auth'
 import '@/styles/borradores.css'
 import { almacenLocal, notificar } from './useBorradores'
@@ -19,6 +19,20 @@ export function CeldaNumeroBorrador() {
     <>
       <span className="mono text-sm fw6 muted">(Borrador)</span>
       <div className="cell-desc">Guardado en este equipo</div>
+    </>
+  )
+}
+
+/**
+ * Lo que va en la celda de la fecha de una fila de borrador: el día (`fecha`, ya con el formato de las filas reales de esa
+ * lista) y, debajo, tenue, la hora en que se guardó. En dos líneas, como la celda del número: el día con la hora al lado
+ * era más ancho que la fecha de cualquier fila real, y con un borrador en la lista la tabla plegaba columnas antes de tiempo.
+ */
+export function CeldaFechaBorrador({ fecha, guardadoEn }: { fecha: string; guardadoEn: number }) {
+  return (
+    <>
+      {fecha}
+      <div className="cell-desc">{horaGuardado(guardadoEn)}</div>
     </>
   )
 }

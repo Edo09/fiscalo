@@ -587,13 +587,24 @@ export function mostrarBorradores(a: { pagina: number; hayFiltro: boolean }): bo
 const dosCifras = (n: number): string => String(n).padStart(2, '0')
 
 /**
- * La hora de guardado para la lista, en hora local: '07/12/2026 3:45 p. m.'. Solo con los getters de Date (nada de Intl ni
- * toLocale*): la salida es idéntica en cualquier Node o navegador, con espacios normales. NaN (o fuera de rango) da ''.
+ * La hora de guardado, en hora local: '3:45 p. m.'. Solo con los getters de Date (nada de Intl ni toLocale*): la salida es
+ * idéntica en cualquier Node o navegador, con espacios normales. NaN (o fuera de rango) da ''.
+ */
+export function horaGuardado(ms: number): string {
+  const d = new Date(ms)
+  if (Number.isNaN(d.getTime())) return ''
+  const h = d.getHours()
+  return `${h % 12 || 12}:${dosCifras(d.getMinutes())} ${h < 12 ? 'a. m.' : 'p. m.'}`
+}
+
+/**
+ * El día y la hora de guardado para la franja del borrador, en hora local: '07/12/2026 3:45 p. m.'. Con la misma regla de
+ * `horaGuardado` (solo getters de Date, espacios normales); NaN (o fuera de rango) da ''. Las filas de los listados no la
+ * usan: llevan el día con el formato de sus filas reales y, debajo, la `horaGuardado`.
  */
 export function etiquetaGuardado(ms: number): string {
   const d = new Date(ms)
   if (Number.isNaN(d.getTime())) return ''
-  const h = d.getHours()
   const fecha = `${dosCifras(d.getDate())}/${dosCifras(d.getMonth() + 1)}/${String(d.getFullYear()).padStart(4, '0')}`
-  return `${fecha} ${h % 12 || 12}:${dosCifras(d.getMinutes())} ${h < 12 ? 'a. m.' : 'p. m.'}`
+  return `${fecha} ${horaGuardado(ms)}`
 }
