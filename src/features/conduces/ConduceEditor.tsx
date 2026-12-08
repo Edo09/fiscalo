@@ -2,11 +2,14 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Btn, Card, EmptyState, ErrorState, LoadingState, PageHead } from '@/components/ui'
 import { getClient, getConduce, getCotizacion, mapClientRow } from '@/api'
 import type { ClientRow, ConduceRow, CotizacionRow } from '@/api'
+import { BorradorAbrir } from '@/features/borradores/BorradorAbrir'
+import type { BorradorAbierto } from '@/features/borradores/useBorradores'
 import { useApiQuery, type ApiQueryState } from '@/hooks/useApiQuery'
-import { isConduceDesdeCotizacion, isConduceRef, type Nav, type PayloadConduce } from '@/config/navigation'
+import { isBorradorRef, isConduceDesdeCotizacion, isConduceRef, type Nav, type PayloadConduce } from '@/config/navigation'
 import { formatoDeFila } from '@/features/cotizaciones/formatos'
 import { useFormatoTenant } from '@/features/cotizaciones/formatos/useFormatoTenant'
 import { clienteDeFila, lineasDeFila } from '@/features/cotizaciones/formatos/ferreteria/lineas'
+import { fechaAlReabrir, type ContenidoConduce } from '@/lib/borradores'
 import { hoyLocal } from '@/lib/date'
 import {
   MSG_CONDUCE_NO_EXISTE, MSG_COTIZACION_NO_EXISTE, MSG_SOLO_FERRETERIA, avisoAjustesConduce,
@@ -15,12 +18,14 @@ import { ConduceForm, type InicialConduce } from './ConduceForm'
 
 /* FISCALO — Editor de conduces: carga el documento y abre el formulario.
 
-   Tres entradas (spec conduces 5.5; la tercera, decisión del 2026-10-08):
+   Cuatro entradas (spec conduces 5.5; la tercera, decisión del 2026-10-08):
    - desde una cotización (botón "Conduce" de Cotizaciones): un conduce nuevo
      con el cliente y las líneas de esa cotización, fechado hoy;
    - un conduce guardado (clic en su fila de Conduces);
    - uno nuevo en blanco, sin cotización (botón "Nuevo conduce" de Conduces,
-     payload { kind: 'nuevo' }): sin cliente ni líneas, fechado hoy.
+     payload { kind: 'nuevo' }): sin cliente ni líneas, fechado hoy;
+   - un borrador guardado en este equipo (fila "(Borrador)" de Conduces,
+     payload BorradorRef): el conduce en blanco con lo que se dejó escrito.
 
    El formulario se monta UNA vez, con todo resuelto: el documento y también
    el cliente (si se borró, abre sin cliente y lo dice). Montarlo antes y
@@ -40,6 +45,15 @@ export function ConduceEditor({ nav, payload }: { nav: Nav; payload: PayloadCond
   if (habilitado.current) {
     if (isConduceRef(payload)) return <EditorExistente nav={nav} conduceId={payload.id} />
     if (isConduceDesdeCotizacion(payload)) return <EditorDesdeCotizacion nav={nav} cotizacionId={payload.cotizacionId} />
+    // Un borrador guardado en este equipo: solo el de un conduce. Con otro `tipo` (no debería llegar: payloadConduce lo descarta)
+    // se cae a un conduce en blanco, como antes de que existieran los borradores.
+    if (isBorradorRef(payload) && payload.tipo === 'conduce') {
+      return (
+        <BorradorAbrir key={payload.id} kind="conduce" id={payload.id} nav={nav} listado="conduces">
+          {(abierto) => <EditorDesdeBorrador nav={nav} abierto={abierto} />}
+        </BorradorAbrir>
+      )
+    }
     return <EditorEnBlanco nav={nav} />
   }
   // Solo el que sale de una cotización vuelve a Cotizaciones; los demás, a Conduces.
@@ -204,6 +218,33 @@ function EditorEnBlanco({ nav }: { nav: Nav }) {
     avisoCargos: null,
   }))
   return <ConduceForm nav={nav} inicial={inicial} />
+}
+
+/**
+ * Un conduce en blanco que se reabre desde un borrador guardado en este equipo (BorradorAbrir ya lo leyó, saneado). Como
+ * EditorEnBlanco, no lee nada del servidor y arma `inicial` una sola vez: el formulario toma todo del PRIMER render (su baseline
+ * de «sin tocar» sale de ahí). La fecha reabre como hoy si era la del día en que se guardó (la de por defecto) y se queda si
+ * se escribió otra a propósito (fechaAlReabrir). El cliente se usa tal como se guardó (la ficha entera); el nombre libre lo
+ * toma el formulario del mismo borrador (`borradorGuardado`).
+ */
+function EditorDesdeBorrador({ nav, abierto }: { nav: Nav; abierto: BorradorAbierto<ContenidoConduce> }) {
+  const [inicial] = useState<InicialConduce>(() => {
+    const c = abierto.contenido
+    return {
+      conduceId: null,
+      cotizacionId: null,
+      codigo: '',
+      cotizacionCodigo: null,
+      fecha: fechaAlReabrir(c.fecha, abierto.dia, hoyLocal()),
+      fechaGuardada: '',
+      lineas: c.lineas,
+      cliente: c.cliente,
+      clienteCompleto: true,
+      clienteBorrado: false,
+      avisoCargos: null,
+    }
+  })
+  return <ConduceForm nav={nav} inicial={inicial} borradorGuardado={abierto} />
 }
 
 function EditorExistente({ nav, conduceId }: { nav: Nav; conduceId: number }) {

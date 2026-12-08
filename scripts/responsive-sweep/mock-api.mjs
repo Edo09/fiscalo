@@ -204,6 +204,14 @@ http
       return send(res, 200, { status: true, data: { id: 9201, code: 'COT-009201', numero: 9201, total: 1180 } })
     }
 
+    // Crear un conduce: el generico de abajo responde {}, y sin id ni codigo el formulario no puede decir cual creo (el modal "Conduce
+    // ... creado" los lee). Igual que arriba, --lento y --falla ya pasaron por filtrarCreacion. Los conduces existen solo con
+    // --formato=ferreteria: con otro formato la vista saca de la pantalla.
+    if (req.method === 'POST' && pathname === '/api/conduces') {
+      console.log(req.method, pathname)
+      return send(res, 200, { status: true, data: { id: 9301, code: 'CND-009301', numero: 9301 } })
+    }
+
     if (req.method !== 'GET') {
       console.log(req.method, pathname)
       return send(res, 200, { status: true, data: {} })

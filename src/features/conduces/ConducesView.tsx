@@ -5,10 +5,13 @@ import {
 } from '@/components/ui'
 import { ApiError, listConduces, getConducePdf, formatApiDate } from '@/api'
 import type { ConduceRow } from '@/api'
+import { CeldaNumeroBorrador, useEliminarBorrador } from '@/features/borradores/PiezasBorrador'
+import { useBorradoresDe } from '@/features/borradores/useBorradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
+import { etiquetaGuardado, mostrarBorradores } from '@/lib/borradores'
 import { presentDocument } from '@/lib/file'
 import { useSession } from '@/stores/auth'
-import { puedeVerVista, type Nav } from '@/config/navigation'
+import { borradorRef, puedeVerVista, type Nav } from '@/config/navigation'
 import { useFormatoTenant } from '@/features/cotizaciones/formatos/useFormatoTenant'
 import { conduceAFacturaPrefill, conduceAFacturaSimplePrefill, nombreConduce } from './conversion'
 
@@ -66,6 +69,17 @@ export function ConducesView({ nav }: { nav: Nav }) {
   const cargando = data == null && error == null
   const submitSearch = () => { setQuery(input.trim()); setPage(1) }
 
+  // Los borradores guardados en este equipo van arriba, solo en la primera página y sin búsqueda, y solo cuando la empresa es
+  // de Ferretería (`listo`: los conduces no existen en otro formato). No son conduces: no entran en el subtítulo ni en el pie de
+  // página (`total` sigue siendo lo que cuenta el servidor). Esta lista no tiene más filtro que la búsqueda y arranca sin ella
+  // (page 1, input y query vacíos): ningún valor inicial que descontar.
+  const borradores = useBorradoresDe('conduce')
+  const { pedirEliminar, modalEliminar } = useEliminarBorrador('conduce')
+  const verBorradores = listo && borradores.length > 0 && mostrarBorradores({
+    pagina: page,
+    hayFiltro: input.trim() !== '' || query !== '',
+  })
+
   const openPdf = async (c: ConduceRow) => {
     setPdfBusy(c.id)
     try {
@@ -115,7 +129,7 @@ export function ConducesView({ nav }: { nav: Nav }) {
           <ErrorState title="No se pudieron cargar los conduces" onRetry={reload}>{error}</ErrorState>
         ) : cargando ? (
           <LoadingState rows={6} />
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && !verBorradores ? (
           <EmptyState icon="truck" title="No hay conduces"
             action={query ? undefined : (
               <Btn variant="primary" icon="plus" onClick={nuevo}>Nuevo conduce</Btn>
@@ -137,6 +151,30 @@ export function ConducesView({ nav }: { nav: Nav }) {
                 </tr>
               </thead>
               <tbody>
+                {/* Borradores de este equipo, primero. Mismas celdas que una fila (y las mismas clases de plegado): el clic abre
+                    el borrador, y la papelera lo elimina con confirmación sin abrirlo. Un borrador no lleva cotización ni PDF. */}
+                {verBorradores && borradores.map((b) => (
+                  <tr className="bd-fila" key={'b-' + b.id} onClick={() => nav('conduce-editar', borradorRef('conduce', b.id))}>
+                    <td><CeldaNumeroBorrador /></td>
+                    <td>
+                      <div className="row gap-sm">
+                        <Avatar name={b.cliente || '—'} size={28} />
+                        <span className={'cell-main' + (b.cliente ? '' : ' muted')} title={b.cliente ?? undefined}>{b.cliente ?? 'Sin cliente'}</span>
+                      </div>
+                    </td>
+                    <td className="muted text-sm pl-2">{etiquetaGuardado(b.guardadoEn)}</td>
+                    <td className="pl-1"><span className="muted text-sm">Sin cotización</span></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="row gap-sm" style={{ justifyContent: 'flex-end' }}>
+                        <Btn
+                          variant="ghost" size="sm" icon="trash-2"
+                          onClick={() => pedirEliminar(b)}
+                          aria-label={'Eliminar borrador de ' + (b.cliente ?? 'sin cliente')}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
                 {rows.map((c) => {
                   // El cliente se pudo borrar: queda el nombre que guardó el conduce.
                   const cliente = nombreConduce(c) || '—'
@@ -201,6 +239,9 @@ export function ConducesView({ nav }: { nav: Nav }) {
           </div>
         </div>
       )}
+
+      {/* A nivel de página, fuera de la tabla: un clic en el diálogo no debe llegar a la fila (que abre el borrador). */}
+      {modalEliminar}
     </div>
   )
 }

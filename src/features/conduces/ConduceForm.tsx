@@ -6,6 +6,8 @@ import {
   ApiError, createConduce, updateConduce, deleteConduce, previewConduce, getConducePdf, getBranding, getEmisor,
 } from '@/api'
 import type { ConduceInput } from '@/api'
+import { BorradorBanner } from '@/features/borradores/BorradorBanner'
+import { useBorrador, type BorradorAbierto } from '@/features/borradores/useBorradores'
 import { NewClientModal } from '@/features/clients/NewClientModal'
 import { ProductoCombobox } from '@/features/products/ProductoCombobox'
 import { UnidadMedidaSelect } from '@/components/UnidadMedidaSelect'
@@ -21,6 +23,7 @@ import { TEXTOS_CONDUCE, imprimirGuardado } from '@/features/cotizaciones/format
 import { MAX_DESCRIPCION, type LineaFerreteriaForm } from '@/features/cotizaciones/formatos/ferreteria/schema'
 import { presentDocument } from '@/lib/file'
 import { ahoraLocal } from '@/lib/date'
+import type { ContenidoConduce } from '@/lib/borradores'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
 import { useAvisoSalida } from '@/hooks/useAvisoSalida'
@@ -47,7 +50,13 @@ import '@/styles/factura-doc.css'
 
    Guardar (crear o editar) no navega ni avisa con un toast: abre un modal que
    pregunta si volver a la lista (ConduceGuardadoModal; decisión del 2026-10-08).
-   Eliminar sí avisa con un toast y vuelve a la lista. */
+   Eliminar sí avisa con un toast y vuelve a la lista.
+
+   Un conduce EN BLANCO (sin cotización y sin guardar) se puede dejar como
+   borrador en este equipo (features/borradores): botón "Guardar borrador", la
+   tercera opción del aviso de salida y, al abrir uno, la franja sobre el papel.
+   `borradorGuardado` lo trae ConduceEditor y alimenta solo el estado inicial.
+   Uno que sale de una cotización y uno guardado siguen como siempre. */
 
 /** Lo que el editor sabe del conduce al abrirlo. */
 export interface InicialConduce {
@@ -92,7 +101,17 @@ interface FotoConduce {
 const fotoDe = (clienteId: string | null, fecha: string, lineas: LineaFerreteriaForm[]): FotoConduce =>
   ({ clienteId, fecha, lineas: fotoLineas(lineas, lineaVacia) })
 
-export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduce }) {
+export function ConduceForm({ nav, inicial, borradorGuardado = null }: {
+  nav: Nav
+  inicial: InicialConduce
+  /**
+   * El borrador guardado en este equipo (features/borradores) desde el que se abrió un conduce EN BLANCO; null = en blanco
+   * sin borrador, desde una cotización o guardado. Solo alimenta el nombre libre de abajo: el resto de lo suyo ya viene en
+   * `inicial` (ConduceEditor), y todo tiene que quedar completo en el PRIMER render, porque useBorrador toma de ese render la
+   * firma de «lo guardado»: un borrador sin tocar sale limpio (sin aviso al salir) solo si el formulario ya nace tal como estaba.
+   */
+  borradorGuardado?: BorradorAbierto<ContenidoConduce> | null
+}) {
   const queryClient = useQueryClient()
   const { conduceId, cotizacionId, codigo } = inicial
   const editando = conduceId != null
@@ -106,7 +125,7 @@ export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduc
   /** El cliente guardado se borró; se apaga al elegir otro. */
   const [clienteBorrado, setClienteBorrado] = useState(inicial.clienteBorrado)
   /** Nombre escrito a mano (NombreClienteLibre) que todavía no se guardó como cliente. */
-  const [clienteLibre, setClienteLibre] = useState('')
+  const [clienteLibre, setClienteLibre] = useState(() => borradorGuardado?.contenido.clienteLibre ?? '')
   /** Lo escrito en el buscador de clientes sin elegir un resultado. */
   const [busquedaCliente, setBusquedaCliente] = useState('')
   const [nuevoCliente, setNuevoCliente] = useState(false)
@@ -157,14 +176,35 @@ export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduc
   // Las marcas, solo en uno guardado (como la factura simple): en uno nuevo todo
   // es nuevo, y marcarlo no diría nada.
   const marca = (cond: boolean) => (editando && cond ? ' fx-mod' : '')
+
+  // --- Borrador local ---
+  // El borrador local de este conduce (features/borradores): solo se guarda si la persona lo pide, y crear el conduce lo quita
+  // (ver guardar). Solo un conduce EN BLANCO lo ofrece (sin cotización y sin guardar); uno que sale de una cotización y uno
+  // guardado también llaman al hook (no hay hooks condicionales), pero nada los ata ni los guarda. Se guardan las líneas con
+  // contenido (enUso): una fila vacía nunca hace sucio a un borrador.
+  const puedeBorrador = conduceId == null && cotizacionId == null
+  const hayAlgo = cliente != null || clienteLibre.trim() !== '' || enUso.length > 0
+  const borr = useBorrador({
+    kind: 'conduce',
+    contenido: { cliente, clienteLibre, fecha, lineas: enUso },
+    resumen: { cliente: cliente?.nombre ?? (clienteLibre.trim() || null), total: null, etiqueta: null },
+    abierto: borradorGuardado,
+  })
   const salida = useAvisoSalida(
-    hayCambios,
+    // En blanco pregunta con algo tocado Y sin guardar: un borrador recién guardado, o abierto y sin tocar, sale sin avisar. Un
+    // cambio de fecha solo sigue preguntando, sin la tercera opción (esa pide algo escrito). Uno de una cotización o guardado: como siempre.
+    puedeBorrador ? hayCambios && borr.sucio : hayCambios,
     editando
       ? `Los cambios del conduce ${codigo} no se han guardado. Si sales ahora, se pierden.`
       : 'Este conduce no se ha guardado: no tiene número y no aparecerá en el listado. Si sales ahora, se pierden tus cambios.',
     // Mientras se guarda o se borra no se pregunta: la navegación espera.
     guardando || borrando,
+    // Con algo escrito, el diálogo de salida ofrece dejarlo como borrador (no mientras se guarda).
+    puedeBorrador && hayAlgo && !guardando ? borr.guardar : null,
   )
+  const tituloGuardar = !hayAlgo
+    ? 'Escribe un cliente o una línea para guardar el borrador.'
+    : !borr.sucio ? 'El borrador está al día.' : undefined
   // Uno nuevo desde una cotización sale de Cotizaciones; uno guardado o uno en
   // blanco, de Conduces: Cancelar vuelve allí.
   const volver = () => nav(desdeCotizacion ? 'cotizaciones' : 'conduces')
@@ -272,6 +312,9 @@ export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduc
       } else {
         const res = await createConduce(cuerpo)
         yaCreado.current = true
+        // El conduce ya existe: su borrador (si la persona lo guardó) ya no hace falta. Una creación que falla salta al catch
+        // de abajo y lo conserva. Este formulario no navega al crear (abre el modal), así que la franja desaparece enseguida.
+        borr.alCrearDocumento()
         resultado = { accion: 'creado', id: res.id, codigo: res.code }
       }
     } catch (e) {
@@ -375,6 +418,12 @@ export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduc
           </span>
         ) : null}
       </div>
+
+      {/* Borrador guardado en este equipo: dice cuándo se guardó y deja eliminarlo. Eliminado, ya no hay nada que perder. */}
+      <BorradorBanner
+        borr={borr}
+        onEliminado={() => { salida.liberar(); nav('conduces', null, { replace: true }) }}
+      />
 
       <article className="fx-sheet">
         {/* --- Emisor + identificación del documento --- */}
@@ -577,6 +626,13 @@ export function ConduceForm({ nav, inicial }: { nav: Nav; inicial: InicialConduc
             guardando={guardando}
             // Con el modal abierto (o ya creado) no hay nada más que guardar.
             bloqueado={borrando || guardado != null}
+            // Solo un conduce en blanco se deja como borrador. Con el modal de «creado» abierto tampoco: un segundo documento
+            // duplicaría el conduce recién creado (el borrador ya se quitó y el formulario sigue montado detrás).
+            borrador={puedeBorrador ? {
+              onGuardar: () => void borr.guardar(),
+              disabled: !hayAlgo || !borr.sucio || guardando || guardado != null,
+              titulo: tituloGuardar,
+            } : undefined}
           />
         </div>
       </div>
