@@ -13,7 +13,8 @@
 //   --estricto    GET /api/branding trae inventario_estricto: true (la empresa bloquea las ventas sin existencia)
 //   --formato=<gratex|estandar|ferreteria>  el formato de cotizacion de la empresa: GET /api/branding lo trae en cotizacion_formato y
 //                 toda cotizacion que sirve el mock se guardo con el (su fila dice `formato`, y de ella salen las acciones de Facturar).
-//                 Sin la bandera no hay campo ni formato en las filas: Gratex, como siempre
+//                 Sin la bandera, branding no trae cotizacion_formato y las filas llevan `formato: null` (las del fixture) y su
+//                 renglon en `items`, como todas: Gratex, como siempre
 //   --out    donde se guardan los resultados (por defecto <carpeta temporal>/fiscalo-sweep, o SWEEP_OUT)
 // Ademas guarda los resultados del barrido: POST /api/__sweep/save?name=<ruta relativa> -> <out>/<ruta>
 import http from 'node:http'

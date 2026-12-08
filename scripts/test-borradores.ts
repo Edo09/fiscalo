@@ -67,8 +67,9 @@ function fakeAlmacen(fallos: Fallos = {}) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Un contenido válido por tipo, con TODOS los campos distintos de su valor por defecto: un lector que se olvide de copiar
-// un campo (y lo deje en su defecto) no pasa la ida y vuelta. Tipados contra ContenidoDe<K>: si el formulario cambia la
-// forma de sus líneas, el error de tipos sale aquí.
+// un campo (y lo deje en su defecto) no pasa la ida y vuelta. Tipados contra ContenidoDe<K>: si ese tipo cambia, el error de
+// tipos sale aquí; si un formulario cambia la forma de sus líneas, sale donde el formulario arma su contenido o se rehidrata
+// de un borrador (allí sus líneas se comprueban contra ContenidoDe<K>), no aquí.
 // ---------------------------------------------------------------------------------------------------------------------
 const S = 'ana@x.com'
 const HOY = '2026-12-07'

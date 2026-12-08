@@ -84,8 +84,10 @@ export interface BorradorControl {
   /** El borrador al que está atado el formulario (abierto desde uno, o guardado desde aquí); null si no hay ninguno. */
   guardado: { id: string; guardadoEn: number } | null
   /**
-   * Lo escrito difiere de lo último guardado, o de lo que el formulario mostró al abrir un borrador. Sin borrador atado
-   * siempre es true: cada formulario decide, con su propia comprobación de "hay algo escrito", si eso cuenta.
+   * Lo escrito difiere de lo último guardado, o de lo que el formulario mostró al abrir un borrador. Un formulario que nunca
+   * tuvo borrador (ni abierto desde uno ni guardado desde aquí) siempre es true: cada formulario decide, con su propia
+   * comprobación de "hay algo escrito", si eso cuenta. Tras `alCrearDocumento()` conserva el valor que tenía, así que puede
+   * ser false sin borrador atado: el formulario debe llamar igualmente a `salida.liberar()`.
    */
   sucio: boolean
   /** Guarda lo que hay en pantalla, o lo actualiza si ya hay un borrador atado (nunca una segunda copia). true = quedó guardado. */

@@ -1291,7 +1291,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
             {previewing ? 'Generando…' : 'Vista previa'}
           </Btn>
           {/* Solo en una factura en blanco: una conversión no se deja como borrador. Tampoco con la emisión sin confirmar:
-              la factura ya existe y, junto a «Ver factura», el botón ensancha la barra hasta recortar el principal (1024 px). */}
+              la factura ya existe. */}
           {puedeBorrador && facturaEnVuelo == null && (
             <Btn variant="secondary" icon="save" className="bd-guardar" onClick={() => void borr.guardar()} disabled={!puedeGuardar || !borr.sucio} title={tituloGuardar}>
               Guardar borrador

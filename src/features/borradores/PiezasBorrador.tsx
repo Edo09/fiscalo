@@ -58,7 +58,7 @@ export function ConfirmarEliminarBorrador({ cliente = null, onConfirmar, onCance
  * La lista pinta `modalEliminar` a nivel de página, FUERA de la tabla: el diálogo no es un portal, y un clic dentro de él
  * llegaría a la fila (que abre el borrador) si estuviera dentro de ella.
  */
-// eslint-disable-next-line react-refresh/only-export-components -- el hook va junto a las piezas que sirve (así lo pide el plan)
+// eslint-disable-next-line react-refresh/only-export-components -- el archivo exporta el hook junto a los componentes que sirve; solo cuesta el Fast Refresh de este módulo
 export function useEliminarBorrador(kind: BorradorKind): {
   pedirEliminar: (b: { id: string; cliente: string | null }) => void
   modalEliminar: ReactNode
