@@ -137,6 +137,58 @@ export function respuestaEsDeLaVista(
   return respuesta !== null && respuesta.agrupar === agrupar
 }
 
+/** Lo que la pantalla lee de una respuesta del API para decidir qué pintar (`ReporteVentas` lo cumple). */
+export interface RespuestaVentasEnPantalla {
+  agrupar: AgrupacionVentas
+  desde: string
+  hasta: string
+  filtros: FiltrosVentas
+  totales: { cantidad: number }
+}
+
+/**
+ * ¿La respuesta que hay es de lo que se pidió, en rango y filtros? Con `keepPrevious`, al cambiar un filtro o una fecha
+ * sigue en pantalla la respuesta anterior hasta que llega la nueva, con los chips ya cambiados: las cifras serían de
+ * otra consulta. La vista no cuenta (los totales son los mismos en todas) y de cada filtro cuenta el valor, no la
+ * etiqueta. Un API viejo no manda `filtros`, de ahí el `?.`.
+ */
+export function respuestaEsDeLaConsulta(
+  params: VentasParams,
+  respuesta: Pick<RespuestaVentasEnPantalla, 'desde' | 'hasta' | 'filtros'> | null,
+): boolean {
+  if (respuesta === null) return false
+  if (respuesta.desde !== params.desde || respuesta.hasta !== params.hasta) return false
+  return NOMBRES_FILTRO.every((n) => params[n] === respuesta.filtros?.[n]?.valor)
+}
+
+/** Lo que se pinta en el cuerpo, bajo las tarjetas de totales. */
+export type CuerpoVentas = 'error' | 'carga' | 'vacio' | 'detalle' | 'lineas' | 'grupos'
+
+/**
+ * Qué pintar en el cuerpo de la pantalla y si lo que se ve (totales, gráfico y tabla) es de una consulta anterior y debe
+ * atenuarse. `consultando` es que hay una petición en vuelo.
+ *
+ * La respuesta de otra pestaña no se pinta bajo la pestaña nueva (la tabla se elige por la vista de la respuesta), y un
+ * «sin documentos» de la consulta anterior no se da por el de la nueva: «Quitar filtros» no debe decir «sin ventas en el
+ * período» mientras llegan las ventas. Cambiar un filtro o una fecha dentro de la misma vista deja ver lo anterior, sin
+ * parpadear, y lo atenúa mientras la petición sigue en vuelo; una que ya terminó no se atenúa aunque no coincida.
+ */
+export function estadoDeLaPantalla(e: {
+  error: string | null
+  consultando: boolean
+  agrupar: AgrupacionVentas
+  params: VentasParams
+  respuesta: RespuestaVentasEnPantalla | null
+}): { cuerpo: CuerpoVentas; atenuada: boolean } {
+  if (e.error) return { cuerpo: 'error', atenuada: false }
+  const r = e.respuesta
+  const atenuada = e.consultando && r !== null && !respuestaEsDeLaConsulta(e.params, r)
+  if (r === null || !respuestaEsDeLaVista(e.agrupar, r)) return { cuerpo: 'carga', atenuada }
+  if (r.totales.cantidad === 0) return { cuerpo: atenuada ? 'carga' : 'vacio', atenuada }
+  const clase = vistaDe(e.agrupar).clase
+  return { cuerpo: clase === 'detalle' ? 'detalle' : clase === 'linea' ? 'lineas' : 'grupos', atenuada }
+}
+
 // ---------------------------------------------------------------------------
 // Filtros: listas fijas, tocar una fila y las listas del panel
 // ---------------------------------------------------------------------------

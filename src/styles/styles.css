@@ -572,6 +572,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: var(--tbl-fs); }
 /* Fila de cuadre de producto o categoría (no es un producto): se lee como nota, no como dato. Va después de
    `.cell-main`, que también pone el color, para que gane esta. */
 .rv-cuadre { color: var(--text-3); font-style: italic; }
+/* Totales, gráfico y tabla son de la consulta anterior (cambió un filtro o una fecha) y la nueva todavía no llega. La
+   espera de .35 s antes de bajar la opacidad evita que una respuesta rápida parpadee. */
+.rv-atenuada { opacity: .55; transition: opacity .2s ease .35s; }
 .row-check { width: 36px; }
 
 .checkbox {

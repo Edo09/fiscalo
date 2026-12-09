@@ -4,11 +4,12 @@
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-ventas-reporte.ts
 import { qs } from '../src/api/qs.ts'
-import type { FiltrosVentas } from '../src/api/types.ts'
+import type { AgrupacionVentas, FiltrosVentas } from '../src/api/types.ts'
 import {
   CLAVES_DE_CUADRE, ETIQUETA_FILTRO, FORMAS_PAGO, MAX_BARRAS, NOMBRES_FILTRO, SIN_CAJA, SIN_CLIENTE, SIN_FILTROS, TIPOS_COMPROBANTE,
   VISTAS, VISTAS_MAS, VISTAS_PRINCIPALES, cajaVisible, chipsDe, conFiltro, contarFiltros, datosGrafico, esFilaDeCuadre, filtroDeFila,
-  fmtFecha, opcionesDeFilas, parametrosDeVentas, respuestaEsDeLaVista, textoUnidades, vistaDe, vistaMasActiva,
+  estadoDeLaPantalla, fmtFecha, opcionesDeFilas, parametrosDeVentas, respuestaEsDeLaConsulta, respuestaEsDeLaVista, textoUnidades,
+  vistaDe, vistaMasActiva,
 } from '../src/lib/ventasReporte.ts'
 
 let fallos = 0
@@ -173,6 +174,56 @@ igual('hasta 14 barras todas llevan rótulo', rotulos(14)?.every((c) => c !== ''
 igual('con 30 solo se rotula una de cada tres, desde la primera (si no, el eje se sale de la tarjeta)',
   rotulos(30)?.filter((c) => c !== ''), ['01', '04', '07', '10', '13', '16', '19', '22', '25', '28'])
 igual('la barra sin rótulo conserva el aviso completo', datosGrafico('dia', treinta)?.[1].mes, '02/11/2026')
+
+console.log('respuestaEsDeLaConsulta')
+// Lo que se pidió y lo que llegó. La respuesta trae `desde`, `hasta` y los `filtros` que el API aplicó.
+const pedido = (agrupar: AgrupacionVentas, filtros: FiltrosVentas = {}) => parametrosDeVentas('2026-12-01', '2026-12-09', agrupar, filtros)
+const llego = (agrupar: AgrupacionVentas, filtros: FiltrosVentas = {}, cantidad = 3, desde = '2026-12-01') =>
+  ({ agrupar, desde, hasta: '2026-12-09', filtros, totales: { cantidad } })
+igual('mismo rango y sin filtros: es la respuesta pedida', respuestaEsDeLaConsulta(pedido('cliente'), llego('cliente')), true)
+igual('la vista no cuenta: los totales son los mismos en todas',
+  respuestaEsDeLaConsulta(pedido('vendedor', { vendedor: ana }), llego('cliente', { vendedor: ana })), true)
+igual('se puso un filtro y la respuesta es de antes: no es la pedida',
+  respuestaEsDeLaConsulta(pedido('cliente', { vendedor: ana }), llego('cliente')), false)
+igual('se quitó un filtro y la respuesta todavía lo trae: no es la pedida',
+  respuestaEsDeLaConsulta(pedido('cliente'), llego('cliente', { caja: caja2 })), false)
+igual('otro valor del mismo filtro',
+  respuestaEsDeLaConsulta(pedido('cliente', { caja: caja2 }), llego('cliente', { caja: { valor: '3', etiqueta: 'Caja 3' } })), false)
+igual('la etiqueta no cuenta, solo el valor',
+  respuestaEsDeLaConsulta(pedido('cliente', { caja: caja2 }), llego('cliente', { caja: { valor: '2', etiqueta: 'Caja principal' } })), true)
+igual('otro rango', respuestaEsDeLaConsulta(pedido('cliente'), llego('cliente', {}, 3, '2026-11-01')), false)
+igual('sin respuesta', respuestaEsDeLaConsulta(pedido('cliente'), null), false)
+igual('un API viejo no manda `filtros`: no revienta',
+  respuestaEsDeLaConsulta(pedido('cliente'), { desde: '2026-12-01', hasta: '2026-12-09' } as never), true)
+
+console.log('estadoDeLaPantalla')
+type Llego = ReturnType<typeof llego>
+// `filtros`: los que se piden ahora. `respuesta`: lo que hay en pantalla, que con `keepPrevious` puede ser de antes.
+const estado = (
+  agrupar: AgrupacionVentas,
+  o: { error?: string | null; consultando?: boolean; filtros?: FiltrosVentas; respuesta?: Llego | null } = {},
+) => estadoDeLaPantalla({
+  error: o.error ?? null, consultando: o.consultando ?? false, agrupar, params: pedido(agrupar, o.filtros), respuesta: o.respuesta ?? null,
+})
+igual('un error manda, aunque quede una respuesta vieja',
+  estado('cliente', { error: 'No se pudo', respuesta: llego('cliente') }), { cuerpo: 'error', atenuada: false })
+igual('sin respuesta: carga', estado('cliente'), { cuerpo: 'carga', atenuada: false })
+igual('la respuesta de otra pestaña no se pinta bajo la pestaña nueva',
+  estado('vendedor', { consultando: true, respuesta: llego('cliente') }), { cuerpo: 'carga', atenuada: false })
+igual('cada vista pinta la tabla de su clase',
+  (['documento', 'producto', 'categoria', 'vendedor', 'dia'] as const).map((v) => estado(v, { respuesta: llego(v) }).cuerpo),
+  ['detalle', 'lineas', 'lineas', 'grupos', 'grupos'])
+igual('sin documentos: vacío', estado('cliente', { respuesta: llego('cliente', {}, 0) }), { cuerpo: 'vacio', atenuada: false })
+igual('el vacío de antes no se da por el de la consulta nueva («Quitar filtros»)',
+  estado('cliente', { consultando: true, respuesta: llego('cliente', { caja: caja2 }, 0) }), { cuerpo: 'carga', atenuada: true })
+igual('cambió un filtro: la tabla de antes se ve, atenuada, hasta que llegue la nueva',
+  estado('cliente', { consultando: true, filtros: { vendedor: ana }, respuesta: llego('cliente') }), { cuerpo: 'grupos', atenuada: true })
+igual('un filtro y la vista cambian a la vez (tocar una fila): carga, con las cifras de antes atenuadas',
+  estado('documento', { consultando: true, filtros: { vendedor: ana }, respuesta: llego('vendedor') }), { cuerpo: 'carga', atenuada: true })
+igual('una consulta que ya terminó no se atenúa aunque la respuesta no coincida (la fecha vacía que el API completa)',
+  estado('cliente', { filtros: { vendedor: ana }, respuesta: llego('cliente') }), { cuerpo: 'grupos', atenuada: false })
+igual('recargar lo mismo no atenúa (sin parpadeo al volver a la ventana)',
+  estado('cliente', { consultando: true, respuesta: llego('cliente') }), { cuerpo: 'grupos', atenuada: false })
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

@@ -10,7 +10,7 @@ import type { AgrupacionVentas, FiltrosVentas, FormatoExportacion, VentaDocument
 import { downloadBlob } from '@/lib/file'
 import { hoyLocal } from '@/lib/date'
 import {
-  SIN_FILTROS, conFiltro, contarFiltros, datosGrafico, filtroDeFila, fmtFecha, parametrosDeVentas, respuestaEsDeLaVista,
+  SIN_FILTROS, conFiltro, contarFiltros, datosGrafico, estadoDeLaPantalla, filtroDeFila, fmtFecha, parametrosDeVentas,
   vistaDe,
 } from '@/lib/ventasReporte'
 import type { Nav } from '@/config/navigation'
@@ -54,14 +54,17 @@ export function VentasView({ nav }: { nav: Nav }) {
   )
   const data = q.data
   const vista = vistaDe(agrupar)
-  // Con `keepPrevious`, al cambiar de pestaña `data` sigue siendo la respuesta de la anterior hasta que llega la
-  // nueva: se pintaría una tabla con filas de una vista bajo las columnas de otra. La tabla se elige por la vista
-  // de la respuesta y, mientras no coincida con la pestaña, se muestra la carga.
-  const vigente = respuestaEsDeLaVista(agrupar, data)
+  // Con `keepPrevious`, al cambiar de pestaña, de filtro o de fecha `data` sigue siendo la respuesta anterior hasta que
+  // llega la nueva. Qué pintar entonces se decide en `estadoDeLaPantalla` (lo prueba scripts/test-ventas-reporte.ts):
+  // la tabla se elige por la vista de la respuesta, un «sin ventas» de antes no se da por el de ahora, y lo que es de
+  // otra consulta se atenúa mientras la nueva tarda.
+  const { cuerpo, atenuada } = estadoDeLaPantalla({
+    error: q.error, consultando: q.fetching, agrupar, params, respuesta: data,
+  })
   const vacio = !!data && data.totales.cantidad === 0
   const hayFiltros = contarFiltros(filtros) > 0
   // Un gráfico sobre la tabla en las vistas por periodo (día, mes y hora), cuando hay barras que comparar.
-  const barras = vigente && !q.error && data ? datosGrafico(agrupar, data.filas as VentaGrupo[]) : null
+  const barras = cuerpo === 'grupos' && data ? datosGrafico(agrupar, data.filas as VentaGrupo[]) : null
 
   // Tocar una fila de un reporte agrupado la aplica como filtro y pasa al detalle de esos documentos.
   const alTocarFila = (fila: VentaGrupo) => {
@@ -69,6 +72,35 @@ export function VentasView({ nav }: { nav: Nav }) {
     if (!r) return
     setFiltros((f) => conFiltro(f, r.nombre, r.valor))
     setAgrupar('documento')
+  }
+
+  // Lo que va dentro de la tarjeta de la tabla; `estadoDeLaPantalla` ya decidió cuál.
+  const tabla = () => {
+    if (cuerpo === 'error') return <ErrorState title="No se pudo cargar el reporte" onRetry={q.reload}>{q.error}</ErrorState>
+    // `carga` cubre `loading`, cualquier hueco sin dato ni error y la respuesta de otra pestaña; el `!data` solo le dice
+    // a TypeScript que de aquí en adelante hay respuesta.
+    if (!data || cuerpo === 'carga') return <LoadingState rows={7} />
+    if (cuerpo === 'vacio') {
+      return (
+        <EmptyState
+          icon="inbox"
+          title={hayFiltros ? 'Sin ventas con estos filtros' : 'Sin ventas en el período'}
+          action={hayFiltros ? <Btn variant="secondary" onClick={() => setFiltros(SIN_FILTROS)}>Quitar filtros</Btn> : undefined}
+        >
+          No hay documentos de venta entre {fmtFecha(desde)} y {fmtFecha(hasta)}{hayFiltros ? ' con los filtros aplicados' : ''}.
+        </EmptyState>
+      )
+    }
+    if (cuerpo === 'detalle') return <TablaDetalle filas={data.filas as VentaDocumento[]} totales={data.totales} />
+    if (cuerpo === 'lineas') return <TablaLineas filas={data.filas as VentaGrupo[]} totales={data.totales} vista={vista} />
+    return (
+      <TablaGrupos
+        filas={data.filas as VentaGrupo[]}
+        totales={data.totales}
+        vista={vista}
+        onFila={vista.filtro ? alTocarFila : undefined}
+      />
+    )
   }
 
   const descargar = async (formato: FormatoExportacion) => {
@@ -156,56 +188,33 @@ export function VentasView({ nav }: { nav: Nav }) {
         </div>
       )}
 
-      {data && !vacio && (
-        <div className="kpi-grid mb-lg">
-          <Total label="Base" value={data.totales.base} icon="receipt" color="var(--accent)" soft="var(--accent-soft)" />
-          <Total label="ITBIS" value={data.totales.itbis} icon="landmark" color="var(--warning)" soft="var(--warning-soft)" />
-          <Total label="Total vendido" value={data.totales.total} icon="trending-up" color="var(--success)" soft="var(--success-soft)" />
-          <Total
-            label="Devoluciones" value={data.totales.devoluciones} icon="file-minus"
-            color="var(--danger)" soft="var(--danger-soft)" nota="Ya restadas del total"
-          />
-          <Total
-            label="Descuentos" value={data.totales.descuentos} icon="percent"
-            color="var(--text-2)" soft="var(--surface-2)" nota="Informativo: ya descontados"
-          />
-        </div>
-      )}
-
-      {barras && (
-        <div className="card card-pad mb-lg">
-          <BarChart data={barras} valueScale={1} legend={{ primary: 'Ventas' }} />
-        </div>
-      )}
-
-      <Card noPad>
-        {q.error ? (
-          <ErrorState title="No se pudo cargar el reporte" onRetry={q.reload}>{q.error}</ErrorState>
-        ) : !data || !vigente ? (
-          // Cubre `loading`, cualquier hueco sin dato ni error y la respuesta de otra pestaña: antes esto
-          // aterrizaba en las tablas con un `data!` que habria reventado.
-          <LoadingState rows={7} />
-        ) : vacio ? (
-          <EmptyState
-            icon="inbox"
-            title={hayFiltros ? 'Sin ventas con estos filtros' : 'Sin ventas en el período'}
-            action={hayFiltros ? <Btn variant="secondary" onClick={() => setFiltros(SIN_FILTROS)}>Quitar filtros</Btn> : undefined}
-          >
-            No hay documentos de venta entre {fmtFecha(desde)} y {fmtFecha(hasta)}{hayFiltros ? ' con los filtros aplicados' : ''}.
-          </EmptyState>
-        ) : vista.clase === 'detalle' ? (
-          <TablaDetalle filas={data.filas as VentaDocumento[]} totales={data.totales} />
-        ) : vista.clase === 'linea' ? (
-          <TablaLineas filas={data.filas as VentaGrupo[]} totales={data.totales} vista={vista} />
-        ) : (
-          <TablaGrupos
-            filas={data.filas as VentaGrupo[]}
-            totales={data.totales}
-            vista={vista}
-            onFila={vista.filtro ? alTocarFila : undefined}
-          />
+      {/* Lo de antes, mientras llega lo que se acaba de pedir (cambió un filtro o una fecha): se atenúa, con un
+          instante de espera para que una respuesta rápida no parpadee, y `aria-busy` lo dice a quien no lo ve. */}
+      <div className={atenuada ? 'rv-atenuada' : undefined} aria-busy={atenuada}>
+        {data && !vacio && (
+          <div className="kpi-grid mb-lg">
+            <Total label="Base" value={data.totales.base} icon="receipt" color="var(--accent)" soft="var(--accent-soft)" />
+            <Total label="ITBIS" value={data.totales.itbis} icon="landmark" color="var(--warning)" soft="var(--warning-soft)" />
+            <Total label="Total vendido" value={data.totales.total} icon="trending-up" color="var(--success)" soft="var(--success-soft)" />
+            <Total
+              label="Devoluciones" value={data.totales.devoluciones} icon="file-minus"
+              color="var(--danger)" soft="var(--danger-soft)" nota="Ya restadas del total"
+            />
+            <Total
+              label="Descuentos" value={data.totales.descuentos} icon="percent"
+              color="var(--text-2)" soft="var(--surface-2)" nota="Informativo: ya descontados"
+            />
+          </div>
         )}
-      </Card>
+
+        {barras && (
+          <div className="card card-pad mb-lg">
+            <BarChart data={barras} valueScale={1} legend={{ primary: 'Ventas' }} />
+          </div>
+        )}
+
+        <Card noPad>{tabla()}</Card>
+      </div>
 
       <p className="text-xs muted" style={{ marginTop: 12 }}>
         Incluye facturas de venta (E31, E32, E44, E45, E46) y facturas simples. Las notas de crédito
