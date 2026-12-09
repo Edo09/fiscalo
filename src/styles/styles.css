@@ -615,6 +615,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: var(--tbl-fs); }
 .tab { padding: var(--tab-py) 14px; font-size: 13.5px; font-weight: 550; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color .12s, border .12s; cursor: pointer; }
 .tab:hover { color: var(--text); }
 .tab.on { color: var(--accent-text); border-bottom-color: var(--accent); font-weight: 600; }
+/* Pestaña que abre un menú (la de «Más» del reporte de ventas): un <button> que se ve como las demás. `.tab` ya
+   pone el relleno, el color y el borde de abajo; aquí se quita lo que trae el navegador, y `line-height: inherit`
+   la deja a la misma altura que las pestañas <div>, que sí heredan el interlineado. */
+.tab-mas { display: inline-flex; align-items: center; gap: 4px; background: none; border-top: 0; border-left: 0; border-right: 0; font-family: inherit; line-height: inherit; }
 
 /* ============================================================
    FORMS
