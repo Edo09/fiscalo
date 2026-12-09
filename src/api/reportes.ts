@@ -36,6 +36,12 @@ export interface VentasParams {
   desde: string
   hasta: string
   agrupar: AgrupacionVentas
+  // Filtros opcionales, con el valor tal como los pide el API (id, `usr:<id>`, `pos:<id>`, `sin`, código de tipo).
+  cliente?: string
+  vendedor?: string
+  forma_pago?: string
+  tipo?: string
+  caja?: string
 }
 
 export function getReporteVentas(p: VentasParams): Promise<ReporteVentas> {

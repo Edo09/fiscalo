@@ -448,7 +448,28 @@ export interface ReciboDatos {
 // ---------------------------------------------------------------------------
 
 /** Agrupación del reporte. 'documento' = detalle sin agrupar. */
-export type AgrupacionVentas = 'documento' | 'cliente' | 'forma_pago' | 'usuario'
+export type AgrupacionVentas =
+  | 'documento' | 'cliente' | 'forma_pago' | 'usuario' | 'vendedor' | 'caja'
+  | 'tipo' | 'dia' | 'mes' | 'hora' | 'producto' | 'categoria'
+
+/** Los cinco filtros del reporte: cada uno es un parámetro de la consulta con ese mismo nombre. */
+export type NombreFiltroVentas = 'cliente' | 'vendedor' | 'forma_pago' | 'tipo' | 'caja'
+
+/** Un filtro puesto: `valor` es lo que viaja al API y `etiqueta` lo que se le muestra a la persona. */
+export interface FiltroVentasValor { valor: string; etiqueta: string }
+
+/** Solo los filtros activos (así los devuelve `data.filtros`: `{}` sin filtros). */
+export type FiltrosVentas = Partial<Record<NombreFiltroVentas, FiltroVentasValor>>
+
+/** Totales del rango y los filtros. Devoluciones ya van restadas del total; descuentos es informativo. */
+export interface TotalesVentas {
+  cantidad: number
+  base: number
+  itbis: number
+  total: number
+  devoluciones: number
+  descuentos: number
+}
 
 /** Formato de descarga del reporte: PDF para imprimir, Excel para seguir trabajando. */
 export type FormatoExportacion = 'pdf' | 'xlsx'
@@ -467,6 +488,9 @@ export interface VentaDocumento {
   forma_pago: string
   user_id: number | null
   usuario: string
+  vendedor: string
+  /** Caja del POS; «Sin caja (fuera del POS)» en lo que no salió de una. */
+  caja: string
   es_devolucion: boolean
   sin_lineas: boolean
   base: number
@@ -480,6 +504,10 @@ export interface VentaGrupo {
   etiqueta: string
   cantidad: number
   cliente_rnc?: string
+  /** Unidades vendidas, con signo y hasta 3 decimales. Solo en las vistas por producto y categoría. */
+  unidades?: number
+  /** Código del producto. Solo en la vista por producto; null en las filas de cuadre. */
+  sku?: string | null
   base: number
   itbis: number
   total: number
@@ -489,7 +517,9 @@ export interface ReporteVentas {
   desde: string
   hasta: string
   agrupar: AgrupacionVentas
-  totales: { cantidad: number; base: number; itbis: number; total: number }
+  /** Los filtros que el API aplicó, con su rótulo; `{}` si no hay ninguno. */
+  filtros: FiltrosVentas
+  totales: TotalesVentas
   advertencias: string[]
   filas: VentaDocumento[] | VentaGrupo[]
 }
