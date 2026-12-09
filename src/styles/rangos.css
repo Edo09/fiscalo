@@ -1,0 +1,49 @@
+/* Rangos e-NCF autorizados (src/features/ecf/RangosNcfModal.tsx): la lista agrupada por tipo. Todo con las variables del
+   tema (claro, oscuro y marca). Los selectores llevan `.tbl.rg-tbl`, más específicos que los `.tbl …` globales, para que no
+   dependan del orden en que carguen las hojas. */
+
+/* Sin la columna «Tipo» (ahora es la cabecera de cada grupo) y con menos relleno a los lados, las siete columnas caben en el
+   diálogo sin partir líneas: antes «31 dic de 2027» caía en tres líneas y cada fila medía unos 80 px. Si aun así no caben (rangos
+   de siete cifras, un teléfono), la tabla hace scroll dentro de .tbl-wrap, como las demás. El relleno vertical baja de 11 a 8 px:
+   el lápiz (32 px) manda sobre la altura de la fila, y con 11 px cada rango pedía 55 px. */
+.tbl.rg-tbl { --tbl-px: 10px; --tbl-td-py: 8px; }
+.tbl.rg-tbl th, .tbl.rg-tbl td { white-space: nowrap; }
+/* Ninguna fila de esta tabla se abre al tocarla: sin la mano de las filas de un listado. */
+.tbl.rg-tbl tbody tr, .tbl.rg-tbl tbody tr:hover { cursor: default; }
+
+/* Cabecera de un tipo: una franja con el código, el nombre y, solo si hace falta, el aviso «Sin rango vigente» con su botón.
+   El contenido se pega al borde izquierdo y mide lo que el contenedor (.rg-wrap): con la tabla más ancha que un teléfono y
+   movida de lado, el aviso y el botón no se van de la vista. Sin container queries queda como una fila normal de la tabla. */
+.rg-wrap { container-type: inline-size; }
+.tbl.rg-tbl tr.rg-cab:hover { background: none; }
+.tbl.rg-tbl .rg-cab th {
+  padding: 0; text-align: left; font-weight: 600; color: var(--text);
+  background: var(--surface-2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.tbl.rg-tbl .rg-grupo:first-of-type .rg-cab th { border-top: 0; }
+.rg-cab-in {
+  position: sticky; left: 0; box-sizing: border-box; width: 100%; width: 100cqw;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px var(--tbl-px);
+}
+/* Un tipo sin nada vigente lleva una guía roja a la izquierda: al recorrer la lista se ve sin leer. */
+.rg-cab-in--alerta { box-shadow: inset 3px 0 0 var(--danger); }
+.rg-nombre { font-size: 13px; }
+.rg-alerta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; }
+
+/* «Historial (n)»: una línea tenue al final de lo vigente. Es un botón (se llega con el teclado) que no se ve como botón. */
+.tbl.rg-tbl tr.rg-plegar:hover { background: none; }
+.tbl.rg-tbl .rg-plegar td { padding: 0; }
+.rg-plegar-btn {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px var(--tbl-px);
+  background: none; border: 0; font: inherit; font-size: 12.5px; color: var(--text-3); text-align: left; cursor: pointer;
+}
+.rg-plegar-btn:hover { color: var(--text); background: var(--surface-hover); }
+.rg-plegar-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.rg-cuenta { font-variant-numeric: tabular-nums; }
+
+/* Lo del historial, ya desplegado: texto en el gris secundario y una guía a la izquierda que lo cuelga de su «Historial». */
+.tbl.rg-tbl tr.rg-hist td { color: var(--text-2); }
+.tbl.rg-tbl tr.rg-hist td:first-child { box-shadow: inset 2px 0 0 var(--border); }
+
+/* Sin rangos: el texto y debajo la pista de qué hacer, con un poco de aire entre ambos. */
+.rg-vacio { gap: 6px; }

@@ -124,3 +124,40 @@ export function problemaConEdicion(rangos: NcfRango[], rango: NcfRango, cambios:
   }
   return null
 }
+
+/** Los rangos de un mismo tipo en la lista de Rangos: lo que sigue sirviendo, y aparte lo que ya no. */
+export interface GrupoRangos {
+  type: string
+  /** Lo que dispensa o dispensará (activo, en cola, sin límite), por «Desde» de menor a mayor: primero el de ahora. */
+  vigentes: NcfRango[]
+  /** Los agotados y vencidos, el más reciente primero. */
+  historial: NcfRango[]
+}
+
+/** Un rango que ya no va a dispensar. Todo lo demás, también un estado que no se conoce, se deja a la vista. */
+const esHistorial = (r: NcfRango) => r.estado === 'agotado' || r.estado === 'vencido'
+
+/**
+ * La lista de rangos del ambiente, un grupo por tipo (por código: E31, E32…). Un tipo sin nada vigente
+ * conserva su grupo, con `vigentes` vacío: la pantalla lo señala como «sin rango vigente». «Desde» llega
+ * como número o como texto y se ordena como número. No cambia la lista que recibe.
+ */
+export function agruparPorTipo(rangos: NcfRango[]): GrupoRangos[] {
+  const porTipo = new Map<string, GrupoRangos>()
+  for (const r of rangos) {
+    let grupo = porTipo.get(r.type)
+    if (!grupo) {
+      grupo = { type: r.type, vigentes: [], historial: [] }
+      porTipo.set(r.type, grupo)
+    }
+    ;(esHistorial(r) ? grupo.historial : grupo.vigentes).push(r)
+  }
+  const desde = (r: NcfRango) => Number(r.numero_desde)
+  return [...porTipo.values()]
+    .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0))
+    .map((g) => ({
+      type: g.type,
+      vigentes: g.vigentes.sort((a, b) => desde(a) - desde(b)),
+      historial: g.historial.sort((a, b) => desde(b) - desde(a)),
+    }))
+}

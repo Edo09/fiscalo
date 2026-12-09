@@ -1,10 +1,11 @@
 // Rangos e-NCF (src/features/ecf/rangosNcf.ts): la regla que revisa el formulario de Rangos
-// antes de enviar, igual que ncfModel::registerRange en la API. Sin React.
+// antes de enviar, igual que ncfModel::registerRange en la API, y cómo la lista de Rangos se
+// agrupa por tipo con lo agotado y vencido aparte. Sin React.
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-rangos-ncf.ts
 import type { NcfRango } from '../src/api/types.ts'
-import { cambiosDelFormulario, problemaConEdicion, problemaConExistentes } from '../src/features/ecf/rangosNcf.ts'
+import { agruparPorTipo, cambiosDelFormulario, problemaConEdicion, problemaConExistentes } from '../src/features/ecf/rangosNcf.ts'
 import type { FormularioEdicion } from '../src/features/ecf/rangosNcf.ts'
 
 let fallos = 0
@@ -84,6 +85,40 @@ igual('con usados, un Desde distinto no va', cambiosDelFormulario(r3, { ...igual
 const r4 = rango({ id: 18, type: 'E31', current_value: 0, numero_desde: 1, numero_hasta: 10, usados: 0, no_autorizacion: '6005308087' })
 igual('una autorización vaciada va como cadena vacía', cambiosDelFormulario(r4, { ...igualAlGuardado(r4), no_autorizacion: '  ' }), { no_autorizacion: '' })
 igual('espacios alrededor de lo guardado no son un cambio', cambiosDelFormulario(r4, { ...igualAlGuardado(r4), no_autorizacion: ' 6005308087 ' }), {})
+
+console.log('Agrupar por tipo: agruparPorTipo')
+const con = (id: number, type: string, desde: number | string, estado?: string) =>
+  rango({ id, type, current_value: desde, numero_desde: desde, numero_hasta: Number(desde) + 99, estado })
+// Cada grupo como [tipo, ids de lo vigente, ids del historial], para leerlo de un vistazo.
+const resumen = (rangos: NcfRango[]) => agruparPorTipo(rangos).map((g) => [g.type, g.vigentes.map((r) => r.id), g.historial.map((r) => r.id)])
+igual('un grupo por tipo: el agotado al historial y el activo a la vista (el caso de E31 en la pantalla)',
+  resumen([con(1, 'E31', 1, 'agotado'), con(2, 'E31', 101, 'activo'), con(3, 'E32', 1, 'activo'), con(4, 'E34', 1, 'activo')]),
+  [['E31', [2], [1]], ['E32', [3], []], ['E34', [4], []]])
+igual('los grupos van por código de tipo, vengan como vengan',
+  resumen([con(1, 'E34', 1, 'activo'), con(2, 'E31', 1, 'activo'), con(3, 'E32', 1, 'activo')]).map((g) => g[0]),
+  ['E31', 'E32', 'E34'])
+igual('un rango en cola y uno sin límite siguen a la vista',
+  resumen([con(1, 'E31', 1, 'activo'), con(2, 'E31', 101, 'pendiente'), con(3, 'E32', 1, 'sin_limite')]),
+  [['E31', [1, 2], []], ['E32', [3], []]])
+igual('agotado y vencido van al historial', resumen([con(1, 'E31', 1, 'vencido'), con(2, 'E31', 101, 'agotado')]), [['E31', [], [2, 1]]])
+igual('un tipo sin nada vigente sigue teniendo su grupo, con el historial',
+  resumen([con(1, 'E31', 1, 'agotado'), con(2, 'E32', 1, 'activo')]),
+  [['E31', [], [1]], ['E32', [2], []]])
+igual('un estado que no se conoce, o ninguno, no se esconde',
+  resumen([con(1, 'E31', 1, 'raro'), con(2, 'E31', 101, undefined)]),
+  [['E31', [1, 2], []]])
+// «Desde» llega como número o como texto: se ordena como número (como texto, '9' iría después de '101').
+igual('el historial va del más reciente al más antiguo, por «Desde» como número',
+  resumen([con(1, 'E31', '9', 'agotado'), con(2, 'E31', '101', 'agotado'), con(3, 'E31', '20', 'vencido')]),
+  [['E31', [], [2, 3, 1]]])
+igual('lo vigente va por «Desde» de menor a mayor: el activo, luego lo que está en cola',
+  resumen([con(1, 'E31', '201', 'pendiente'), con(2, 'E31', '101', 'activo'), con(3, 'E31', '1000', 'pendiente')]),
+  [['E31', [2, 1, 3], []]])
+igual('sin rangos: sin grupos', agruparPorTipo([]), [])
+const entrada = [con(2, 'E32', 1, 'activo'), con(1, 'E31', 1, 'agotado'), con(3, 'E31', 101, 'activo')]
+const antes = JSON.stringify(entrada)
+agruparPorTipo(entrada)
+igual('no cambia la lista que recibe', JSON.stringify(entrada), antes)
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)
