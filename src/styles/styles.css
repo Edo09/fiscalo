@@ -565,6 +565,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: var(--tbl-fs); }
 .cell-empty { color: var(--text-3); }
 .cell-tag { margin-right: 8px; font-size: 11px; font-weight: 500; color: var(--text-3); cursor: help; }
 .cell-desc { font-size: 12px; color: var(--text-3); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Reporte de ventas. La etiqueta de una fila tocable es un botón (así se llega con el teclado) que no se ve
+   como botón; el cursor y el fondo de la fila ya los pone `.tbl tbody tr:hover`. */
+.rv-fila-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.rv-fila-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Fila de cuadre de producto o categoría (no es un producto): se lee como nota, no como dato. Va después de
+   `.cell-main`, que también pone el color, para que gane esta. */
+.rv-cuadre { color: var(--text-3); font-style: italic; }
 .row-check { width: 36px; }
 
 .checkbox {
