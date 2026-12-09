@@ -11,7 +11,7 @@ import {
   type CSSProperties, type KeyboardEvent, type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { izquierdaDelMenu } from '@/lib/menuPosicion'
+import { estiloDelMenu, izquierdaDelMenu } from '@/lib/menuPosicion'
 import { Icon, type IconName } from './Icon'
 
 const ITEM = '[role="menuitem"]'
@@ -37,6 +37,7 @@ export function Dropdown({ trigger, children, align = 'right', width = 200, clas
     const gap = 6
     const menuH = menuRef.current?.offsetHeight ?? 0
     // `width` es solo el mínimo: un ítem largo ensancha el menú, y con el ancho real se sabe si se sale por la derecha.
+    // Ese ancho solo es el real con el menú ya fijo (`estiloDelMenu`): como bloque normal del body ocuparía toda la ventana.
     const menuW = Math.max(width, menuRef.current?.offsetWidth ?? 0)
     const spaceBelow = window.innerHeight - r.bottom
     // Abre hacia arriba si no cabe abajo pero sí arriba.
@@ -118,7 +119,7 @@ export function Dropdown({ trigger, children, align = 'right', width = 200, clas
           ref={menuRef}
           role="menu"
           className="menu"
-          style={{ ...pos, visibility: pos ? 'visible' : 'hidden' }}
+          style={estiloDelMenu(pos, width)}
           onClick={() => setOpen(false)}
           onKeyDown={onMenuKeyDown}
         >

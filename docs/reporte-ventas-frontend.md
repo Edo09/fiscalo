@@ -74,8 +74,8 @@ español, que sale en el `ErrorState` (los chips siguen ahí para quitarlo). Los
 | `src/features/reports/VentasFiltros.tsx` | el botón Filtrar, su panel y los chips |
 | `src/features/reports/VentasTablas.tsx` | las tablas |
 | `src/components/ui/charts.tsx` | `corto` y `valor` opcionales en `BarDatum` (el rótulo del eje X y el total real del aviso) |
-| `src/components/ui/Dropdown.tsx` | un menú anclado a la izquierda ya no se sale por la derecha de la ventana («Más» en un teléfono) |
-| `src/lib/menuPosicion.ts`, `scripts/test-menu-posicion.ts` | la cuenta de esa posición y su prueba |
+| `src/components/ui/Dropdown.tsx` | un menú anclado a la izquierda ya no se sale por la derecha de la ventana («Más» en un teléfono); se mide ya fijo, antes de colocarlo |
+| `src/lib/menuPosicion.ts`, `scripts/test-menu-posicion.ts` | la cuenta de esa posición, el estilo del menú sin colocar y su prueba |
 | `src/styles/styles.css` | `.tab-mas`, `.rv-fila-btn`, `.rv-cuadre` y `.rv-atenuada` |
 
 ## Pruebas
@@ -107,7 +107,9 @@ las pestañas, los filtros, las descargas y la vista móvil se comprueban a mano
    - Con un rango sin ventas y filtros puestos sale «Sin ventas con estos filtros», y «Quitar filtros» los quita.
    - En una ventana angosta el panel de filtros es un cajón.
    - En Día, Mes y Hora sale el gráfico (con un mes de días, el eje no se sale de la tarjeta).
-   - En Producto y Categoría, Unidades y SKU salen, y las filas de cuadre se ven tenues.
+   - En Producto y Categoría sale la columna Unidades (el SKU, solo en Producto), y las filas de cuadre se ven tenues.
+   - **En escritorio**: «Más ▾» se abre justo debajo de su botón, no en el borde izquierdo de la ventana. Lo mismo el menú
+     de la barra de Productos, el otro que se ancla a la izquierda.
    - **En un teléfono** (ventana de 375 px): «Más ▾» se abre entero dentro de la pantalla (se llega desplazando la fila de
      pestañas), su subrayado queda a la altura de las otras pestañas, y el eje del gráfico de Día y de Hora se lee sin que
      los rótulos se encimen.
