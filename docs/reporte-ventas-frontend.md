@@ -26,8 +26,9 @@ hace la pantalla con él.
 - **Detalle**: Vendedor, con la caja debajo (salvo «Sin caja (fuera del POS)»), en lugar de Usuario.
 - **Producto y Categoría**: columna Unidades (con signo y hasta tres decimales), el SKU en Producto y las cuatro filas de
   cuadre que agrega el API (línea libre, notas de crédito sin producto, documentos sin líneas, ajustes) en tono tenue.
-- **Gráfico de barras** en Día, Mes y Hora cuando hay de 2 a 31 barras; con más de 14 se rotula una de cada varias para que
-  el eje quepa. Un periodo con total negativo se dibuja sin barra y la tabla lo muestra en rojo.
+- **Gráfico de barras** en Día, Mes y Hora cuando hay de 2 a 31 barras y alguna con ventas; con más de 14 se rotula una de
+  cada varias para que el eje quepa. Un periodo con total negativo se dibuja sin barra, la tabla lo muestra en rojo y el aviso
+  al pasar el cursor dice su total real.
 - **PDF y Excel** con los mismos parámetros que la pantalla; el API imprime la línea «Filtros: …».
 
 ## Cómo se arma
@@ -43,6 +44,12 @@ hace la pantalla con él.
   cambiar de pestaña sigue en pantalla la respuesta de la anterior hasta que llega la nueva: pintarla pondría filas de una
   vista bajo las columnas de otra. Mientras no coinciden se muestra la carga. Cambiar fechas o filtros dentro de la misma
   vista sigue sin parpadear.
+- **Lo de antes bajo lo nuevo.** Al cambiar un filtro o una fecha se deja ver lo anterior hasta que llega lo nuevo, y si
+  tarda más de unos 350 ms los totales, el gráfico y la tabla se atenúan (`aria-busy`): con los chips ya cambiados, las
+  cifras de antes no deben leerse como las de ahora. Un «sin ventas» de antes se muestra como carga, no como el resultado de
+  ahora («Quitar filtros» no debe decir «Sin ventas en el período» mientras llegan las ventas). Una petición que ya terminó o
+  una recarga de lo mismo no atenúan. Todo esto lo decide `estadoDeLaPantalla` (`ventasReporte.ts`) y la pantalla solo
+  pinta lo que dice.
 - **Las listas del panel** (Cliente, Vendedor, Caja) salen de las vistas agrupadas de ese rango sin filtros, con la misma
   clave de caché que la pestaña: no piden permisos de otros módulos y la clave de cada fila *es* el valor del filtro. El
   filtro ya aplicado se queda en la lista aunque el rango nuevo no lo traiga, para poder quitarlo.
@@ -66,15 +73,18 @@ español, que sale en el `ErrorState` (los chips siguen ahí para quitarlo). Los
 | `src/features/reports/VentasPestanas.tsx` | las cinco pestañas y «Más ▾» |
 | `src/features/reports/VentasFiltros.tsx` | el botón Filtrar, su panel y los chips |
 | `src/features/reports/VentasTablas.tsx` | las tablas |
-| `src/components/ui/charts.tsx` | `corto` opcional en `BarDatum` (el rótulo del eje X) |
-| `src/styles/styles.css` | `.tab-mas`, `.rv-fila-btn` y `.rv-cuadre` |
+| `src/components/ui/charts.tsx` | `corto` y `valor` opcionales en `BarDatum` (el rótulo del eje X y el total real del aviso) |
+| `src/components/ui/Dropdown.tsx` | un menú anclado a la izquierda ya no se sale por la derecha de la ventana («Más» en un teléfono) |
+| `src/lib/menuPosicion.ts`, `scripts/test-menu-posicion.ts` | la cuenta de esa posición y su prueba |
+| `src/styles/styles.css` | `.tab-mas`, `.rv-fila-btn`, `.rv-cuadre` y `.rv-atenuada` |
 
 ## Pruebas
 
 ```powershell
 node scripts/test-ventas-reporte.ts
+node scripts/test-menu-posicion.ts
 npm run typecheck
-npx eslint src/lib/ventasReporte.ts src/api/types.ts src/api/reportes.ts src/components/ui/charts.tsx src/features/reports scripts/test-ventas-reporte.ts
+npx eslint src/lib/ventasReporte.ts src/lib/menuPosicion.ts src/api/types.ts src/api/reportes.ts src/components/ui/charts.tsx src/components/ui/Dropdown.tsx src/features/reports scripts/test-ventas-reporte.ts scripts/test-menu-posicion.ts
 ```
 
 `npm run lint` completo no sirve de puerta: lo ensucia `.superpowers/` (no versionado). `scripts/test-instalable.ts` falla
@@ -98,3 +108,10 @@ las pestañas, los filtros, las descargas y la vista móvil se comprueban a mano
    - En una ventana angosta el panel de filtros es un cajón.
    - En Día, Mes y Hora sale el gráfico (con un mes de días, el eje no se sale de la tarjeta).
    - En Producto y Categoría, Unidades y SKU salen, y las filas de cuadre se ven tenues.
+   - **En un teléfono** (ventana de 375 px): «Más ▾» se abre entero dentro de la pantalla (se llega desplazando la fila de
+     pestañas), su subrayado queda a la altura de las otras pestañas, y el eje del gráfico de Día y de Hora se lee sin que
+     los rótulos se encimen.
+   - **Con la red lenta** (herramientas del navegador): poner un filtro deja las cifras de antes atenuadas y, al llegar, las
+     nuevas; «Quitar filtros» desde un reporte vacío no dice «Sin ventas en el período» mientras carga.
+   - En el panel de filtros, Enter con un selector enfocado: si no aplica, sobra «o Enter» en el comentario de
+     `VentasFiltros.tsx`.
