@@ -118,7 +118,7 @@ export function TablaGrupos({
               <td className="num text-sm muted">{f.cantidad}</td>
               <td className="num text-sm"><Money value={f.base} cur={false} /></td>
               <td className="num text-sm muted"><Money value={f.itbis} cur={false} /></td>
-              <td className="num fw6"><Money value={f.total} cur={false} /></td>
+              <td className="num fw6" style={f.total < 0 ? { color: 'var(--danger)' } : undefined}><Money value={f.total} cur={false} /></td>
               <td className="num text-sm muted">{porcentajeDe(f.total, totales.total)}</td>
             </tr>
           ))}
@@ -164,7 +164,7 @@ export function TablaLineas({
               <td className="num text-sm muted">{f.cantidad}</td>
               <td className="num text-sm"><Money value={f.base} cur={false} /></td>
               <td className="num text-sm muted"><Money value={f.itbis} cur={false} /></td>
-              <td className="num fw6"><Money value={f.total} cur={false} /></td>
+              <td className="num fw6" style={f.total < 0 ? { color: 'var(--danger)' } : undefined}><Money value={f.total} cur={false} /></td>
               <td className="num text-sm muted">{porcentajeDe(f.total, totales.total)}</td>
             </tr>
           ))}
