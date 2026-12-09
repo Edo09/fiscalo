@@ -11,7 +11,7 @@ interface Categoria {
 }
 
 const CATEGORIAS: Categoria[] = [
-  { t: 'Ventas', d: 'Detalle y totales por cliente, forma de pago y usuario', ic: 'trending-up', c: 'var(--success)', to: 'reportes-ventas' },
+  { t: 'Ventas', d: 'Por cliente, vendedor, producto, caja, día y hora; con filtros y descarga en PDF y Excel', ic: 'trending-up', c: 'var(--success)', to: 'reportes-ventas' },
   { t: 'Fiscales', d: 'Formatos DGII: 606, 607, 608, IR-17', ic: 'landmark', c: 'var(--accent)', to: 'reportes-fiscales' },
 ]
 

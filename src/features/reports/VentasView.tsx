@@ -1,30 +1,25 @@
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
-  Icon, Btn, Money, Card, Badge, PageHead, RefreshButton, Tabs,
+  Icon, Btn, Money, Card, PageHead, RefreshButton,
   LoadingState, ErrorState, EmptyState, type IconName,
 } from '@/components/ui'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { getReporteVentas, downloadReporteVentas, ApiError } from '@/api'
-import type { AgrupacionVentas, FormatoExportacion, VentaDocumento, VentaGrupo } from '@/api'
+import type { AgrupacionVentas, FiltrosVentas, FormatoExportacion, VentaDocumento, VentaGrupo } from '@/api'
 import { downloadBlob } from '@/lib/file'
 import { hoyLocal } from '@/lib/date'
+import {
+  SIN_FILTROS, conFiltro, contarFiltros, filtroDeFila, fmtFecha, parametrosDeVentas, respuestaEsDeLaVista, vistaDe,
+} from '@/lib/ventasReporte'
 import type { Nav } from '@/config/navigation'
+import { ChipsVentas, VentasFiltros } from './VentasFiltros'
+import { VentasPestanas } from './VentasPestanas'
+import { TablaDetalle, TablaGrupos, TablaLineas } from './VentasTablas'
 
-/* FISCALO — Reportes > Ventas (gestión, no fiscal) */
-
-/**
- * Las cuatro vistas del reporte. En el sistema anterior del cliente eran cinco
- * entradas de menú: "por vendedor" y "por usuario" salían por separado. Aquí son
- * la misma, porque hoy solo se guarda quién digitó la factura y no a quién se le
- * acredita la venta — de ahí la etiqueta doble.
- */
-const VISTAS: { id: AgrupacionVentas; label: string; titulo: string }[] = [
-  { id: 'documento', label: 'Detalle', titulo: 'Ventas' },
-  { id: 'cliente', label: 'Por cliente', titulo: 'Ventas por cliente' },
-  { id: 'forma_pago', label: 'Por forma de pago', titulo: 'Ventas por forma de pago' },
-  { id: 'usuario', label: 'Por usuario', titulo: 'Ventas por usuario / vendedor' },
-]
+/* FISCALO — Reportes > Ventas (gestión, no fiscal). Las doce vistas y los cinco filtros del API. Lo que se decide
+   sin pantalla vive en `@/lib/ventasReporte` (lo prueba scripts/test-ventas-reporte.ts); las pestañas, el panel de
+   filtros y las tablas, en los archivos de al lado. Ver docs/reporte-ventas-frontend.md. */
 
 /** Primer día del mes en curso, en AAAA-MM-DD. */
 function inicioDeMes(): string {
@@ -32,29 +27,13 @@ function inicioDeMes(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
 }
 
-/** '2026-09-05 14:30:00' -> '05/09/2026'. */
-function fmtFecha(s: string): string {
-  if (!s) return '—'
-  const [a, m, d] = s.slice(0, 10).split('-')
-  return d ? `${d}/${m}/${a}` : '—'
-}
-
-/**
- * El estado llega siempre desde el API, pero una fila sin él no puede tumbar la
- * pantalla entera: `estado.toUpperCase()` sobre undefined desmontaba la vista
- * completa y solo se veía el límite de error.
- */
-function tonoEstado(estado: string | undefined | null): 'success' | 'danger' | 'neutral' {
-  const e = (estado ?? '').toUpperCase()
-  if (e.includes('ACEPTADO')) return 'success'
-  if (e.startsWith('RECHAZ')) return 'danger'
-  return 'neutral'
-}
-
 export function VentasView({ nav }: { nav: Nav }) {
   const [desde, setDesde] = useState(inicioDeMes)
   const [hasta, setHasta] = useState(hoyLocal)
   const [agrupar, setAgrupar] = useState<AgrupacionVentas>('documento')
+  // Los filtros no se tocan al cambiar de pestaña ni de rango; los chips dicen que el reporte está filtrado.
+  const [filtros, setFiltros] = useState<FiltrosVentas>(SIN_FILTROS)
+  const [panelAbierto, setPanelAbierto] = useState(false)
   // Guarda QUÉ formato se está generando: con un booleano los dos botones
   // decían "Generando…" a la vez.
   const [descargando, setDescargando] = useState<FormatoExportacion | null>(null)
@@ -65,20 +44,35 @@ export function VentasView({ nav }: { nav: Nav }) {
   const cambiarDesde = (v: string) => { setDesde(v); if (v > hasta) setHasta(v) }
   const cambiarHasta = (v: string) => { setHasta(v); if (v < desde) setDesde(v) }
 
+  // Los mismos parámetros piden la pantalla y las dos descargas: lo que se ve es lo que sale en el PDF y el Excel.
+  const params = useMemo(() => parametrosDeVentas(desde, hasta, agrupar, filtros), [desde, hasta, agrupar, filtros])
   const q = useApiQuery(
-    ['reportes', 'ventas', desde, hasta, agrupar],
-    () => getReporteVentas({ desde, hasta, agrupar }),
+    ['reportes', 'ventas', params],
+    () => getReporteVentas(params),
     { keepPrevious: true },
   )
   const data = q.data
-  const vista = VISTAS.find((v) => v.id === agrupar) ?? VISTAS[0]
+  const vista = vistaDe(agrupar)
+  // Con `keepPrevious`, al cambiar de pestaña `data` sigue siendo la respuesta de la anterior hasta que llega la
+  // nueva: se pintaría una tabla con filas de una vista bajo las columnas de otra. La tabla se elige por la vista
+  // de la respuesta y, mientras no coincida con la pestaña, se muestra la carga.
+  const vigente = respuestaEsDeLaVista(agrupar, data)
   const vacio = !!data && data.totales.cantidad === 0
+  const hayFiltros = contarFiltros(filtros) > 0
+
+  // Tocar una fila de un reporte agrupado la aplica como filtro y pasa al detalle de esos documentos.
+  const alTocarFila = (fila: VentaGrupo) => {
+    const r = filtroDeFila(agrupar, fila)
+    if (!r) return
+    setFiltros((f) => conFiltro(f, r.nombre, r.valor))
+    setAgrupar('documento')
+  }
 
   const descargar = async (formato: FormatoExportacion) => {
     setDescargando(formato)
     const tid = toast.loading(formato === 'pdf' ? 'Generando PDF…' : 'Generando Excel…')
     try {
-      const { blob, filename } = await downloadReporteVentas({ desde, hasta, agrupar }, formato)
+      const { blob, filename } = await downloadReporteVentas(params, formato)
       downloadBlob(blob, filename)
       toast.success(`Descargado ${filename}`, { id: tid })
     } catch (e) {
@@ -113,31 +107,38 @@ export function VentasView({ nav }: { nav: Nav }) {
         }
       />
 
-      {/* Rango de fechas */}
-      <div className="card card-pad mb-lg">
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="rv-desde">Desde</label>
-            <input id="rv-desde" type="date" className="input" value={desde}
-              onChange={(e) => cambiarDesde(e.target.value)} style={{ width: 'auto' }} />
-          </div>
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="rv-hasta">Hasta</label>
-            <input id="rv-hasta" type="date" className="input" value={hasta}
-              onChange={(e) => cambiarHasta(e.target.value)} style={{ width: 'auto' }} />
-          </div>
-          <div className="text-sm muted" style={{ paddingBottom: 8 }}>
-            {data && <>{data.totales.cantidad} documento{data.totales.cantidad === 1 ? '' : 's'}</>}
+      {/* Rango de fechas, filtros y, debajo, lo que está filtrado */}
+      <div className="card mb-lg">
+        <div className="card-pad">
+          <div className="row" style={{ gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="rv-desde">Desde</label>
+              <input id="rv-desde" type="date" className="input" value={desde}
+                onChange={(e) => cambiarDesde(e.target.value)} style={{ width: 'auto' }} />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="rv-hasta">Hasta</label>
+              <input id="rv-hasta" type="date" className="input" value={hasta}
+                onChange={(e) => cambiarHasta(e.target.value)} style={{ width: 'auto' }} />
+            </div>
+            <div className="text-sm muted" style={{ paddingBottom: 8 }}>
+              {data && <>{data.totales.cantidad} documento{data.totales.cantidad === 1 ? '' : 's'}</>}
+            </div>
+            <span className="toolbar-spacer" />
+            <VentasFiltros
+              desde={desde} hasta={hasta} filtros={filtros} onAplicar={setFiltros}
+              abierto={panelAbierto} onAbierto={setPanelAbierto}
+            />
           </div>
         </div>
+        <ChipsVentas
+          filtros={filtros} onCambiar={setFiltros}
+          onAbrir={() => setPanelAbierto(true)} onLimpiar={() => setFiltros(SIN_FILTROS)}
+        />
       </div>
 
       <div className="mb-lg">
-        <Tabs
-          tabs={VISTAS.map((v) => ({ id: v.id, label: v.label }))}
-          active={agrupar}
-          onChange={(id) => setAgrupar(id as AgrupacionVentas)}
-        />
+        <VentasPestanas activa={agrupar} onCambiar={setAgrupar} />
       </div>
 
       {data && data.advertencias.length > 0 && (
@@ -157,28 +158,42 @@ export function VentasView({ nav }: { nav: Nav }) {
           <Total label="Base" value={data.totales.base} icon="receipt" color="var(--accent)" soft="var(--accent-soft)" />
           <Total label="ITBIS" value={data.totales.itbis} icon="landmark" color="var(--warning)" soft="var(--warning-soft)" />
           <Total label="Total vendido" value={data.totales.total} icon="trending-up" color="var(--success)" soft="var(--success-soft)" />
+          <Total
+            label="Devoluciones" value={data.totales.devoluciones} icon="file-minus"
+            color="var(--danger)" soft="var(--danger-soft)" nota="Ya restadas del total"
+          />
+          <Total
+            label="Descuentos" value={data.totales.descuentos} icon="percent"
+            color="var(--text-2)" soft="var(--surface-2)" nota="Informativo: ya descontados"
+          />
         </div>
       )}
 
       <Card noPad>
         {q.error ? (
           <ErrorState title="No se pudo cargar el reporte" onRetry={q.reload}>{q.error}</ErrorState>
-        ) : !data ? (
-          // Cubre `loading` y cualquier hueco sin dato ni error: antes esto
+        ) : !data || !vigente ? (
+          // Cubre `loading`, cualquier hueco sin dato ni error y la respuesta de otra pestaña: antes esto
           // aterrizaba en las tablas con un `data!` que habria reventado.
           <LoadingState rows={7} />
         ) : vacio ? (
-          <EmptyState icon="inbox" title="Sin ventas en el período">
-            No hay documentos de venta entre {fmtFecha(desde)} y {fmtFecha(hasta)}.
+          <EmptyState
+            icon="inbox"
+            title={hayFiltros ? 'Sin ventas con estos filtros' : 'Sin ventas en el período'}
+            action={hayFiltros ? <Btn variant="secondary" onClick={() => setFiltros(SIN_FILTROS)}>Quitar filtros</Btn> : undefined}
+          >
+            No hay documentos de venta entre {fmtFecha(desde)} y {fmtFecha(hasta)}{hayFiltros ? ' con los filtros aplicados' : ''}.
           </EmptyState>
-        ) : agrupar === 'documento' ? (
+        ) : vista.clase === 'detalle' ? (
           <TablaDetalle filas={data.filas as VentaDocumento[]} totales={data.totales} />
+        ) : vista.clase === 'linea' ? (
+          <TablaLineas filas={data.filas as VentaGrupo[]} totales={data.totales} vista={vista} />
         ) : (
           <TablaGrupos
             filas={data.filas as VentaGrupo[]}
             totales={data.totales}
-            encabezado={vista.label.replace('Por ', '')}
-            conRnc={agrupar === 'cliente'}
+            vista={vista}
+            onFila={vista.filtro ? alTocarFila : undefined}
           />
         )}
       </Card>
@@ -186,121 +201,39 @@ export function VentasView({ nav }: { nav: Nav }) {
       <p className="text-xs muted" style={{ marginTop: 12 }}>
         Incluye facturas de venta (E31, E32, E44, E45, E46) y facturas simples. Las notas de crédito
         (E34) restan y las de débito (E33) suman. No entran compras ni gastos (E41, E43, E47) ni los
-        comprobantes rechazados por la DGII.
+        comprobantes rechazados por la DGII. Los descuentos se suman tal como los muestra cada documento:
+        en el POS y en las facturas con precios con ITBIS incluido traen el ITBIS adentro.
       </p>
+      {vista.clase === 'linea' && (
+        <p className="text-xs muted" style={{ marginTop: 6 }}>
+          La columna Documentos cuenta cada documento una vez por fila: una factura con varios productos cuenta
+          en cada uno, así que puede sumar más que el total de documentos. Las filas en tono tenue no son
+          productos, son lo que hace falta para que todo sume el total: líneas libres (sin producto del
+          catálogo), notas de crédito sin producto, documentos sin líneas guardadas y ajustes y otros cargos
+          (redondeos y lo que el total lleva y las líneas no). Los nombres de producto y de categoría son los
+          de hoy, no los de la fecha de la venta.
+        </p>
+      )}
+      {agrupar === 'hora' && (
+        <p className="text-xs muted" style={{ marginTop: 6 }}>
+          Las ventas se agrupan por la hora del documento. «Sin hora registrada» reúne los documentos guardados
+          solo con la fecha, como las facturas simples digitadas en la app.
+        </p>
+      )}
     </div>
   )
 }
 
-function TablaDetalle({ filas, totales }: { filas: VentaDocumento[]; totales: { cantidad: number; base: number; itbis: number; total: number } }) {
-  return (
-    <div className="tbl-wrap">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Fecha</th><th>Documento</th><th>Tipo</th><th>Cliente</th>
-            <th>Forma de pago</th><th>Usuario</th><th>Estado</th>
-            <th className="num">Base</th><th className="num">ITBIS</th><th className="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((f) => (
-            <tr key={f.id}>
-              <td className="muted text-sm">{fmtFecha(f.fecha)}</td>
-              <td className="mono text-sm">{f.documento}</td>
-              <td>
-                <span className="ecf-tag">{f.tipo}</span>
-                {/* Una nota de crédito resta: sin marcarla, un total en rojo parece un error. */}
-                {f.es_devolucion && <span className="text-xs muted" style={{ marginLeft: 6 }}>resta</span>}
-              </td>
-              <td>
-                <span className="cell-main">{f.cliente}</span>
-                {f.cliente_rnc && <div className="cell-sub mono">{f.cliente_rnc}</div>}
-              </td>
-              <td className="text-sm">{f.forma_pago}</td>
-              <td className="text-sm">{f.usuario}</td>
-              <td><Badge tone={tonoEstado(f.estado)}>{f.estado || '—'}</Badge></td>
-              <td className="num text-sm"><Money value={f.base} cur={false} /></td>
-              <td className="num text-sm muted"><Money value={f.itbis} cur={false} /></td>
-              <td className="num fw6" style={f.es_devolucion ? { color: 'var(--danger)' } : undefined}>
-                <Money value={f.total} cur={false} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <PieTotales colSpan={7} totales={totales} />
-      </table>
-    </div>
-  )
-}
-
-function TablaGrupos({
-  filas, totales, encabezado, conRnc,
+function Total({
+  label, value, icon, color, soft, nota,
 }: {
-  filas: VentaGrupo[]
-  totales: { cantidad: number; base: number; itbis: number; total: number }
-  encabezado: string
-  conRnc: boolean
+  label: string
+  value: number
+  icon: IconName
+  color: string
+  soft: string
+  nota?: ReactNode
 }) {
-  return (
-    <div className="tbl-wrap">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th style={{ textTransform: 'capitalize' }}>{encabezado}</th>
-            <th className="num">Documentos</th>
-            <th className="num">Base</th><th className="num">ITBIS</th><th className="num">Total</th>
-            <th className="num">% del total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((f, i) => (
-            <tr key={`${f.clave ?? 'sn'}-${i}`}>
-              <td>
-                <span className="cell-main">{f.etiqueta}</span>
-                {conRnc && f.cliente_rnc && <div className="cell-sub mono">{f.cliente_rnc}</div>}
-              </td>
-              <td className="num text-sm muted">{f.cantidad}</td>
-              <td className="num text-sm"><Money value={f.base} cur={false} /></td>
-              <td className="num text-sm muted"><Money value={f.itbis} cur={false} /></td>
-              <td className="num fw6"><Money value={f.total} cur={false} /></td>
-              <td className="num text-sm muted">
-                {totales.total !== 0 ? `${((f.total / totales.total) * 100).toFixed(1)}%` : '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <PieTotales colSpan={1} totales={totales} porcentaje />
-      </table>
-    </div>
-  )
-}
-
-function PieTotales({
-  colSpan, totales, porcentaje = false,
-}: {
-  colSpan: number
-  totales: { cantidad: number; base: number; itbis: number; total: number }
-  porcentaje?: boolean
-}) {
-  const celda = { padding: '11px 14px' }
-  return (
-    <tfoot>
-      <tr style={{ background: 'var(--surface-2)' }}>
-        <td colSpan={colSpan} className="fw6 text-sm" style={celda}>
-          Totales ({totales.cantidad} documento{totales.cantidad === 1 ? '' : 's'})
-        </td>
-        {porcentaje && <td className="num fw6" style={celda}>{totales.cantidad}</td>}
-        <td className="num fw6" style={celda}><Money value={totales.base} cur={false} /></td>
-        <td className="num fw6" style={celda}><Money value={totales.itbis} cur={false} /></td>
-        <td className="num fw6" style={celda}><Money value={totales.total} cur={false} /></td>
-        {porcentaje && <td className="num fw6" style={celda}>100%</td>}
-      </tr>
-    </tfoot>
-  )
-}
-
-function Total({ label, value, icon, color, soft }: { label: string; value: number; icon: IconName; color: string; soft: string }) {
   return (
     <div className="card card-pad" style={{ borderTop: `3px solid ${color}` }}>
       <div className="row between" style={{ alignItems: 'center', marginBottom: 10 }}>
@@ -310,6 +243,7 @@ function Total({ label, value, icon, color, soft }: { label: string; value: numb
         </span>
       </div>
       <div className="fw6" style={{ fontSize: 19, color }}><Money value={value} /></div>
+      {nota && <div className="text-xs muted" style={{ marginTop: 6 }}>{nota}</div>}
     </div>
   )
 }
