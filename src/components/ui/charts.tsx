@@ -4,6 +4,8 @@ import { fmt } from '@/lib/format'
 
 export interface BarDatum {
   mes: string
+  /** Rótulo corto del eje X; si falta, el eje usa `mes`. `mes` se queda para el aviso al pasar el cursor. */
+  corto?: string
   ventas: number
   gastos?: number
 }
@@ -106,10 +108,19 @@ export function BarChart({
               </div>
             )}
           </div>
-          {/* Etiquetas de mes alineadas con cada columna */}
+          {/* Etiquetas de mes alineadas con cada columna. Con rótulo corto (`corto`) el texto no estira su columna,
+              así queda bajo su barra aunque sea más ancho que ella, y se centra aunque se pase. */}
           <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
             {data.map((d, i) => (
-              <span key={i} className="bar-label" style={{ flex: 1, textAlign: 'center' }}>{d.mes}</span>
+              <span
+                key={i}
+                className="bar-label"
+                style={d.corto === undefined
+                  ? { flex: 1, textAlign: 'center' }
+                  : { flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', whiteSpace: 'nowrap' }}
+              >
+                {d.corto ?? d.mes}
+              </span>
             ))}
           </div>
         </div>

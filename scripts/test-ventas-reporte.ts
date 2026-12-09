@@ -6,8 +6,8 @@
 import { qs } from '../src/api/qs.ts'
 import type { FiltrosVentas } from '../src/api/types.ts'
 import {
-  CLAVES_DE_CUADRE, ETIQUETA_FILTRO, FORMAS_PAGO, NOMBRES_FILTRO, SIN_CAJA, SIN_CLIENTE, SIN_FILTROS, TIPOS_COMPROBANTE,
-  VISTAS, VISTAS_MAS, VISTAS_PRINCIPALES, cajaVisible, chipsDe, conFiltro, contarFiltros, esFilaDeCuadre, filtroDeFila,
+  CLAVES_DE_CUADRE, ETIQUETA_FILTRO, FORMAS_PAGO, MAX_BARRAS, NOMBRES_FILTRO, SIN_CAJA, SIN_CLIENTE, SIN_FILTROS, TIPOS_COMPROBANTE,
+  VISTAS, VISTAS_MAS, VISTAS_PRINCIPALES, cajaVisible, chipsDe, conFiltro, contarFiltros, datosGrafico, esFilaDeCuadre, filtroDeFila,
   fmtFecha, opcionesDeFilas, parametrosDeVentas, respuestaEsDeLaVista, textoUnidades, vistaDe, vistaMasActiva,
 } from '../src/lib/ventasReporte.ts'
 
@@ -137,6 +137,42 @@ igual('fuera del POS o vacía no se muestra', [cajaVisible(SIN_CAJA), cajaVisibl
 igual('fecha con hora', fmtFecha('2026-09-05 14:30:00'), '05/09/2026')
 igual('solo fecha', fmtFecha('2026-12-01'), '01/12/2026')
 igual('vacía o mal formada', [fmtFecha(''), fmtFecha('xx')], ['—', '—'])
+
+console.log('datosGrafico')
+const horas = [
+  { clave: '09', etiqueta: '09:00–09:59', total: 100 }, { clave: '14', etiqueta: '14:00–14:59', total: 250.5 },
+  { clave: 'sin', etiqueta: 'Sin hora registrada', total: 40 },
+]
+igual('hora: 14h, sin = s/h, y el aviso con la etiqueta completa', datosGrafico('hora', horas)?.map((b) => [b.corto, b.mes, b.ventas]),
+  [['09h', '09:00–09:59', 100], ['14h', '14:00–14:59', 250.5], ['s/h', 'Sin hora registrada', 40]])
+const dias = ['2026-12-01', '2026-12-02', '2026-12-05'].map((c) => ({ clave: c, etiqueta: `${c.slice(8)}/${c.slice(5, 7)}/${c.slice(0, 4)}`, total: 10 }))
+igual('día en un mismo mes: solo el día', datosGrafico('dia', dias)?.map((b) => b.corto), ['01', '02', '05'])
+igual('día que cruza de mes: día/mes',
+  datosGrafico('dia', [{ clave: '2026-11-30', etiqueta: '30/11/2026', total: 1 }, { clave: '2026-12-01', etiqueta: '01/12/2026', total: 2 }])?.map((b) => b.corto),
+  ['30/11', '01/12'])
+igual('mes en un mismo año: solo el mes',
+  datosGrafico('mes', [{ clave: '2026-11', etiqueta: 'Nov 2026', total: 5 }, { clave: '2026-12', etiqueta: 'Dic 2026', total: 7 }])?.map((b) => b.corto), ['Nov', 'Dic'])
+igual('mes que cruza de año: mes y año corto',
+  datosGrafico('mes', [{ clave: '2025-12', etiqueta: 'Dic 2025', total: 1 }, { clave: '2026-01', etiqueta: 'Ene 2026', total: 2 }])?.map((b) => b.corto), ['Dic 25', 'Ene 26'])
+const barras = (cuantas: number) => Array.from({ length: cuantas }, (_, i) => ({ clave: String(i).padStart(2, '0'), etiqueta: `h${i}`, total: i }))
+igual('sin filas no hay gráfico', datosGrafico('hora', []), null)
+igual('una sola barra no se dibuja', datosGrafico('hora', barras(1)), null)
+igual('dos barras sí', datosGrafico('hora', barras(2))?.length, 2)
+igual('el tope: MAX_BARRAS entra y una más no', [MAX_BARRAS, datosGrafico('hora', barras(MAX_BARRAS))?.length, datosGrafico('hora', barras(MAX_BARRAS + 1))], [31, 31, null])
+igual('las vistas que no son de tiempo no llevan gráfico', [datosGrafico('cliente', barras(5)), datosGrafico('producto', barras(5)), datosGrafico('documento', barras(5))], [null, null, null])
+igual('un total negativo se dibuja sin barra, no hacia abajo',
+  datosGrafico('mes', [{ clave: '2026-11', etiqueta: 'Nov 2026', total: -30 }, { clave: '2026-12', etiqueta: 'Dic 2026', total: 70 }])?.map((b) => b.ventas), [0, 70])
+
+console.log('datosGrafico: el eje con muchas barras')
+const treinta = Array.from({ length: 30 }, (_, i) => {
+  const d = String(i + 1).padStart(2, '0')
+  return { clave: `2026-11-${d}`, etiqueta: `${d}/11/2026`, total: 1 }
+})
+const rotulos = (n: number) => datosGrafico('dia', treinta.slice(0, n))?.map((b) => b.corto)
+igual('hasta 14 barras todas llevan rótulo', rotulos(14)?.every((c) => c !== ''), true)
+igual('con 30 solo se rotula una de cada tres, desde la primera (si no, el eje se sale de la tarjeta)',
+  rotulos(30)?.filter((c) => c !== ''), ['01', '04', '07', '10', '13', '16', '19', '22', '25', '28'])
+igual('la barra sin rótulo conserva el aviso completo', datosGrafico('dia', treinta)?.[1].mes, '02/11/2026')
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

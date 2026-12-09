@@ -240,3 +240,53 @@ export function fmtFecha(s: string): string {
   const [a, m, d] = s.slice(0, 10).split('-')
   return d ? `${d}/${m}/${a}` : '—'
 }
+
+// ---------------------------------------------------------------------------
+// Gráfico de barras de las vistas por periodo (día, mes y hora)
+// ---------------------------------------------------------------------------
+
+/** Con menos de dos barras no hay nada que comparar; con más de 31 (un mes de días) no se lee y queda la tabla. */
+export const MIN_BARRAS = 2
+export const MAX_BARRAS = 31
+/**
+ * Cuántos rótulos caben en el eje X. Cada rótulo no baja de su ancho ("30/11" son unos 30 px), así que con 30 barras
+ * la fila de rótulos pasaría el ancho de la tarjeta y se saldría de la columna de su barra: con más barras que esto
+ * se rotula una de cada varias, desde la primera. La barra sin rótulo sigue diciendo todo en el aviso del cursor.
+ */
+const MAX_ROTULOS = 14
+
+/** Una barra del gráfico; es compatible con `BarDatum` de `@/components/ui`. */
+export interface BarraVentas {
+  /** La etiqueta completa del API: la del aviso al pasar el cursor. */
+  mes: string
+  /** La etiqueta del eje X; vacía en las barras que no se rotulan cuando hay muchas (ver `MAX_ROTULOS`). */
+  corto: string
+  /** El total del periodo, nunca negativo: uno con más devoluciones que ventas se dibuja sin barra. */
+  ventas: number
+}
+
+/** La etiqueta corta del eje, sacada de la `clave` (la de `mes` sale de la etiqueta: «Dic 2026» -> «Dic»). */
+function rotuloDelEje(agrupar: AgrupacionVentas, clave: string, etiqueta: string, claves: readonly string[]): string {
+  // ¿Todas las claves coinciden con esta en ese tramo? (todas del mismo mes, o del mismo año)
+  const todasIguales = (desde: number, hasta: number) => claves.every((c) => c.slice(desde, hasta) === clave.slice(desde, hasta))
+  if (agrupar === 'hora') return clave === 'sin' ? 's/h' : `${clave}h`
+  if (agrupar === 'dia') return todasIguales(0, 7) ? clave.slice(8, 10) : `${clave.slice(8, 10)}/${clave.slice(5, 7)}`
+  const mes = etiqueta.split(' ')[0]
+  return todasIguales(0, 4) ? mes : `${mes} ${clave.slice(2, 4)}`
+}
+
+/** Las barras de una vista por periodo, o null si no es una de ellas o no hay entre `MIN_BARRAS` y `MAX_BARRAS`. */
+export function datosGrafico(
+  agrupar: AgrupacionVentas,
+  filas: readonly Pick<VentaGrupo, 'clave' | 'etiqueta' | 'total'>[],
+): BarraVentas[] | null {
+  if (vistaDe(agrupar).clase !== 'tiempo') return null
+  if (filas.length < MIN_BARRAS || filas.length > MAX_BARRAS) return null
+  const claves = filas.map((f) => String(f.clave))
+  const paso = Math.ceil(filas.length / MAX_ROTULOS)
+  return filas.map((f, i) => ({
+    mes: f.etiqueta,
+    corto: i % paso === 0 ? rotuloDelEje(agrupar, claves[i], f.etiqueta, claves) : '',
+    ventas: Math.max(0, f.total),
+  }))
+}

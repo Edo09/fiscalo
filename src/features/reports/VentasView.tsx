@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
-  Icon, Btn, Money, Card, PageHead, RefreshButton,
+  Icon, Btn, Money, Card, PageHead, RefreshButton, BarChart,
   LoadingState, ErrorState, EmptyState, type IconName,
 } from '@/components/ui'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -10,7 +10,8 @@ import type { AgrupacionVentas, FiltrosVentas, FormatoExportacion, VentaDocument
 import { downloadBlob } from '@/lib/file'
 import { hoyLocal } from '@/lib/date'
 import {
-  SIN_FILTROS, conFiltro, contarFiltros, filtroDeFila, fmtFecha, parametrosDeVentas, respuestaEsDeLaVista, vistaDe,
+  SIN_FILTROS, conFiltro, contarFiltros, datosGrafico, filtroDeFila, fmtFecha, parametrosDeVentas, respuestaEsDeLaVista,
+  vistaDe,
 } from '@/lib/ventasReporte'
 import type { Nav } from '@/config/navigation'
 import { ChipsVentas, VentasFiltros } from './VentasFiltros'
@@ -59,6 +60,8 @@ export function VentasView({ nav }: { nav: Nav }) {
   const vigente = respuestaEsDeLaVista(agrupar, data)
   const vacio = !!data && data.totales.cantidad === 0
   const hayFiltros = contarFiltros(filtros) > 0
+  // Un gráfico sobre la tabla en las vistas por periodo (día, mes y hora), cuando hay barras que comparar.
+  const barras = vigente && !q.error && data ? datosGrafico(agrupar, data.filas as VentaGrupo[]) : null
 
   // Tocar una fila de un reporte agrupado la aplica como filtro y pasa al detalle de esos documentos.
   const alTocarFila = (fila: VentaGrupo) => {
@@ -166,6 +169,12 @@ export function VentasView({ nav }: { nav: Nav }) {
             label="Descuentos" value={data.totales.descuentos} icon="percent"
             color="var(--text-2)" soft="var(--surface-2)" nota="Informativo: ya descontados"
           />
+        </div>
+      )}
+
+      {barras && (
+        <div className="card card-pad mb-lg">
+          <BarChart data={barras} valueScale={1} legend={{ primary: 'Ventas' }} />
         </div>
       )}
 
