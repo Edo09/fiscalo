@@ -175,6 +175,16 @@ igual('con 30 solo se rotula una de cada tres, desde la primera (si no, el eje s
   rotulos(30)?.filter((c) => c !== ''), ['01', '04', '07', '10', '13', '16', '19', '22', '25', '28'])
 igual('la barra sin rótulo conserva el aviso completo', datosGrafico('dia', treinta)?.[1].mes, '02/11/2026')
 
+console.log('datosGrafico: el total real y las barras que no existen')
+const dosMeses = (a: number, b: number) => [
+  { clave: '2026-11', etiqueta: 'Nov 2026', total: a }, { clave: '2026-12', etiqueta: 'Dic 2026', total: b },
+]
+igual('el aviso lleva el total real aunque la barra no se dibuje',
+  datosGrafico('mes', dosMeses(-30, 70))?.map((b) => [b.ventas, b.valor]), [[0, -30], [70, 70]])
+igual('sin ninguna barra con total positivo no hay gráfico (el eje diría 1, 1, 0)',
+  [datosGrafico('mes', dosMeses(-30, 0)), datosGrafico('mes', dosMeses(0, 0)), datosGrafico('mes', dosMeses(-30, -5))], [null, null, null])
+igual('con una sola barra positiva sí hay gráfico', datosGrafico('mes', dosMeses(-30, 5))?.length, 2)
+
 console.log('respuestaEsDeLaConsulta')
 // Lo que se pidió y lo que llegó. La respuesta trae `desde`, `hasta` y los `filtros` que el API aplicó.
 const pedido = (agrupar: AgrupacionVentas, filtros: FiltrosVentas = {}) => parametrosDeVentas('2026-12-01', '2026-12-09', agrupar, filtros)

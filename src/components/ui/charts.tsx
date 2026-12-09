@@ -7,6 +7,9 @@ export interface BarDatum {
   /** Rótulo corto del eje X; si falta, el eje usa `mes`. `mes` se queda para el aviso al pasar el cursor. */
   corto?: string
   ventas: number
+  /** El valor real para el aviso al pasar el cursor, si no es el de la altura de la barra (p. ej. un total negativo, que
+   *  se dibuja sin barra). Si falta, el aviso usa `ventas`. */
+  valor?: number
   gastos?: number
 }
 export interface BarChartProps {
@@ -96,7 +99,7 @@ export function BarChart({
                 <div className="chart-tip-row">
                   <span className="legend-dot" style={{ background: 'var(--accent)' }}></span>
                   <span className="chart-tip-label">{legend.primary}</span>
-                  <span className="chart-tip-value">RD${fmt(data[hover].ventas * valueScale)}</span>
+                  <span className="chart-tip-value">RD${fmt((data[hover].valor ?? data[hover].ventas) * valueScale)}</span>
                 </div>
                 {hasGastos && legend.secondary && (
                   <div className="chart-tip-row">

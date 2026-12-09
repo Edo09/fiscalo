@@ -313,8 +313,10 @@ export interface BarraVentas {
   mes: string
   /** La etiqueta del eje X; vacía en las barras que no se rotulan cuando hay muchas (ver `MAX_ROTULOS`). */
   corto: string
-  /** El total del periodo, nunca negativo: uno con más devoluciones que ventas se dibuja sin barra. */
+  /** El total del periodo para la altura de la barra, nunca negativo: uno con más devoluciones que ventas se dibuja sin barra. */
   ventas: number
+  /** El total real del periodo, negativo o no: el que dice el aviso al pasar el cursor. */
+  valor: number
 }
 
 /** La etiqueta corta del eje, sacada de la `clave` (la de `mes` sale de la etiqueta: «Dic 2026» -> «Dic»). */
@@ -334,11 +336,14 @@ export function datosGrafico(
 ): BarraVentas[] | null {
   if (vistaDe(agrupar).clase !== 'tiempo') return null
   if (filas.length < MIN_BARRAS || filas.length > MAX_BARRAS) return null
+  // Sin ninguna barra con algo que dibujar no hay nada que comparar y el eje saldría «1, 1, 0»: queda la tabla.
+  if (!filas.some((f) => f.total > 0)) return null
   const claves = filas.map((f) => String(f.clave))
   const paso = Math.ceil(filas.length / MAX_ROTULOS)
   return filas.map((f, i) => ({
     mes: f.etiqueta,
     corto: i % paso === 0 ? rotuloDelEje(agrupar, claves[i], f.etiqueta, claves) : '',
     ventas: Math.max(0, f.total),
+    valor: f.total,
   }))
 }
