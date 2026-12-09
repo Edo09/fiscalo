@@ -11,6 +11,7 @@ import {
   type CSSProperties, type KeyboardEvent, type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { izquierdaDelMenu } from '@/lib/menuPosicion'
 import { Icon, type IconName } from './Icon'
 
 const ITEM = '[role="menuitem"]'
@@ -35,6 +36,8 @@ export function Dropdown({ trigger, children, align = 'right', width = 200, clas
     const r = trig.getBoundingClientRect()
     const gap = 6
     const menuH = menuRef.current?.offsetHeight ?? 0
+    // `width` es solo el mínimo: un ítem largo ensancha el menú, y con el ancho real se sabe si se sale por la derecha.
+    const menuW = Math.max(width, menuRef.current?.offsetWidth ?? 0)
     const spaceBelow = window.innerHeight - r.bottom
     // Abre hacia arriba si no cabe abajo pero sí arriba.
     const up = spaceBelow < menuH + gap && r.top > spaceBelow
@@ -42,7 +45,11 @@ export function Dropdown({ trigger, children, align = 'right', width = 200, clas
       position: 'fixed',
       minWidth: width,
       ...(up ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
-      ...(align === 'right' ? { right: window.innerWidth - r.right } : { left: r.left }),
+      // Anclado a la izquierda, un trigger al borde derecho (una pestaña de una fila que se desplaza, en un teléfono)
+      // dejaría el menú fuera de la ventana: se corre lo justo. Si cabe, queda donde siempre.
+      ...(align === 'right'
+        ? { right: window.innerWidth - r.right }
+        : { left: izquierdaDelMenu(r.left, menuW, document.documentElement.clientWidth) }),
     }
     setPos(style)
   }, [align, width])
