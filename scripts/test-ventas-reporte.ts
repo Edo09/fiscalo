@@ -6,7 +6,9 @@
 import { qs } from '../src/api/qs.ts'
 import type { FiltrosVentas } from '../src/api/types.ts'
 import {
-  ETIQUETA_FILTRO, NOMBRES_FILTRO, SIN_FILTROS, chipsDe, conFiltro, contarFiltros, parametrosDeVentas,
+  CLAVES_DE_CUADRE, ETIQUETA_FILTRO, FORMAS_PAGO, NOMBRES_FILTRO, SIN_CAJA, SIN_CLIENTE, SIN_FILTROS, TIPOS_COMPROBANTE,
+  VISTAS, VISTAS_MAS, VISTAS_PRINCIPALES, cajaVisible, chipsDe, conFiltro, contarFiltros, esFilaDeCuadre, filtroDeFila,
+  fmtFecha, opcionesDeFilas, parametrosDeVentas, respuestaEsDeLaVista, textoUnidades, vistaDe, vistaMasActiva,
 } from '../src/lib/ventasReporte.ts'
 
 let fallos = 0
@@ -58,6 +60,83 @@ igual('un chip por filtro, en el orden del encabezado de las descargas', chipsDe
 igual('quitar un chip deja los demás', chipsDe({ cliente: acme, caja: caja2 })[0].sin, { caja: caja2 })
 igual('los nombres de los filtros', NOMBRES_FILTRO, ['cliente', 'vendedor', 'forma_pago', 'tipo', 'caja'])
 igual('la etiqueta de cada filtro', NOMBRES_FILTRO.map((n) => ETIQUETA_FILTRO[n]), ['Cliente', 'Vendedor', 'Forma de pago', 'Tipo', 'Caja'])
+
+console.log('vistas y pestañas')
+igual('las doce, sin repetir', [VISTAS.length, new Set(VISTAS.map((v) => v.id)).size], [12, 12])
+igual('pestañas, en este orden', VISTAS_PRINCIPALES.map((v) => v.id), ['documento', 'cliente', 'vendedor', 'producto', 'categoria'])
+igual('«Más», en este orden', VISTAS_MAS.map((v) => v.id), ['forma_pago', 'tipo', 'caja', 'usuario', 'dia', 'mes', 'hora'])
+igual('texto de las pestañas', VISTAS_PRINCIPALES.map((v) => v.etiqueta), ['Detalle', 'Cliente', 'Vendedor', 'Producto', 'Categoría'])
+igual('texto de «Más»', VISTAS_MAS.map((v) => v.etiqueta), ['Forma de pago', 'Tipo de comprobante', 'Caja', 'Usuario', 'Día', 'Mes', 'Hora del día'])
+igual('títulos de la página', VISTAS.map((v) => v.titulo), [
+  'Ventas', 'Ventas por cliente', 'Ventas por vendedor', 'Ventas por producto', 'Ventas por categoría', 'Ventas por forma de pago',
+  'Ventas por tipo de comprobante', 'Ventas por caja', 'Ventas por usuario (quien digitó)', 'Ventas por día', 'Ventas por mes', 'Ventas por hora'])
+igual('clase de cada vista', VISTAS.map((v) => v.clase),
+  ['detalle', 'grupo', 'grupo', 'linea', 'linea', 'grupo', 'grupo', 'grupo', 'grupo', 'tiempo', 'tiempo', 'tiempo'])
+igual('qué filtro aplica tocar una fila', VISTAS.filter((v) => v.filtro).map((v) => [v.id, v.filtro]),
+  [['cliente', 'cliente'], ['vendedor', 'vendedor'], ['forma_pago', 'forma_pago'], ['tipo', 'tipo'], ['caja', 'caja']])
+igual('vistaDe', [vistaDe('hora').etiqueta, vistaDe('documento').titulo], ['Hora del día', 'Ventas'])
+igual('«Más» activo: la vista de «Más» o nada', [vistaMasActiva('hora')?.id, vistaMasActiva('cliente')], ['hora', null])
+
+console.log('la respuesta es de la pestaña')
+igual('la misma vista', respuestaEsDeLaVista('cliente', { agrupar: 'cliente' }), true)
+igual('la respuesta de la pestaña anterior no vale (keepPrevious la deja hasta que llega la nueva)',
+  respuestaEsDeLaVista('cliente', { agrupar: 'documento' }), false)
+igual('sin respuesta no hay nada', respuestaEsDeLaVista('cliente', null), false)
+
+console.log('filtroDeFila (tocar una fila)')
+igual('cliente con id', filtroDeFila('cliente', { clave: 12, etiqueta: 'ACME' }), { nombre: 'cliente', valor: { valor: '12', etiqueta: 'ACME' } })
+igual('cliente sin id (consumidor final, agrupado por nombre) aplica sin',
+  filtroDeFila('cliente', { clave: null, etiqueta: 'Consumidor Final' }), { nombre: 'cliente', valor: SIN_CLIENTE })
+igual('vendedor: la clave tal cual', filtroDeFila('vendedor', { clave: 'pos:7', etiqueta: 'Luis' }), { nombre: 'vendedor', valor: { valor: 'pos:7', etiqueta: 'Luis' } })
+igual('forma de pago: el número como texto', filtroDeFila('forma_pago', { clave: 2, etiqueta: 'Crédito' }), { nombre: 'forma_pago', valor: { valor: '2', etiqueta: 'Crédito' } })
+igual('tipo', filtroDeFila('tipo', { clave: 'Simple', etiqueta: 'Factura simple' }), { nombre: 'tipo', valor: { valor: 'Simple', etiqueta: 'Factura simple' } })
+igual('caja fuera del POS', filtroDeFila('caja', { clave: 'sin', etiqueta: SIN_CAJA }), { nombre: 'caja', valor: { valor: 'sin', etiqueta: SIN_CAJA } })
+igual('las vistas sin filtro no aplican nada',
+  (['documento', 'usuario', 'dia', 'mes', 'hora', 'producto', 'categoria'] as const).map((v) => filtroDeFila(v, { clave: 1, etiqueta: 'x' })),
+  [null, null, null, null, null, null, null])
+igual('una clave nula fuera de Cliente no se puede filtrar', filtroDeFila('vendedor', { clave: null, etiqueta: 'x' }), null)
+
+console.log('opcionesDeFilas (las listas del panel)')
+const filasCliente = [
+  { clave: 5, etiqueta: 'zeta SRL' }, { clave: null, etiqueta: 'Consumidor Final' }, { clave: 9, etiqueta: 'Álvarez' },
+  { clave: null, etiqueta: 'Juan (sin registrar)' }, { clave: 7, etiqueta: 'beto' },
+]
+igual('clientes: por nombre sin distinguir mayúsculas ni tildes, y «sin» una sola vez y al final',
+  opcionesDeFilas(filasCliente, 'cliente').map((o) => o.valor), ['9', '7', '5', 'sin'])
+igual('la cubeta sin lleva la etiqueta del API', opcionesDeFilas(filasCliente, 'cliente').slice(-1), [SIN_CLIENTE])
+const filasVendedor = [{ clave: 'usr:3', etiqueta: 'Ana Pérez' }, { clave: 'sin', etiqueta: 'Sin vendedor' }, { clave: 'pos:7', etiqueta: 'Luis' }]
+igual('vendedores: la clave es el valor; sin al final', opcionesDeFilas(filasVendedor, 'vendedor'),
+  [{ valor: 'usr:3', etiqueta: 'Ana Pérez' }, { valor: 'pos:7', etiqueta: 'Luis' }, { valor: 'sin', etiqueta: 'Sin vendedor' }])
+igual('cajas', opcionesDeFilas([{ clave: 'sin', etiqueta: SIN_CAJA }, { clave: '2', etiqueta: 'Caja 2' }, { clave: '1', etiqueta: 'Caja 1' }], 'caja').map((o) => o.valor),
+  ['1', '2', 'sin'])
+igual('el filtro aplicado sigue en la lista aunque el rango nuevo no lo traiga',
+  opcionesDeFilas(filasVendedor, 'vendedor', { valor: 'usr:99', etiqueta: 'Marta' }).map((o) => o.valor), ['usr:3', 'pos:7', 'usr:99', 'sin'])
+igual('si el aplicado ya está no se repite', opcionesDeFilas(filasVendedor, 'vendedor', { valor: 'pos:7', etiqueta: 'Luis' }).length, 3)
+igual('sin filas, solo el aplicado', opcionesDeFilas([], 'caja', { valor: '2', etiqueta: 'Caja 2' }), [{ valor: '2', etiqueta: 'Caja 2' }])
+igual('sin filas ni aplicado, nada', opcionesDeFilas([], 'caja'), [])
+
+console.log('listas fijas')
+igual('formas de pago', FORMAS_PAGO.map((o) => `${o.valor}=${o.etiqueta}`), ['1=Contado', '2=Crédito', '3=Gratuito', '4=Permuta', '5=Otros'])
+igual('tipos de comprobante', TIPOS_COMPROBANTE.map((o) => o.valor), ['E31', 'E32', 'E33', 'E34', 'E44', 'E45', 'E46', 'Simple'])
+igual('texto de E31 y de la simple', [TIPOS_COMPROBANTE[0].etiqueta, TIPOS_COMPROBANTE[7].etiqueta], ['E31 · Crédito fiscal', 'Factura simple'])
+igual('«sin cliente»', SIN_CLIENTE, { valor: 'sin', etiqueta: 'Sin cliente (consumidor final)' })
+
+console.log('filas de cuadre y unidades')
+igual('las cuatro claves', CLAVES_DE_CUADRE, ['libre', 'nc_sin_producto', 'sin_lineas', 'ajustes'])
+igual('en producto y categoría', [esFilaDeCuadre('producto', 'libre'), esFilaDeCuadre('categoria', 'ajustes'), esFilaDeCuadre('producto', 'sin_lineas'), esFilaDeCuadre('producto', 'nc_sin_producto')], [true, true, true, true])
+igual('un producto o una categoría de verdad no', [esFilaDeCuadre('producto', '15'), esFilaDeCuadre('categoria', 'sin'), esFilaDeCuadre('producto', null)], [false, false, false])
+igual('en otras vistas la misma clave no es de cuadre', esFilaDeCuadre('cliente', 'libre'), false)
+igual('unidades con decimales y con signo', [textoUnidades('producto', { clave: '15', unidades: 26.5 }), textoUnidades('categoria', { clave: '3', unidades: -2 })], ['26.5', '-2'])
+igual('cuadre sin unidades: raya', [textoUnidades('producto', { clave: 'sin_lineas', unidades: 0 }), textoUnidades('producto', { clave: 'ajustes', unidades: 0 })], ['—', '—'])
+igual('la línea libre sí tiene cantidad', textoUnidades('producto', { clave: 'libre', unidades: 3 }), '3')
+igual('un producto real con 0 unidades muestra 0, no raya', textoUnidades('producto', { clave: '15', unidades: 0 }), '0')
+
+console.log('cajaVisible y fmtFecha')
+igual('una caja real se muestra', cajaVisible('Caja 2'), 'Caja 2')
+igual('fuera del POS o vacía no se muestra', [cajaVisible(SIN_CAJA), cajaVisible(''), cajaVisible(undefined), cajaVisible(null)], [null, null, null, null])
+igual('fecha con hora', fmtFecha('2026-09-05 14:30:00'), '05/09/2026')
+igual('solo fecha', fmtFecha('2026-12-01'), '01/12/2026')
+igual('vacía o mal formada', [fmtFecha(''), fmtFecha('xx')], ['—', '—'])
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)
