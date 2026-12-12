@@ -10,6 +10,7 @@ import { r2 } from '@/features/invoices/montosLinea'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { categoriaLabel, gastoEstadoLabel, isAutoEmision, tipoLabel } from '@/config/gastos'
 import { avisoNoEnviado, enviadoADgii } from './envioDgii'
+import { EnviarGastoBtn } from './EnviarGastoBtn'
 
 /* FISCALO — Detalle de un gasto (líneas + estado DGII + XML) */
 export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose: () => void }) {
@@ -31,6 +32,8 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
   const [xmlBusy, setXmlBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [estado, setEstado] = useState<string | null>(g.estado_dgii ?? null)
+  // El cuadro de «Enviar a la DGII» está abierto encima del panel: un Escape lo cierra a él y no al panel de abajo.
+  const [confirmando, setConfirmando] = useState(false)
 
   const consultarEstado = async () => {
     setEstadoBusy(true)
@@ -92,9 +95,12 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
       sub={categoriaLabel(g.categoria)}
       width={600}
       onClose={onClose}
+      cerrarConEscape={!confirmando}
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>Cerrar</Btn>
+          {/* Solo un gasto «Por emitir» con el envío diferido activo la dibuja; al enviarlo, el estado pasa al que devolvió el API. */}
+          <EnviarGastoBtn gasto={g} onEnviado={(r) => setEstado(r.estado_dgii ?? null)} onConfirmando={setConfirmando} />
           {enviado && <Btn variant="secondary" icon="refresh-cw" onClick={consultarEstado} disabled={estadoBusy}>{estadoBusy ? 'Consultando…' : 'Consultar estado'}</Btn>}
           {enviado && <Btn variant="primary" icon="code" onClick={descargarXml} disabled={xmlBusy}>{xmlBusy ? 'Descargando…' : 'XML'}</Btn>}
         </>

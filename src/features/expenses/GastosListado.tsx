@@ -3,14 +3,16 @@
 //   Compras -> categoria="facturas_proveedores" (E41/E47 auto-emisión + E31/E33/E34 recibidos)
 // GET /api/gastos?categoria=... + /api/gastos/stats (KPIs acotados a la categoría).
 import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Icon, Btn, RefreshButton, Money, EstadoBadge, Card, KPI, EmptyState, LoadingState, ErrorState, PageHead, Pagination, TblWrap, type IconName } from '@/components/ui'
 import { listGastos, getGastoStats } from '@/api'
 import type { GastoCategoria, GastoRow, GastoTipo } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { CATEGORIA_TIPOS, gastoEstadoLabel, tipoLabel } from '@/config/gastos'
-import { GastoFormModal } from './GastoFormModal'
+import type { Nav } from '@/config/navigation'
 import { GastoDetailDrawer } from './GastoDetailDrawer'
+import { EnviarGastoBtn } from './EnviarGastoBtn'
+import { puedeEnviarDesdeListado } from './envioDiferido'
+import { useEnvioDiferido } from './useEnvioDiferido'
 
 const PAGE_SIZES = [10, 25, 50]
 const SEARCH_DEBOUNCE_MS = 500
@@ -23,18 +25,24 @@ export interface GastosListadoProps {
   ctaLabel: string
   /** Icono del KPI principal y del estado vacío. */
   icon: IconName
-  /** Si true, abre el formulario de alta al montar (botón "Nueva" del navbar). */
-  autoNew?: boolean
+  /** Para abrir la página de registro (ver GastoFormView). */
+  nav: Nav
+  /** La página de registro de esta categoría: «Registrar gasto» / «Registrar compra» van ahí. */
+  vistaNueva: 'gasto-nuevo' | 'compra-nueva'
+  /** El comprobante que acaba de guardar esa página: el listado abre su detalle al montarse. */
+  creado?: GastoRow | null
 }
 
-export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew = false }: GastosListadoProps) {
-  const queryClient = useQueryClient()
+export function GastosListado({ categoria, title, sub, ctaLabel, icon, nav, vistaNueva, creado = null }: GastosListadoProps) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
   const [input, setInput] = useState('')
   const [query, setQuery] = useState('')
-  const [formOpen, setFormOpen] = useState(autoNew)
-  const [detail, setDetail] = useState<GastoRow | null>(null)
+  // Recién registrado: se abre su detalle (el estado ante la DGII y, si no llegó, el aviso). Solo al montarse: la página de
+  // registro termina aquí con un nav que reemplaza su entrada, y atrás/adelante no trae el payload (payloadAlVolver).
+  const [detail, setDetail] = useState<GastoRow | null>(creado)
+  // Si el API ya sabe enviar un comprobante guardado «Por emitir»: sin eso no hay botón verde en ninguna fila.
+  const envioDiferido = useEnvioDiferido()
 
   // Búsqueda servida por el backend: al dejar de teclear (debounce) se fija la
   // consulta y se vuelve a la página 1. Enter la dispara al instante.
@@ -70,20 +78,13 @@ export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew =
   const changePageSize = (n: number) => { setPageSize(n); setPage(1) }
   const searching = list.fetching && !list.loading
 
-  const onCreated = (g: GastoRow) => {
-    setFormOpen(false)
-    // Invalida TODAS las queries de gastos (ambas vistas, otras páginas y stats).
-    void queryClient.invalidateQueries({ queryKey: ['gastos'] })
-    setDetail(g)
-  }
-
   return (
     <div className="page page-wide">
       <PageHead title={title} sub={sub}
         actions={
           <>
             <RefreshButton onRefresh={() => Promise.all([list.reload(), stats.reload()])} />
-            <Btn variant="primary" icon="plus" onClick={() => setFormOpen(true)}>{ctaLabel}</Btn>
+            <Btn variant="primary" icon="plus" onClick={() => nav(vistaNueva)}>{ctaLabel}</Btn>
           </>
         } />
 
@@ -122,7 +123,7 @@ export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew =
         ) : list.error ? (
           <ErrorState title="No se pudieron cargar los registros" onRetry={list.reload}>{list.error}</ErrorState>
         ) : rows.length === 0 ? (
-          <EmptyState icon={icon} title="No hay registros aquí" action={<Btn variant="primary" icon="plus" onClick={() => setFormOpen(true)}>{ctaLabel}</Btn>}>
+          <EmptyState icon={icon} title="No hay registros aquí" action={<Btn variant="primary" icon="plus" onClick={() => nav(vistaNueva)}>{ctaLabel}</Btn>}>
             {query ? `Sin resultados para "${query}".` : 'Aún no se ha registrado nada en esta sección.'}
           </EmptyState>
         ) : (
@@ -144,7 +145,19 @@ export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew =
                     <td className="muted text-sm">{g.fecha ?? '—'}</td>
                     <td className="num muted pl-2"><Money value={Number(g.itbis ?? 0)} cur={false} /></td>
                     <td className="num fw6"><Money value={Number(g.total ?? 0)} cur={false} /></td>
-                    <td>{g.estado_dgii ? <EstadoBadge estado={gastoEstadoLabel(g.estado_dgii)} /> : <span className="muted-3">—</span>}</td>
+                    <td>
+                      {envioDiferido && puedeEnviarDesdeListado(g) ? (
+                        // «Por emitir»: el estado y, al lado, el botón verde (en una ventana angosta pasa abajo y no se corta).
+                        <div className="row gap-sm" style={{ flexWrap: 'wrap' }}>
+                          <EstadoBadge estado={gastoEstadoLabel(g.estado_dgii)} />
+                          <EnviarGastoBtn gasto={g} size="sm" />
+                        </div>
+                      ) : g.estado_dgii ? (
+                        <EstadoBadge estado={gastoEstadoLabel(g.estado_dgii)} />
+                      ) : (
+                        <span className="muted-3">—</span>
+                      )}
+                    </td>
                     <td className="pl-1"><Icon name="chevron-right" size={16} style={{ color: 'var(--text-3)' }} /></td>
                   </tr>
                 ))}
@@ -179,7 +192,6 @@ export function GastosListado({ categoria, title, sub, ctaLabel, icon, autoNew =
         />
       )}
 
-      {formOpen && <GastoFormModal categoria={categoria} onClose={() => setFormOpen(false)} onCreated={onCreated} />}
       {detail && <GastoDetailDrawer gasto={detail} onClose={() => setDetail(null)} />}
     </div>
   )

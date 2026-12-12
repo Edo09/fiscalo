@@ -15,8 +15,8 @@ import { puedeVerVista, type Nav, type NavPayload, type ViewId } from '@/config/
 // vista (mismo criterio que el sidebar, ver puedeVerVista).
 const NUEVOS: { view: ViewId; payload?: NavPayload; icon: IconName; label: string }[] = [
   { view: 'factura-nueva', icon: 'file-text', label: 'Factura' },
-  { view: 'gastos', payload: { kind: 'nuevo' }, icon: 'receipt', label: 'Gasto menor' },
-  { view: 'compras', payload: { kind: 'nuevo' }, icon: 'shopping-cart', label: 'Compra' },
+  { view: 'gasto-nuevo', icon: 'receipt', label: 'Gasto menor' },
+  { view: 'compra-nueva', icon: 'shopping-cart', label: 'Compra' },
   { view: 'cotizacion-nueva', icon: 'file-plus', label: 'Cotización' },
   { view: 'cobros', payload: { kind: 'nuevo' }, icon: 'wallet', label: 'Cobro' },
 ]

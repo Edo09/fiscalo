@@ -265,7 +265,7 @@ export function useHistoryNav({ inicial, sinPayload, onCambio }: Opciones): {
       if (!esVista(entrada)) return null
       const perdido = entrada.conPayload && !payloads.current.has(entrada.key)
       const guardado = payloads.current.get(entrada.key) ?? null
-      // "Nueva → Gasto" abre el formulario al llegar; al volver no se repite.
+      // "Nueva → Cobro" abre el alta al llegar; al volver no se repite.
       // En un conduce nuevo la señal es el documento mismo y sí vuelve (payloadAlVolver).
       const p = payloadAlVolver(entrada.view, guardado)
       const v = perdido ? (sinPayloadRef.current[entrada.view] ?? entrada.view) : entrada.view

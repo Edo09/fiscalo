@@ -6,6 +6,7 @@
 import type { IconName } from '@/components/ui/Icon'
 import type { Factura, EcfTipo, FacturaPrefill, FacturaSimplePrefill } from '@/types/domain'
 import type { FormatoId } from '@/features/cotizaciones/formatos'
+import type { GastoRow } from '@/api'
 import type { BorradorKind } from '../lib/borradores.ts'
 import { esRolAdmin, hasModule } from './permissions.ts'
 
@@ -38,7 +39,9 @@ export type ViewId =
   | 'aprobar-ecf'
   | 'bandeja-dgii'
   | 'gastos'
+  | 'gasto-nuevo'
   | 'compras'
+  | 'compra-nueva'
   | 'proveedores'
   | 'tesoreria'
   | 'reportes'
@@ -96,9 +99,16 @@ export interface AjustePrefill {
   lineas: { productId: number; cantidad: number }[]
 }
 
+/**
+ * El gasto o la compra que acaba de guardar el formulario de registro (GastoFormView): lo que manda al listado para
+ * abrir su detalle (ahí está el estado ante la DGII y, si hace falta, el aviso de qué pasó). Es de un solo uso: al volver
+ * con atrás/adelante NO se repite (ver payloadAlVolver), o el detalle de algo ya registrado se reabriría solo.
+ */
+export interface GastoCreado { kind: 'gasto-creado'; gasto: GastoRow }
+
 export type NavPayload =
   | Factura | EcfTipo | FacturaPrefill | FacturaSimplePrefill | NuevoSignal | FacturaSimpleRef | CotizacionRef
-  | ConduceRef | ConduceDesdeCotizacion | AjustePrefill | ClienteCobrosRef | BorradorRef | null
+  | ConduceRef | ConduceDesdeCotizacion | AjustePrefill | ClienteCobrosRef | BorradorRef | GastoCreado | null
 
 /** ¿El payload es un borrador de factura (conversión de cotización)? */
 export function isFacturaPrefill(p: NavPayload): p is FacturaPrefill {
@@ -213,6 +223,16 @@ export function isNuevoSignal(p: NavPayload): p is NuevoSignal {
 }
 
 /**
+ * ¿El payload es el gasto o la compra recién guardados? Se valida lo que el listado necesita para abrir el detalle: el
+ * kind y una fila con `id` numérico; sin eso no hay qué abrir y el payload se trata como ninguno.
+ */
+export function isGastoCreado(p: NavPayload): p is GastoCreado {
+  if (p === null || typeof p !== 'object' || (p as GastoCreado).kind !== 'gasto-creado') return false
+  const gasto: unknown = (p as GastoCreado).gasto
+  return gasto !== null && typeof gasto === 'object' && typeof (gasto as { id?: unknown }).id === 'number'
+}
+
+/**
  * Lo que `conduce-editar` sabe abrir: un conduce guardado, uno nuevo desde una
  * cotización, uno nuevo en blanco, o un borrador de conduce guardado en este equipo.
  */
@@ -245,7 +265,7 @@ export function claveEditorConduce(p: PayloadConduce): string {
  * no por identidad: cada clic en una factura arma un objeto nuevo, y "atrás" a
  * otra entrada de la misma factura no es salir de ella. Dos señales "nuevo" de
  * `conduce-editar` son el mismo formulario en blanco; en las demás vistas
- * (Gastos, Compras) la señal solo se compara por identidad, como siempre.
+ * (Cobros) la señal solo se compara por identidad, como siempre.
  */
 export function mismoDestino(v1: ViewId, p1: NavPayload, v2: ViewId, p2: NavPayload): boolean {
   if (v1 !== v2) return false
@@ -269,12 +289,14 @@ export function mismoDestino(v1: ViewId, p1: NavPayload, v2: ViewId, p2: NavPayl
 /**
  * El payload con que se reabre una entrada del historial al volver "atrás" o
  * "adelante". La señal "nuevo" abre el formulario de alta al llegar a la vista
- * (Nueva > Gasto) y no se repite al volver: cae a null. En `conduce-editar` es
+ * (Nueva > Cobro) y no se repite al volver: cae a null. En `conduce-editar` es
  * el documento mismo (el conduce en blanco), y sin ella volver a esa entrada
  * mostraría el listado. La referencia a un borrador guardado también es el
- * documento mismo: vuelve tal cual, en cualquier vista.
+ * documento mismo: vuelve tal cual, en cualquier vista. El gasto recién registrado (`gasto-creado`) es un aviso de un
+ * solo uso, en cualquier vista: no se repite al volver, o atrás/adelante reabriría el detalle de algo ya registrado.
  */
 export function payloadAlVolver(view: ViewId, guardado: NavPayload): NavPayload {
+  if (isGastoCreado(guardado)) return null
   return isNuevoSignal(guardado) && view !== 'conduce-editar' ? null : guardado
 }
 
@@ -425,6 +447,8 @@ const SUBVISTA_DE: Partial<Record<ViewId, ViewId>> = {
   'cotizacion-nueva': 'cotizaciones',
   'conduce-editar': 'conduces',
   'ajuste-nuevo': 'ajustes',
+  'gasto-nuevo': 'gastos',
+  'compra-nueva': 'compras',
   'ecf-tipo': 'ecf',
   'bandeja-dgii': 'ecf',
   'reportes-fiscales': 'reportes',
@@ -573,7 +597,9 @@ export const TITLES: Record<ViewId, string> = {
   'aprobar-ecf': 'Aprobar e-CF',
   'bandeja-dgii': 'Bandeja DGII',
   gastos: 'Gastos',
+  'gasto-nuevo': 'Registrar gasto',
   compras: 'Compras',
+  'compra-nueva': 'Registrar compra',
   proveedores: 'Proveedores',
   tesoreria: 'Tesorería',
   reportes: 'Reportes',

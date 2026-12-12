@@ -30,6 +30,7 @@ import { AdjustmentsView } from '@/features/inventory/AdjustmentsView'
 import { InventoryValueView } from '@/features/inventory/InventoryValueView'
 import { AdjustmentFormView } from '@/features/inventory/AdjustmentFormView'
 import { ExpensesView } from '@/features/expenses/ExpensesView'
+import { GastoFormView } from '@/features/expenses/GastoFormView'
 import { PurchasesView } from '@/features/purchases/PurchasesView'
 import { SuppliersView } from '@/features/suppliers/SuppliersView'
 import { ReportsView } from '@/features/reports/ReportsView'
@@ -51,7 +52,7 @@ import { useHistoryNav } from '@/hooks/useHistoryNav'
 import {
   claveBorrador, claveEditorConduce, claveFormularioAjuste, claveFormularioFactura, debeSalirDeVista, isAjustePrefill,
   isBorradorRef, isClienteCobrosRef, isCotizacionRef, isFacturaPrefill, isFacturaSimplePrefill, isFacturaSimpleRef,
-  isNuevoSignal, navTopFor, payloadConduce, type Nav, type ViewId,
+  isGastoCreado, isNuevoSignal, navTopFor, payloadConduce, type Nav, type ViewId,
 } from '@/config/navigation'
 import type { EcfTipo, Factura } from '@/types/domain'
 
@@ -282,8 +283,14 @@ function AppShell() {
       case 'ecf-tipo': return <EcfTypeView tipo={payload as EcfTipo | null} nav={nav} />
       case 'aprobar-ecf': return <ApproveEcfView />
       case 'bandeja-dgii': return <DgiiInboxView nav={nav} />
-      case 'gastos': return <ExpensesView autoNew={isNuevoSignal(payload)} />
-      case 'compras': return <PurchasesView autoNew={isNuevoSignal(payload)} />
+      // Registrar un gasto o una compra: una página, no un modal. Las dos montan el mismo componente, así que cada una lleva
+      // su key: sin ella, pasar de una a la otra (Nueva > Compra estando en Registrar gasto) reusaría el estado de la
+      // primera (tipo, líneas) con la categoría de la segunda.
+      case 'gasto-nuevo': return <GastoFormView key="gasto-nuevo" categoria="gastos_menores" nav={nav} />
+      case 'compra-nueva': return <GastoFormView key="compra-nueva" categoria="facturas_proveedores" nav={nav} />
+      // `creado`: lo que acaba de guardar esa página; el listado abre su detalle (solo al montarse).
+      case 'gastos': return <ExpensesView nav={nav} creado={isGastoCreado(payload) ? payload.gasto : null} />
+      case 'compras': return <PurchasesView nav={nav} creado={isGastoCreado(payload) ? payload.gasto : null} />
       case 'proveedores': return <SuppliersView />
       case 'tesoreria': return <TreasuryView />
       case 'reportes': return <ReportsView nav={nav} />

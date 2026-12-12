@@ -70,6 +70,15 @@ const TEXTOS_GASTO: TextosCampos = {
  */
 const AVISO_NO_ENVIADO = 'El gasto se guardó, pero no se envió a la DGII. Revisa su estado en el detalle del gasto.'
 
+/**
+ * Envía a la DGII un gasto o compra guardado «Por emitir» (POST /api/gastos/{id}/emitir, sin cuerpo). Gasta un e-NCF y no se
+ * deshace: el API reclama el comprobante antes de enviarlo, así que un segundo envío del mismo recibe 409. Responde el gasto ya
+ * enviado. Los errores traen texto en llano (404, 409, 422) y el 502 dudoso dice que no se envíe de nuevo: se muestran tal cual.
+ */
+export function emitirGasto(id: number): Promise<GastoRow> {
+  return postJson<GastoRow>(`/api/gastos/${id}/emitir`, {})
+}
+
 export async function createGasto(input: CreateGastoInput): Promise<GastoRow> {
   // Validación de frontera: ningún payload malformado llega al backend. El
   // fallo sale como ApiError con un texto claro (un ZodError no es ApiError).

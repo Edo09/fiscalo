@@ -1444,6 +1444,13 @@ export interface BrandingData {
    * expone: sin bloqueo (todo como siempre).
    */
   inventario_estricto?: boolean
+  /**
+   * El API sabe guardar un gasto o compra propio (E41/E43/E47) «Por emitir», sin enviarlo a la DGII, y enviarlo después
+   * (`emitir: false` en el alta y POST /api/gastos/{id}/emitir). Es una capacidad del código del API, igual para todas las
+   * empresas. Ausente si el API es anterior: no se ofrecen el interruptor «Emitir a la DGII» ni el botón «Enviar a la DGII»,
+   * porque ese API ignoraría `emitir: false` y enviaría el comprobante igual.
+   */
+  gastos_envio_diferido?: boolean
 }
 
 // ---------------------------------------------------------------------------

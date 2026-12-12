@@ -4,8 +4,9 @@ import { Icon, type IconName } from './Icon'
 
 export interface BtnProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** 'danger' para acciones destructivas confirmadas (la clase .btn-danger
-      ya existia en styles.css; faltaba exponerla en el tipo). */
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+      ya existia en styles.css; faltaba exponerla en el tipo). 'success' (verde) es para la acción que
+      cumple algo y no se deshace, como «Enviar a la DGII» (ver .btn-success). */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'
   size?: 'sm' | 'lg' | ''
   icon?: IconName
   iconRight?: IconName

@@ -45,6 +45,11 @@ export const createGastoSchema = z.object({
   itbis: z.number().optional(),
   total: z.number().optional(),
   user_id: z.number().optional(),
+  /**
+   * Solo E41/E43/E47. `false` = guardarlo «Por emitir», sin enviarlo a la DGII (se envía después desde el listado). Ausente = se
+   * envía, como siempre. Debe estar aquí: Zod descarta en silencio las claves que no conoce y el cuerpo que sale es esta salida.
+   */
+  emitir: z.boolean().optional(),
 }).superRefine((v, ctx) => {
   // Auto-emitidos (E41/E43/E47): van a la DGII, y su XML admite 2 decimales en
   // la cantidad y 4 en el precio. Recibidos: 3 en la cantidad, lo que guarda la

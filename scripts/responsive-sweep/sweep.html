@@ -270,7 +270,7 @@ async function run(opts) {
 
 // Pantallas y estados (modales, cajones) que se miden en cada barrido. Los pasos son datos: {click: selector, text: regex}.
 function standard() {
-  const views = ['dashboard', 'notificaciones', 'facturas', 'factura-nueva', 'facturas-simples', 'factura-simple-nueva', 'recurrentes', 'cotizaciones', 'punto-venta', 'clientes', 'cobros', 'productos', 'categorias', 'almacenes', 'inventario-valor', 'ajustes', 'ajuste-nuevo', 'ecf', 'aprobar-ecf', 'bandeja-dgii', 'gastos', 'compras', 'proveedores', 'tesoreria', 'reportes', 'reportes-fiscales', 'reportes-ventas', 'reportes-606', 'reportes-607', 'usuarios', 'bitacora', 'configuracion']
+  const views = ['dashboard', 'notificaciones', 'facturas', 'factura-nueva', 'facturas-simples', 'factura-simple-nueva', 'recurrentes', 'cotizaciones', 'punto-venta', 'clientes', 'cobros', 'productos', 'categorias', 'almacenes', 'inventario-valor', 'ajustes', 'ajuste-nuevo', 'ecf', 'aprobar-ecf', 'bandeja-dgii', 'gastos', 'gasto-nuevo', 'compras', 'compra-nueva', 'proveedores', 'tesoreria', 'reportes', 'reportes-fiscales', 'reportes-ventas', 'reportes-606', 'reportes-607', 'usuarios', 'bitacora', 'configuracion']
   const screens = views.map((v) => ({ id: v, view: v }))
   screens.push({ id: 'login', view: 'dashboard', noAuth: true })
   const nueva = (item) => [{ click: '.btn', text: '^\\s*Nueva\\s*$' }, { click: '.menu-item', text: item }]

@@ -149,6 +149,61 @@ curl -X POST http://localhost/api/gastos \
 
 ---
 
+## Registrar desde la web
+
+Gastos y Compras se registran en una **página**, no en un modal: el botón «Registrar gasto» / «Registrar compra» del
+listado, o **Nueva ▸ Gasto menor / Compra** en la barra de arriba (vistas `gasto-nuevo` y `compra-nueva`, código en
+`src/features/expenses/GastoFormView.tsx`). Al guardar vuelve al listado y abre el detalle del comprobante recién creado
+(payload `gasto-creado`, de un solo uso): «atrás» y «adelante» del navegador no lo reabren.
+
+La página tiene dos tarjetas: **Comprobante** (tipo, tipo de costos y gastos, NCF, proveedor y fecha) y **Monto**.
+
+### E31 «solo el total»
+
+Un E31 recibido ya trae su detalle en la factura del proveedor, así que por defecto la tarjeta Monto pide solo el **total**,
+el **ITBIS** (opcional) y si es **servicio o bien** (el 606 los declara en campos distintos). Viaja como **una línea**:
+`Factura <NCF>`, cantidad 1, unidad `43`, importe = total − ITBIS e `itbis_amount` = ITBIS, de modo que el API recalcula
+exactamente el mismo total. No lleva producto, así que **no mueve inventario**.
+
+- **Detallar líneas** pasa a las líneas (con productos del catálogo e inventario) y **Solo el total** regresa; cada modo
+  conserva lo que se escribió y solo cuenta el que está a la vista. Los demás tipos (E41, E43, E47, E33, E34) siempre llevan líneas.
+- Reglas (`src/features/expenses/montoTotal.ts`): el total es mayor que 0; el ITBIS es 0 o más y menor que el total (vacío = 0);
+  ambos admiten hasta 2 decimales (un monto con más se rechaza: redondearlo cambiaría lo que la persona escribió).
+
+### «Emitir a la DGII» y el botón verde
+
+Con la bandera `gastos_envio_diferido` en `GET /api/branding` (el API ya sabe guardar un comprobante sin enviarlo), los tipos
+que Fiscalpoint emite —**E41, E43 y E47**— muestran el interruptor **Emitir a la DGII**, encendido por defecto. Un E31, E33 o
+E34 lo emite el proveedor (o no se emite aquí): no lleva interruptor y se registra como siempre.
+
+- **Encendido:** «Registrar y enviar» asigna el e-NCF y envía el comprobante a la DGII, como antes.
+- **Apagado:** el botón dice «Registrar sin enviar» y el comprobante queda **Por emitir** (`PENDIENTE_EMISION`), sin e-NCF y
+  sin tocar la numeración; viaja `emitir: false` en el POST (si el esquema no lo dejara pasar, el comprobante saldría enviado
+  contra lo pedido: `createGastoSchema` lo conserva y `scripts/test-gasto-envio-diferido.ts` lo vigila). Sin un rango de
+  numeración se puede guardar igual: el aviso solo dice que para enviarlo hará falta uno (Configuración › Numeraciones e-CF).
+  Tras guardar, el formulario **comprueba la respuesta** (`avisoSiNoQuedoSinEnviar`): si el API no lo dejó «Por emitir» (uno
+  anterior ignora `emitir: false` y envía), no dice «sin enviar»: avisa con todas sus letras que **sí se envió** (con el e-NCF y
+  que no se deshace), en un error que dura 12 s, y vuelve a leer la bandera (`['branding']`).
+- **Botón verde «Enviar a la DGII»** (`src/features/expenses/EnviarGastoBtn.tsx`): sale en la lista, junto al estado de cada
+  fila **Por emitir** (E41/E43/E47, sin NCF ni track id), y en el pie del detalle. Pide una **confirmación** («Se asignará un
+  e-NCF y se enviará… No se puede deshacer.», con el foco en «Cancelar»), es de acción única (un doble clic no gasta dos e-NCF) y
+  llama a `POST /api/gastos/{id}/emitir`. Con la respuesta 200 el aviso **sigue a lo que contestó la DGII**
+  (`avisoTrasEnviar`), porque el API responde 200 también cuando el e-NCF ya está gastado y la DGII no lo aceptó: en verde
+  «Enviado a la DGII · e-NCF» si quedó aceptado, en proceso o enviado; si la DGII **rechazó** el comprobante, un error («La DGII
+  rechazó el comprobante… No se puede enviar de nuevo»); y **sin veredicto** claro (estado Error), una advertencia («…no lo
+  envíes de nuevo: avisa a soporte»). Después recarga lo de gastos. Si falla muestra el texto del API tal cual: 409 (ya
+  enviado, otro envío en curso, o el envío está apagado en ese servidor), 422 (no llegó a la DGII: sigue «Por emitir») o 502
+  («no lo envíes de nuevo: avisa a soporte»: la DGII pudo recibirlo).
+- Sin la bandera (API sin actualizar) no hay interruptor ni botón verde y la página se comporta como antes.
+
+### Al salir y al guardar
+
+- Con algo escrito (NCF, proveedor, tipo de costo, líneas o montos), salir (menú, «Cancelar» o «atrás») pregunta antes de perderlo.
+  No ofrece «Dejar como borrador».
+- **Registrar** es de acción única: un doble clic emitiría dos e-CF y quemaría un número en la DGII.
+
+---
+
 ## Emisión a DGII (auto-emision)
 
 Los gastos que **emite la empresa** (E41/E43/E47) se envían a la DGII como e-CF real,

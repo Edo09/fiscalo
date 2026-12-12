@@ -92,6 +92,7 @@ export {
   getGastoEstado,
   getGastoXml,
   createGasto,
+  emitirGasto,
 } from './gastos'
 export {
   crearApiCobros,

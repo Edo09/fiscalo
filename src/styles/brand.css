@@ -273,11 +273,14 @@ h1, h2, h3, .page-title, .kpi-value, .login-title, .modal-head h3, .state h3 { c
 .btn-secondary:hover { background: var(--surface-hover); border-color: var(--outline); }
 .btn-danger { background: var(--danger); color: #fff; border-color: var(--outline); }
 .btn-danger:hover { filter: none; background: color-mix(in oklab, var(--danger) 88%, #000); }
+.btn-success { background: color-mix(in oklab, var(--success) 95%, #000); color: #fff; border-color: var(--outline); }
+.btn-success:hover { background: color-mix(in oklab, var(--success) 88%, #000); }
 .btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text); }
 .btn-ghost:hover { background: var(--surface-active); }
 .btn-ghost:not(:disabled):active { transform: none; }
 .btn:disabled { opacity: 0.45; box-shadow: none; }
 [data-theme="dark"] .btn-primary { color: #0a1129; }
+[data-theme="dark"] .btn-success { color: #0a1129; }
 
 /* ============================================================
    CAMPOS
