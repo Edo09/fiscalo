@@ -26,6 +26,10 @@ import {
 } from './envioDiferido'
 import { baseSoloTotal, lineaDeSoloTotal, modoDeMonto, validarSoloTotal, type MontoSoloTotal } from './montoTotal'
 import { useEnvioDiferido } from './useEnvioDiferido'
+import { LecturaFacturaAviso, MarcaLectura } from './LecturaFacturaAviso'
+import { LecturaFacturaPanel } from './LecturaFacturaPanel'
+import { useLecturaEnFormulario } from './useLecturaEnFormulario'
+import { useLecturaFactura } from './useLecturaFactura'
 
 interface Linea {
   id: number
@@ -107,6 +111,23 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
     [totalTxt, itbisTxt, bienServicio],
   )
   const soloElTotal = modoDeMonto(tipo, detallar) === 'solo-total'
+
+  // Lectura de una factura por foto (solo en una compra y con la bandera de branding): rellena el formulario por los mismos
+  // `set…` que usa la persona al escribir (el tipo, por el del selector), y «Deshacer lectura» devuelve lo que tocó.
+  const lecturaDisponible = useLecturaFactura() && esCompra
+  const lectura = useLecturaEnFormulario({
+    estado: { tipo, detallar, ncf, fecha, totalTxt, itbisTxt, bienServicio, proveedor },
+    poner: {
+      tipo: setTipo,
+      ncf: setNcf,
+      fecha: setFecha,
+      totalTxt: setTotalTxt,
+      itbisTxt: setItbisTxt,
+      bienServicio: setBienServicio,
+      proveedor: setProveedor,
+      limpiarErrores: () => { setErrors(emptyGastoErrors()); setErroresMonto({}) },
+    },
+  })
 
   // Próximo NCF (informativo): misma query cacheada que la página de Gastos;
   // se invalida al crear, así que siempre refleja la secuencia vigente.
@@ -391,6 +412,19 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
         </div>
       )}
 
+      {lecturaDisponible && (
+        <div className="mb-md">
+          <LecturaFacturaPanel onLeida={lectura.aplicar} />
+          <LecturaFacturaAviso
+            leida={lectura.leida}
+            proveedorActual={proveedor}
+            onDeshacer={lectura.deshacer}
+            onAgregar={() => void lectura.agregarProveedor()}
+            onCerrar={lectura.descartar}
+          />
+        </div>
+      )}
+
       <Card title="Comprobante">
         <div className="form-grid">
           <div className="field">
@@ -461,7 +495,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
             </div>
           ) : recibido ? (
             <div className={'field' + (errors.ncf ? ' field-error' : '')}>
-              <label>NCF del proveedor <span className="req">*</span></label>
+              <label>NCF del proveedor <span className="req">*</span><MarcaLectura leida={lectura.leida} campo="e-NCF" actual={ncf} /></label>
               <input
                 className="input mono"
                 value={ncf}
@@ -511,13 +545,13 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
           ) : (
             <>
               <div className={'field full' + (errors.proveedor ? ' field-error' : '')}>
-                <label>Proveedor <span className="req">*</span></label>
+                <label>Proveedor <span className="req">*</span><MarcaLectura leida={lectura.leida} campo="proveedor" actual={proveedor?.id ?? null} /></label>
                 <ProveedorCombobox value={proveedor} onChange={(p) => { setProveedor(p); if (errors.proveedor) setErrors((er) => ({ ...er, proveedor: undefined })) }} />
                 {errors.proveedor && <div className="err-msg"><Icon name="alert-circle" size={13} />{errors.proveedor}</div>}
               </div>
               {recibido && (
                 <div className={'field' + (errors.fecha ? ' field-error' : '')}>
-                  <label>Fecha <span className="req">*</span></label>
+                  <label>Fecha <span className="req">*</span><MarcaLectura leida={lectura.leida} campo="fecha" actual={fecha} /></label>
                   <input
                     className="input" type="date" value={fecha}
                     onChange={(e) => { setFecha(e.target.value); if (errors.fecha) setErrors((er) => ({ ...er, fecha: undefined })) }}
@@ -543,7 +577,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
             <>
               <div className="form-grid">
                 <div className={'field' + (erroresMonto.total ? ' field-error' : '')}>
-                  <label htmlFor="gasto-total">Total de la factura <span className="req">*</span></label>
+                  <label htmlFor="gasto-total">Total de la factura <span className="req">*</span><MarcaLectura leida={lectura.leida} campo="total" actual={totalTxt} /></label>
                   <input
                     id="gasto-total" className="input num" style={{ textAlign: 'right' }}
                     type="number" min={0} step="any" inputMode="decimal" placeholder="0.00"
@@ -553,7 +587,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                   {erroresMonto.total && <div className="err-msg"><Icon name="alert-circle" size={13} />{erroresMonto.total}</div>}
                 </div>
                 <div className={'field' + (erroresMonto.itbis ? ' field-error' : '')}>
-                  <label htmlFor="gasto-itbis">ITBIS <span className="opt">(opcional)</span></label>
+                  <label htmlFor="gasto-itbis">ITBIS <span className="opt">(opcional)</span><MarcaLectura leida={lectura.leida} campo="ITBIS" actual={itbisTxt} /></label>
                   <input
                     id="gasto-itbis" className="input num" style={{ textAlign: 'right' }}
                     type="number" min={0} step="any" inputMode="decimal" placeholder="0.00"
@@ -565,7 +599,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                     : <div className="text-xs muted-3" style={{ marginTop: 5 }}>Lo que dice la factura, ya incluido en el total. Sin ITBIS, déjalo vacío.</div>}
                 </div>
                 <div className="field full">
-                  <label>Servicio o bien</label>
+                  <label>Servicio o bien<MarcaLectura leida={lectura.leida} campo="servicio o bien" actual={bienServicio} /></label>
                   <div className="row gap-md" role="radiogroup" aria-label="Servicio o bien (Reporte 606)">
                     {([2, 1] as const).map((v) => (
                       <label key={v} className="row gap-sm" style={{ cursor: 'pointer' }}>

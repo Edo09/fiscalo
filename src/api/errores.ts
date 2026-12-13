@@ -270,18 +270,20 @@ const esLogin = (ctx: ContextoError) => /\/api\/auth\/login\b/.test(rutaDe(ctx))
 const esVistaPrevia = (ctx: ContextoError) => /\/preview\b/.test(rutaDe(ctx))
 const esDocumento = (ctx: ContextoError) => /\/(pdf|xml)\b/.test(rutaDe(ctx))
 const esEstadoDgii = (ctx: ContextoError) => /\/estado\b/.test(rutaDe(ctx))
+// Leer una factura de una foto (POST /api/gastos/leer-factura) no guarda nada: solo gasta una lectura del cupo del mes.
+const esLecturaFoto = (ctx: ContextoError) => metodoDe(ctx) === 'POST' && /^\/api\/gastos\/leer-factura\/?$/.test(rutaDe(ctx))
 // El reenvío de un rechazado también emite: un fallo a mitad pudo dejarlo enviado.
 const esEmisionEcf = (ctx: ContextoError) =>
   metodoDe(ctx) === 'POST' && /^\/api\/facturas(\/\d+\/reenviar)?\/?$/.test(rutaDe(ctx))
 
 /**
  * ¿La petición pudo dejar algo guardado? Decide si un timeout o una respuesta
- * rota invitan a reintentar. Vista previa y login no guardan nada.
+ * rota invitan a reintentar. Vista previa, login y la lectura de una foto no guardan nada.
  */
 export function esEscritura(ctx: ContextoError): boolean {
   const m = metodoDe(ctx)
   if (m === 'GET' || m === 'HEAD') return false
-  return !esVistaPrevia(ctx) && !/\/api\/auth\//.test(rutaDe(ctx))
+  return !esVistaPrevia(ctx) && !/\/api\/auth\//.test(rutaDe(ctx)) && !esLecturaFoto(ctx)
 }
 
 const conReferencia = (texto: string, ref: string | null | undefined) =>

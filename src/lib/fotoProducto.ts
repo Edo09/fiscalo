@@ -28,9 +28,10 @@ export function medidasReducidas(ancho: number, alto: number, ladoMax = LADO_MAX
 
 /**
  * La foto elegida, reducida y en JPEG, lista para subir. Lanza un Error con un
- * texto para el usuario si no es una imagen que se pueda usar.
+ * texto para el usuario si no es una imagen que se pueda usar. `calidad` (0 a 1)
+ * es la del JPEG: la foto de una factura la baja hasta que pesa lo que se puede enviar.
  */
-export async function reducirFoto(archivo: File, ladoMax = LADO_MAX_FOTO): Promise<Blob> {
+export async function reducirFoto(archivo: File, ladoMax = LADO_MAX_FOTO, calidad = 0.85): Promise<Blob> {
   if (!TIPOS_FOTO.includes(archivo.type)) throw new Error('Elige una foto JPG, PNG o WebP.')
   if (archivo.size > PESO_MAX_ORIGINAL) throw new Error('La foto pesa demasiado (más de 30 MB). Elige otra.')
   let imagen: ImageBitmap
@@ -52,7 +53,7 @@ export async function reducirFoto(archivo: File, ladoMax = LADO_MAX_FOTO): Promi
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(imagen, 0, 0, ancho, alto)
   imagen.close()
-  const blob = await new Promise<Blob | null>((resolver) => lienzo.toBlob(resolver, 'image/jpeg', 0.85))
+  const blob = await new Promise<Blob | null>((resolver) => lienzo.toBlob(resolver, 'image/jpeg', calidad))
   if (!blob) throw new Error('No se pudo preparar la foto en este navegador.')
   return blob
 }

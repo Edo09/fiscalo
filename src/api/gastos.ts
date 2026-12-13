@@ -1,12 +1,15 @@
 // Servicio: gastos (módulo de egresos / e-CF de compras).
 import { errorDeValidacion, esTecnico, type TextosCampos } from './errores'
-import { getJson, postJson, getBlob, getList, qs } from './http'
+import { getJson, postJson, getBlob, getList, qs, request } from './http'
+import { formularioLectura } from '@/lib/fotoFactura'
+import { senalConLimite } from '@/lib/senalConLimite'
 import { createGastoSchema } from './schemas/gasto'
 import type {
   CreateGastoInput,
   GastoListParams,
   GastoRow,
   GastoStatsData,
+  LecturaFacturaData,
   ListResult,
 } from './types'
 
@@ -77,6 +80,32 @@ const AVISO_NO_ENVIADO = 'El gasto se guardó, pero no se envió a la DGII. Revi
  */
 export function emitirGasto(id: number): Promise<GastoRow> {
   return postJson<GastoRow>(`/api/gastos/${id}/emitir`, {})
+}
+
+/**
+ * Cuánto espera el navegador la lectura de una factura: más que lo que el API le da a la IA (45 s) y a PHP (60 s), para que
+ * su respuesta, con su texto en llano, llegue antes que el «tardó demasiado» del navegador.
+ */
+const TIEMPO_LECTURA_MS = 75_000
+
+export interface OpcionesLectura {
+  /** Cancela la lectura (el botón «Cancelar» del panel). */
+  signal?: AbortSignal
+  /** Nombre del archivo en el formulario; por defecto sale de su tipo (factura.jpg…). El API reconoce el tipo por el contenido. */
+  nombre?: string
+}
+
+/**
+ * Lee una factura de proveedor de una foto o un PDF (POST /api/gastos/leer-factura, multipart con el campo `archivo`, sin
+ * Content-Type propio: el navegador pone el boundary) y devuelve lo leído campo por campo, con su confianza y lo que le queda
+ * al mes a la empresa. No guarda nada. Los errores traen texto en llano (400, 403, 413, 422, 429, 502, 503): se muestran tal cual.
+ */
+export function leerFacturaFoto(archivo: Blob, opciones: OpcionesLectura = {}): Promise<LecturaFacturaData> {
+  return request<LecturaFacturaData>('/api/gastos/leer-factura', {
+    method: 'POST',
+    body: formularioLectura(archivo, opciones.nombre),
+    signal: senalConLimite(opciones.signal, TIEMPO_LECTURA_MS),
+  })
 }
 
 export async function createGasto(input: CreateGastoInput): Promise<GastoRow> {

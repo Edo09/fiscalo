@@ -1215,6 +1215,59 @@ export interface GastoListParams extends ListParams {
   categoria?: GastoCategoria
 }
 
+// ---------------------------------------------------------------------------
+// Lectura de una factura por foto — POST /api/gastos/leer-factura (multipart, un campo `archivo`)
+//   El servidor da los hechos (valor, confianza, validez y cuadre de montos) y el front decide qué rellena y qué le deja
+//   a la persona: features/expenses/lecturaFactura.ts. Nada se guarda en el servidor hasta que la persona registra.
+// ---------------------------------------------------------------------------
+
+/** La que declara el modelo para un dato. Con `baja`, el valor llega como `posible` y `valor` queda en null. */
+export type Confianza = 'alta' | 'media' | 'baja'
+
+/** Un dato leído de la factura. */
+export interface CampoLeido<T> {
+  valor: T | null
+  confianza: Confianza
+  /** ¿Pasó las reglas del servidor (RNC, e-NCF, fecha, montos)? */
+  valido: boolean
+  /** Por qué no es válido o no se pudo leer, escrito para la persona. */
+  motivo?: string
+  /** Lo que se alcanzó a leer con confianza `baja`: para compararlo con el papel, nunca para rellenar solo. */
+  posible?: T
+}
+
+export interface LecturaFacturaData {
+  /** Sale del prefijo del e-NCF leído. */
+  tipo_comprobante: 'E31' | 'E33' | 'E34' | null
+  moneda: string | null
+  /** El del emisor, como está impreso. Solo referencia: lo que identifica al proveedor es su RNC. */
+  nombre_proveedor: string | null
+  campos: {
+    rnc_proveedor: CampoLeido<string>
+    ncf: CampoLeido<string>
+    /** AAAA-MM-DD. */
+    fecha: CampoLeido<string>
+    total: CampoLeido<number>
+    itbis: CampoLeido<number>
+    /** 1 = Bien, 2 = Servicio. */
+    bien_servicio: CampoLeido<1 | 2>
+  }
+  /** ¿Cuadran subtotal + ITBIS + otros cargos con el total? `sin_subtotal`: no hay con qué comprobarlo (la factura no imprime un
+   * subtotal, o una cifra no se leyó). `cifra_invalida`: el total, o el ITBIS frente a un total válido, se leyeron y no pasan las
+   * reglas (un ITBIS mayor que el posible, un total en cero): no hay cuadre y no se rellena ninguno de los dos montos. */
+  cuadre: {
+    estado: 'cuadra' | 'no_cuadra' | 'sin_subtotal' | 'cifra_invalida'
+    subtotal: number | null
+    /** Propina legal, ISC y otros cargos que no son ITBIS (0 si no hay). */
+    otros_cargos: number
+    diferencia: number | null
+  }
+  /** Textos para la persona (p. ej. una factura en dólares). */
+  avisos: string[]
+  /** Lecturas del mes de la empresa. */
+  uso: { limite: number; restantes: number }
+}
+
 // Estadísticas de gastos — GET /api/gastos/stats
 export interface GastoStatsResumen {
   total_gastos: number
@@ -1451,6 +1504,13 @@ export interface BrandingData {
    * porque ese API ignoraría `emitir: false` y enviaría el comprobante igual.
    */
   gastos_envio_diferido?: boolean
+  /**
+   * El API lee una factura de proveedor a partir de una foto o un PDF (POST /api/gastos/leer-factura) y ESTA empresa puede
+   * usarlo: hay llaves de IA en el servidor, la empresa está en el piloto y su tope del mes no es 0. Es capacidad del
+   * código y de la empresa; ante cualquier duda el API la manda en false. Ausente si el API es anterior: no se ofrece
+   * «Leer factura». Se lee al cargar la página: un cambio de llaves, de piloto o de tope se ve al recargar.
+   */
+  lectura_factura_foto?: boolean
 }
 
 // ---------------------------------------------------------------------------

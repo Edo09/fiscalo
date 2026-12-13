@@ -93,6 +93,8 @@ export {
   getGastoXml,
   createGasto,
   emitirGasto,
+  leerFacturaFoto,
+  type OpcionesLectura,
 } from './gastos'
 export {
   crearApiCobros,

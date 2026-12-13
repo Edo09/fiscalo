@@ -196,6 +196,67 @@ E34 lo emite el proveedor (o no se emite aquí): no lleva interruptor y se regis
   («no lo envíes de nuevo: avisa a soporte»: la DGII pudo recibirlo).
 - Sin la bandera (API sin actualizar) no hay interruptor ni botón verde y la página se comporta como antes.
 
+### Leer una factura de una foto (IA)
+
+En **Registrar compra** (no en un gasto menor) hay una tarjeta **Leer de una foto**: se sube la foto o el PDF de la factura
+del proveedor y el formulario se rellena con lo que Claude lee. Es una ayuda para no teclear, no un dato confiable: la
+persona lo revisa contra el papel antes de registrar. Diseño y decisiones: `docs/specs/lectura-factura-foto.md` del repo del API.
+
+- **Bandera.** La tarjeta sale solo con `lectura_factura_foto: true` en `GET /api/branding` (`useLecturaFactura()`). El API la
+  pone en `true` si hay llaves de Anthropic, la función no está apagada y la empresa está en el piloto (`IA_LECTURA_EMPRESAS`).
+  Sin ella (API sin actualizar, sin llaves o empresa fuera del piloto) la página se comporta como antes.
+- **Archivo.** JPG, PNG, WebP o PDF (sin `capture`: en el teléfono se elige cámara o galería). Las imágenes se reducen en el
+  navegador a 2000 px de lado y se re-codifican en JPEG (calidad de 0.85 hasta 0.5 y, si hace falta, menos píxeles) hasta pesar
+  1.5 MB o menos; re-codificar quita el EXIF y el GPS del teléfono (`src/lib/fotoFactura.ts`). Un PDF viaja tal cual y, si pasa
+  de 1.5 MB, se explica y se sugiere una foto. El servidor decide el tipo por el contenido, no por la extensión.
+- **Estados.** Preparando la imagen → «Leyendo la factura… puede tardar hasta 30 segundos», con **Cancelar** (tope de 75 s) →
+  listo o error. Hay una sola lectura activa a la vez; cancelar no deja error y lo que llegue tarde se descarta
+  (`lectorDeFacturas.ts`).
+- **Qué se rellena** (`aplicarLectura`, `lecturaFactura.ts`, función pura probada en Node): un dato se rellena si el servidor lo
+  validó y su confianza es alta o media. Con **media** queda marcado «Revísalo»; con **alta**, «leído de la foto» (la marca
+  desaparece si la persona cambia el campo). Un dato dudoso o inválido queda como estaba y el aviso lo dice en «Sin seguridad
+  (escríbelo tú)», con su «Posible: …».
+  - **«Escríbelo tú».** Todo campo del formulario que la lectura miró y no rellenó (e-NCF y fecha de un comprobante recibido;
+    total, ITBIS y servicio o bien en el modo «solo el total») lleva esa marca junto a su etiqueta, porque lo que muestra
+    parecería leído: la fecha sigue siendo la de hoy y un ITBIS en blanco vale 0 en el 606. La marca sale en cuanto la persona
+    escribe algo en el campo, al deshacer la lectura o al cerrar el aviso (`paraEscribir` en `aplicarLectura`;
+    `valoresAlLeer` y `marcaDeCampo` en `aplicadorDeLectura.ts`).
+  - **Tipo:** si el e-NCF leído es E31, E33 o E34 y el formulario está en otro tipo (la compra abre en E41), cambia por el mismo
+    camino que un cambio a mano y el aviso lo cuenta.
+  - **e-NCF y fecha:** solo en un comprobante recibido (E31, E33, E34); en un E41 o E47 el número lo asigna la empresa.
+  - **Total, ITBIS y servicio o bien:** solo en el modo «solo el total» de un E31, y los montos solo si las cifras cuadran y la
+    factura no trae otros cargos (propina legal, ISC…), que el formulario no separa y entrarían en la base del 606. Si no, el
+    aviso dice qué se leyó y por qué no se usó, y la persona los escribe. En E33, E34 o con «Detallar líneas» se muestran de
+    referencia («Total leído: RD$ 1,180.00»).
+  - **Una cifra imposible no rellena ninguna.** Si el servidor manda `cuadre.estado = 'cifra_invalida'` (se leyó un total en
+    cero, o un ITBIS mayor que el posible para ese total), no se rellena ni el total ni el ITBIS: una cifra que no puede ser
+    deja en duda a la otra y un ITBIS en blanco vale 0. El aviso nombra la cifra con el motivo del servidor y muestra lo leído.
+    Un `cuadra` que viene con una cifra inválida se contradice y se trata igual. Distinto es lo que simplemente no se leyó
+    (`sin_subtotal`): ahí se rellena lo que sí se leyó, siempre con «Revísalo».
+  - **Nunca** «Tipo de Costos y Gastos» (campo 3 del 606): es una decisión fiscal de la persona.
+- **Deshacer.** Una lectura nueva reemplaza lo que había en esos campos y su aviso. **Deshacer lectura** devuelve el tipo y los
+  campos que la lectura tocó a como estaban justo antes de leer (aunque la persona los haya editado después) y el proveedor
+  solo si lo eligió la lectura. La **X** del aviso lo cierra y deja lo llenado. «Ver foto» abre el archivo local (`blob:`) en
+  otra pestaña: la imagen no sale del navegador salvo en la petición de lectura.
+- **Proveedor** (`proveedorDeLectura.ts`). Con el RNC leído se busca entre los proveedores propios y se elige solo si el RNC es
+  exactamente el mismo; si la persona eligió a otro mientras se buscaba, se respeta lo suyo y el aviso lo dice. Si no está, se
+  consulta la DGII y el aviso muestra «RNC … · razón social (DGII). No está en tus proveedores» con **Agregar a mis
+  proveedores** (un clic de la persona, nunca automático); si la consulta falla, dice por qué y se elige a mano. Siempre se
+  muestra también el nombre que dice la factura, para compararlo. Si el formulario sigue mostrando a un proveedor con otro RNC
+  que el de la factura (una segunda foto, o uno elegido antes) y la lectura no encontró al de la factura entre los propios, el
+  aviso lo advierte; la advertencia sigue al proveedor de ahora y desaparece cuando la persona lo corrige.
+- **Errores.** Los textos del servidor llegan tal cual (la ruta no cuenta como escritura en `api/errores.ts`: leer no guarda
+  nada): «Se acabaron las lecturas por foto de este mes (N). Registra la compra a mano.» (429), «La lectura por foto no está
+  disponible ahora. Registra la compra a mano.» (503), «Esta función no está activada para tu empresa.» (403), «Elige una foto
+  o un PDF de la factura.» (400), «El archivo pesa demasiado (máximo N MB).» (413), «Solo se leen fotos (JPG, PNG o WebP) y
+  PDF.» y «No parece una factura con comprobante fiscal.» (422) y «No pude leer este documento. Prueba con una foto más clara o
+  regístralo a mano.» (502). Un fallo no toca el formulario ni el aviso anterior.
+- **Privacidad.** Junto al botón: «Para leerla, la imagen se envía a un servicio de inteligencia artificial (Anthropic).
+  FiscalPoint no la guarda.» Cuando quedan 10 lecturas del mes o menos, el aviso dice «Te quedan N lecturas este mes».
+- **Pruebas.** `scripts/test-lectura-factura.ts` (reglas, archivo, proveedor, cliente y errores) y
+  `scripts/test-lectura-factura-pantalla.ts` (lector, aplicador, textos del aviso y cableado de los componentes: Node no corre
+  JSX, así que los `.tsx` se vigilan por su código fuente) corren sin React ni red.
+
 ### Al salir y al guardar
 
 - Con algo escrito (NCF, proveedor, tipo de costo, líneas o montos), salir (menú, «Cancelar» o «atrás») pregunta antes de perderlo.
