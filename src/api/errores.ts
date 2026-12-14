@@ -370,10 +370,21 @@ export interface Humanizado {
 }
 
 /**
- * Decide qué texto se muestra para una respuesta de error.
- * `raw` = el texto del servidor (null si no mandó ninguno).
+ * El `codigo` con el que la API manda la negativa de emitir por falta de pago (api-gratex, EcfBloqueoPagoException::CODIGO). Su texto lo escribe
+ * soporte (pestaña «Avisos y bloqueo») y se muestra tal cual: ver humanizar.
  */
-export function humanizar(raw: string | null | undefined, status: number, ctx: ContextoError = {}): Humanizado {
+export const CODIGO_EMISION_BLOQUEADA = 'EMISION_BLOQUEADA_PAGO'
+
+/**
+ * Decide qué texto se muestra para una respuesta de error.
+ * `raw` = el texto del servidor (null si no mandó ninguno). `codigo` = el `codigo` del sobre (codigoDe), si vino.
+ */
+export function humanizar(
+  raw: string | null | undefined,
+  status: number,
+  ctx: ContextoError = {},
+  codigo?: string | null,
+): Humanizado {
   const t = (raw ?? '').trim()
   const login = esLogin(ctx)
   // 401 fuera del login: los textos de AuthMiddleware ("Invalid or inactive API
@@ -383,6 +394,9 @@ export function humanizar(raw: string | null | undefined, status: number, ctx: C
   // 405: la app pidió un método que la ruta no tiene; el texto nunca le sirve al cajero.
   if (status === 405) return { mensaje: MSG_NO_DISPONIBLE, reemplazado: true }
   if (!t || ctx.ilegible) return { mensaje: textoPorStatus(status, null, ctx), reemplazado: true }
+  // El texto del bloqueo por falta de pago lo escribe soporte, no el código: puede traer una dirección con https://, empezar en minúscula o juntar las
+  // palabras ID y XML, y el filtro de abajo lo reescribiría ("Si sigue pasando, avisa a soporte"). La API lo manda con su código y se muestra tal cual.
+  if (codigo === CODIGO_EMISION_BLOQUEADA) return { mensaje: t, reemplazado: false }
   if (RE_MOTIVO_DGII.test(t)) return { mensaje: t, reemplazado: false }
 
   const tipo = clasificar(t)
@@ -449,7 +463,7 @@ export function errorDeRespuesta(
 ): ApiError {
   const referencia = ctx.referencia ?? referenciaDe(null, raw)
   const c = { ...ctx, referencia }
-  const { mensaje, reemplazado } = humanizar(raw, status, c)
+  const { mensaje, reemplazado } = humanizar(raw, status, c, codigo)
   const original = raw ?? (ctx.ilegible ? `Respuesta no válida del servidor (HTTP ${status}).` : `Error HTTP ${status}.`)
   // Con un cuerpo ilegible no se avisa aquí: quien lo leyó ya registró su comienzo.
   if (reemplazado && !ctx.ilegible) {

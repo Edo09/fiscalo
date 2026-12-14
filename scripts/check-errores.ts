@@ -129,6 +129,33 @@ igual('...también un texto de bloqueo propio de soporte, con el nombre de la em
   humanizar('Hola Ventura: tienes 6 días de atraso. Paga y vuelve a emitir.', 502, EMISION),
   { mensaje: 'Hola Ventura: tienes 6 días de atraso. Paga y vuelve a emitir.', reemplazado: false })
 
+// Pero soporte escribe ese texto a su gusto, y el filtro de textos técnicos reescribe lo que parece una ruta (https://…), un fragmento (empieza en
+// minúscula) o un identificador (las palabras ID y XML juntas). La API manda la negativa con este código (api-gratex, EcfBloqueoPagoException::CODIGO)
+// y el texto se muestra tal cual, sea cual sea. Los cuatro de abajo son textos que el filtro reescribe sin el código.
+const CODIGO_BLOQUEO = 'EMISION_BLOQUEADA_PAGO'
+const BLOQUEOS_QUE_EL_FILTRO_REESCRIBE = [
+  'La emisión está suspendida. Paga en https://gratex.net/pagar o llama al 809-555-1234.',
+  'tu mensualidad venció el 10 de diciembre. Paga para seguir emitiendo.',
+  'Tu mensualidad venció. Envía el ID de tu pago y el XML no hace falta.',
+  'venció el 10 de diciembre (hace 6 días). Paga para seguir emitiendo.',
+]
+console.log('humanizar: el texto de bloqueo que llega con su código pasa tal cual')
+for (const t of BLOQUEOS_QUE_EL_FILTRO_REESCRIBE) {
+  const corto = `«${t.slice(0, 38)}…»`
+  chk(`(control) sin el código, el filtro de textos técnicos sigue reescribiendo ${corto}`, humanizar(t, 502, EMISION).reemplazado === true)
+  igual(`con el código del bloqueo pasa sin cambios ${corto}`, humanizar(t, 502, EMISION, CODIGO_BLOQUEO), { mensaje: t, reemplazado: false })
+  const e = errorDeRespuesta(t, 502, EMISION, undefined, CODIGO_BLOQUEO)
+  igual(`errorDeRespuesta: el ApiError lleva el texto, el código y ninguna marca de reemplazo ${corto}`,
+    { mensaje: e.message, codigo: e.codigo, reemplazado: e.reemplazado, status: e.status },
+    { mensaje: t, codigo: CODIGO_BLOQUEO, reemplazado: false, status: 502 })
+}
+chk('otro código no abre el paso: un texto técnico con STOCK_INSUFICIENTE se reescribe igual',
+  humanizar(BLOQUEOS_QUE_EL_FILTRO_REESCRIBE[1], 502, EMISION, 'STOCK_INSUFICIENTE').reemplazado === true)
+igual('el código sin texto no deja un mensaje vacío: sale el de respaldo de siempre',
+  humanizar('', 502, EMISION, CODIGO_BLOQUEO), humanizar('', 502, EMISION))
+igual('el código no salta el 401: la sesión vencida sigue mandando',
+  humanizar(BLOQUEOS_QUE_EL_FILTRO_REESCRIBE[0], 401, EMISION, CODIGO_BLOQUEO), humanizar('x', 401, EMISION))
+
 console.log('clasificar: textos que citan los estados en vuelo no son técnicos')
 for (const [desc, texto] of [
   ['nota en vuelo (GET /estado)', conNcf(FACTURA_NOTA_EN_VUELO)],

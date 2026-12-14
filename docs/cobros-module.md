@@ -182,6 +182,11 @@ candado vive en la API, dentro de `ECFEmissionService::emitir`). **Viene apagado
   redactado el servidor, como **texto**. Al intentar emitir, la API responde 502 con ese mismo texto y la pantalla lo muestra como un error normal: el
   formulario de facturas solo trata un 502 como emisión incierta cuando la respuesta trae `factura_id` (`src/features/invoices/enVuelo.ts`), y un bloqueo
   no deja ninguna factura (el candado corre antes de reservar el e-NCF) y su respuesta no trae `factura_id`.
+  El 502 trae además `"codigo": "EMISION_BLOQUEADA_PAGO"` y `humanizar` (`src/api/errores.ts`, `CODIGO_EMISION_BLOQUEADA`) lo muestra **tal cual**, sin pasarlo
+  por el filtro de textos técnicos: soporte escribe el texto a su gusto y el filtro reescribiría una dirección con `https://`, un texto que empieza en
+  minúscula o uno que junta las palabras ID y XML («Si sigue pasando, avisa a soporte»). Los gastos no llevan ese código: el aviso de un gasto nuevo bloqueado
+  (`createGasto`, `src/api/gastos.ts`) y el `422` del envío de uno «Por emitir» pasan por el filtro, y un texto que el filtro reescriba llega como el mensaje
+  genérico de gastos; el banner rojo muestra siempre el texto completo. Se prueba en `scripts/check-errores.ts`.
 - **Orden de despliegue**: el mismo del aviso (la migración master 027 ya trae las columnas del bloqueo). La API va antes que la web: los esquemas exigen
   `bloqueo_activo`, `bloqueo_dias_gracia`, `bloqueo_texto`, `texto_bloqueo_efectivo` y, por empresa, `bloquearia_desde`, `bloqueo_desde`, `bloqueada` y
   `efectivo`; con la web primero la pestaña mostraría «una respuesta que no entendemos». En la API, `CobroBloqueoEmision.php` se sube antes que
