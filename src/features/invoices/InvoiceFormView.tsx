@@ -223,7 +223,8 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
         }
       : deBorrador?.cliente ?? null,
   )
-  const [tipo, setTipo] = useState<TipoEcf>(deBorrador?.tipo ?? '32')
+  // Una factura nueva (o una conversión) arranca en Crédito Fiscal (E31); un borrador conserva el tipo con que se guardó.
+  const [tipo, setTipo] = useState<TipoEcf>(deBorrador?.tipo ?? '31')
   // Notas E33/E34: la factura que modifican (InformacionReferencia DGII). Se
   // conserva al cambiar de tipo; solo viaja si el tipo es una nota. Un borrador
   // guarda el código y la razón, pero no la factura original: su saldo cambia, así
