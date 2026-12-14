@@ -77,13 +77,16 @@ function InventarioForm({ config }: { config: ConfiguracionInventario }) {
       <div className="col gap-sm text-sm muted">
         <div>
           Con esta opción activa, una factura (electrónica o simple) que pide más de lo que hay en existencia no se
-          guarda: el sistema dice qué producto falta y cuánto, y ofrece ir a «Ajuste de inventario» con las
-          cantidades ya puestas. Un producto con la existencia en blanco cuenta como 0.
+          guarda: el sistema dice qué producto falta y cuánto, y deja agregar esa existencia ahí mismo, sin salir de
+          la factura. Un producto con la existencia en blanco cuenta como 0.
         </div>
         <div>
-          No se revisan los servicios, las líneas sin producto ni las notas de crédito. El punto de venta (POS) no
-          cambia: sigue vendiendo aunque no haya existencia, así que un producto puede quedar en 0 o menos y sus
-          facturas se rechazan hasta que se le agregue existencia.
+          Con la opción activa, las facturas (electrónicas y simples) se hacen solo con productos del catálogo: no se
+          pueden escribir líneas a mano. Lo que no es mercancía (un flete, una instalación) se factura como un
+          servicio del catálogo. No se revisan los servicios, las notas de crédito ni los comprobantes de compra,
+          que sí admiten líneas escritas. El punto de venta (POS) no cambia: sigue vendiendo aunque no haya
+          existencia, así que un producto puede quedar en 0 o menos y sus facturas se rechazan hasta que se le
+          agregue existencia.
         </div>
         <div>
           Con el bloqueo activo, la existencia no se puede escribir al editar un producto: se agrega en

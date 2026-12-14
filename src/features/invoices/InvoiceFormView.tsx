@@ -16,8 +16,11 @@ import { NewClientModal } from '@/features/clients/NewClientModal'
 import { MSG_SIN_PRECIO } from '@/features/conduces/conversion'
 import { AvisoExistencia } from '@/features/inventory/AvisoExistencia'
 import {
-  datosStockInsuficiente, ecfRevisaExistencia, faltantesLocalesEcf, type ExistenciaConocida, type FaltanteStock,
+  datosStockInsuficiente, ecfRevisaExistencia, existenciaDe, existenciaTrasRechazo, faltantesLocalesEcf,
+  type ExistenciaConocida, type FaltanteStock,
 } from '@/features/inventory/existencia'
+import { exigeProducto, MSG_LINEA_ESCRITA_ECF, MSG_VACIO_PRODUCTOS } from '@/features/inventory/lineasProducto'
+import { useAgregarExistencia } from '@/features/inventory/useAgregarExistencia'
 import { useInventarioEstricto } from '@/features/inventory/useInventarioEstricto'
 import { ProductFormModal } from '@/features/products/ProductFormModal'
 import { ElegirPrecio } from '@/features/products/ElegirPrecio'
@@ -188,13 +191,6 @@ function nextENcf(tipo: TipoEcf, secuencias?: StatsSecuencia[]): string | null {
   return `E${tipo}${String(next).padStart(10, '0')}`
 }
 
-/** Lo que el catálogo dice de la existencia de un producto (ver faltantesLocalesEcf). */
-function existenciaDe(p: Producto): ExistenciaConocida {
-  return {
-    stock: p.stock, nombre: p.nombre, esServicio: p.tipo === 'Servicio', sku: p.sku || null, unidadMedida: String(p.unidadMedida),
-  }
-}
-
 /* FISCALO — Crear factura (emite contra POST /api/facturas).
    `prefill` permite llegar con cliente y líneas precargados (ej. al convertir
    una cotización); todo sigue siendo editable antes de emitir.
@@ -282,6 +278,10 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
   // existe solo con "Bloquear ventas sin existencia" activo en la empresa. Sin la
   // regla (o mientras no se sabe, null) la factura se comporta como siempre.
   const estricto = useInventarioEstricto() === true
+  // Con la regla activa la factura se hace solo con productos del catálogo (spec 2026-12-14-facturas-solo-productos):
+  // sin «Descripción» y con las líneas escritas que llegan de otro lado marcadas al emitir. Las notas de crédito
+  // (E34) y de compra (E41) no sacan mercancía: ahí la regla no aplica, y cambiar el tipo la enciende o apaga.
+  const exige = exigeProducto(estricto, tipo)
   // Lo que el API rechazó con STOCK_INSUFICIENTE y con qué líneas. El aviso vale
   // para ESA venta: en cuanto cambian productos, cantidades o tipo, se retira.
   const [rechazoExistencia, setRechazoExistencia] = useState<{ faltantes: FaltanteStock[]; firma: string } | null>(null)
@@ -289,6 +289,12 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
   // pantalla cambia con cada búsqueda y no siempre trae los de las líneas.
   const [existenciasVistas, setExistenciasVistas] = useState<Map<number, ExistenciaConocida>>(() => new Map())
   const avisoExistenciaRef = useRef<HTMLDivElement | null>(null)
+  // «Agregar existencia» sin salir de la factura (el modal corto del aviso de falta de existencia).
+  const agregar = useAgregarExistencia({
+    // Lo que el catálogo dice ahora pisa lo que se sabía: el rechazo del API ya quedó viejo.
+    alRefrescar: (frescas) => setExistenciasVistas((m) => new Map([...m, ...frescas])),
+    alAgregar: () => setRechazoExistencia(null),
+  })
   const [previewing, setPreviewing] = useState(false)
   const [errors, setErrors] = useState<FacturaFormErrors>(emptyFormErrors)
   // Líneas con el campo de detalle (descripcion) desplegado. Se colapsa por
@@ -619,6 +625,12 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
         : `«${busquedaCliente}» no está elegido: elígelo de la lista, o borra el texto si la factura es para consumidor final.`
     }
     for (const l of lineas) {
+      // Con la regla activa la factura se hace solo con productos del catálogo: una línea escrita a mano (la
+      // trajo un borrador o una cotización) se guarda como producto con su botón, o se quita.
+      if (exige && l.prodId === '') {
+        const bucket = (errs.lineas[l.id] ??= {})
+        if (!bucket.nombre) { bucket.nombre = MSG_LINEA_ESCRITA_ECF; n += 1 }
+      }
       // Unidad que no está en el catálogo DGII (productos migrados).
       if (!unidadValida(l.unidadMedida, unidades)) {
         const bucket = (errs.lineas[l.id] ??= {})
@@ -809,12 +821,11 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
         // sigue editable. El aviso trae lo que falta y la salida a Ajuste de inventario.
         void queryClient.invalidateQueries({ queryKey: ['products'] })
         void queryClient.invalidateQueries({ queryKey: ['inventario'] })
-        // Lo que el API dice que hay es lo más reciente que se sabe de esos productos.
+        // Lo que el API dice que hay es lo más reciente que se sabe de esos productos. Su
+        // `disponible` no baja de 0: con existencia negativa no sirve (ver existenciaTrasRechazo).
         setExistenciasVistas((m) => {
           const n = new Map(m)
-          for (const f of faltantes) {
-            n.set(f.productId, { stock: f.disponible, nombre: f.nombre, esServicio: false, sku: f.sku, unidadMedida: f.unidadMedida })
-          }
+          for (const f of faltantes) n.set(f.productId, existenciaTrasRechazo(f))
           return n
         })
         setRechazoExistencia({ faltantes, firma: firmaVenta })
@@ -1124,6 +1135,14 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
                     <span className="fx-err" style={{ color: 'var(--warning)' }}>
                       <Icon name="alert-triangle" size={12} />
                       Pides {fmtCantidad(falta.solicitado)} y hay {fmtCantidad(falta.disponible)} en existencia.
+                      {agregar.puede && (
+                        <button
+                          type="button" className="fx-detalle-toggle" style={{ marginLeft: 6 }}
+                          onClick={() => agregar.abrir([falta])}
+                        >
+                          Agregar existencia
+                        </button>
+                      )}
                     </span>
                   )}
 
@@ -1217,7 +1236,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
           {lineas.length === 0 && (
             <div className="state" style={{ padding: 26 }}>
               <span className="text-sm" style={{ color: errors.form ? 'var(--danger)' : 'var(--text-2)' }}>
-                {errors.form ?? 'Sin líneas. Agrega un producto del catálogo o una descripción libre.'}
+                {errors.form ?? (exige ? MSG_VACIO_PRODUCTOS : 'Sin líneas. Agrega un producto del catálogo o una descripción libre.')}
               </span>
             </div>
           )}
@@ -1226,16 +1245,19 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
             <button type="button" className="fx-add" onClick={() => setProdPicker(true)}>
               <Icon name="package" size={14} />Producto
             </button>
-            <button type="button" className="fx-add" onClick={addLineaLibre}>
-              <Icon name="plus" size={14} />Descripción
-            </button>
+            {/* Con la regla activa no se escribe a mano: todo sale del catálogo. */}
+            {!exige && (
+              <button type="button" className="fx-add" onClick={addLineaLibre}>
+                <Icon name="plus" size={14} />Descripción
+              </button>
+            )}
           </div>
         </section>
 
-        {/* --- Rechazo por existencia: lo que falta y la salida a Ajuste de inventario --- */}
+        {/* --- Rechazo por existencia: lo que falta y «Agregar existencia» sin salir de la factura --- */}
         {rechazo && (
           <div ref={avisoExistenciaRef} style={{ marginTop: 24 }}>
-            <AvisoExistencia faltantes={rechazo.faltantes} nav={nav} />
+            <AvisoExistencia faltantes={rechazo.faltantes} onAgregar={() => agregar.abrir(rechazo.faltantes)} />
           </div>
         )}
 
@@ -1343,9 +1365,12 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
                   }
                 : x
             )))
+            // Ya tiene producto: el aviso de «línea escrita a mano» (si lo traía) deja de valer.
+            clearLineaErr(lineaAConvertir.id)
           }}
         />
       )}
+      {agregar.modal}
       {nuevoCliente && (
         <NewClientModal
           // Lo que ya escribió en el buscador no se vuelve a teclear.

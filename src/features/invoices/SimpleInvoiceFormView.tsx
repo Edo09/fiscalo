@@ -15,8 +15,14 @@ import { NombreClienteLibre } from '@/features/clients/NombreClienteLibre'
 import { MSG_SIN_PRECIO } from '@/features/conduces/conversion'
 import { AvisoExistencia } from '@/features/inventory/AvisoExistencia'
 import {
-  consumoPorProducto, datosStockInsuficiente, faltantesLocales, type ExistenciaConocida, type FaltanteStock,
+  consumoPorProducto, datosStockInsuficiente, existenciaDe, existenciaTrasRechazo, faltantesLocales,
+  type ExistenciaConocida, type FaltanteStock,
 } from '@/features/inventory/existencia'
+import {
+  exigeProducto, lineaEscritaBloqueada, lineaIntacta, MSG_LINEA_ESCRITA, MSG_QUITA_ESCRITAS, MSG_SIN_PRODUCTOS,
+  MSG_VACIO_PRODUCTOS,
+} from '@/features/inventory/lineasProducto'
+import { useAgregarExistencia } from '@/features/inventory/useAgregarExistencia'
 import { useInventarioEstricto } from '@/features/inventory/useInventarioEstricto'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
@@ -95,12 +101,18 @@ const lineaVacia = (id: number, desc = 0): Linea => ({
   id, prodId: '', descripcion: '', cantidad: 1, precio: 0, desc, unidadMedida: null,
 })
 
-/** Lo que el catálogo dice de la existencia de un producto (ver faltantesLocales). */
-function existenciaDe(p: Producto): ExistenciaConocida {
-  return {
-    stock: p.stock, nombre: p.nombre, esServicio: p.tipo === 'Servicio', sku: p.sku || null, unidadMedida: String(p.unidadMedida),
-  }
-}
+/**
+ * Fila sin contenido facturable: la que el formulario deja siempre al final.
+ * Se descarta sin avisar porque no hay nada que perder.
+ *
+ * La cantidad NO cuenta como contenido a proposito: vaciar ese campo da
+ * Number('') === 0, y bloquear el guardado por una fila por lo demas vacia
+ * seria pedirle al usuario que arregle algo que no escribio. En cuanto la fila
+ * tiene descripcion, precio, producto o descuento, una cantidad <= 0 si
+ * bloquea (ver lineasIncompletas).
+ */
+const estaEnBlanco = (l: Linea) =>
+  l.descripcion.trim() === '' && l.precio === 0 && l.prodId === '' && l.desc === 0
 
 /**
  * % de descuento que reproduce el monto guardado. Con 2 decimales a veces no
@@ -242,6 +254,9 @@ export function SimpleInvoiceFormView({
   // existe solo con "Bloquear ventas sin existencia" activo en la empresa. Sin la
   // regla (o mientras no se sabe, null) la factura se comporta como siempre.
   const estricto = useInventarioEstricto() === true
+  // Con la regla activa la factura se hace solo con productos del catálogo (spec 2026-12-14-facturas-solo-productos):
+  // sin «Descripción», sin fila vacía al arrancar y con las líneas escritas que llegan de otro lado marcadas en rojo.
+  const exige = exigeProducto(estricto)
   // Lo que el API rechazó con STOCK_INSUFICIENTE y con qué productos y cantidades.
   // El aviso vale para ESA venta: en cuanto cambian, se retira.
   const [rechazoExistencia, setRechazoExistencia] = useState<{ faltantes: FaltanteStock[]; firma: string } | null>(null)
@@ -251,6 +266,17 @@ export function SimpleInvoiceFormView({
   /** Productos de los que ya se sabe la existencia o ya se pidió: no se piden dos veces. */
   const existenciaPedida = useRef<Set<number>>(new Set())
   const avisoExistenciaRef = useRef<HTMLDivElement | null>(null)
+  // «Agregar existencia» sin salir de la factura (el modal corto del aviso de falta de existencia).
+  const agregar = useAgregarExistencia({
+    // Lo que el catálogo dice ahora pisa lo que se sabía: el rechazo del API ya quedó viejo.
+    alRefrescar: (frescas) => setExistenciasVistas((m) => new Map([...m, ...frescas])),
+    alAgregar: () => setRechazoExistencia(null),
+  })
+  // Con la regla activa se arranca sin líneas: la fila vacía de siempre invita a escribir a mano, que es lo que
+  // la regla no deja. El bloqueo llega con el branding, un instante después de abrir el formulario.
+  useEffect(() => {
+    if (exige) setLineas((ls) => ls.filter((l) => !estaEnBlanco(l)))
+  }, [exige])
 
   // Identidad del emisor: el papel muestra los mismos datos que se van a
   // imprimir. Misma clave de caché que Configuración, así no se repite la
@@ -447,7 +473,8 @@ export function SimpleInvoiceFormView({
     else setPorElegir(p)
   }
 
-  const delLinea = (id: number) => setLineas((ls) => (ls.length === 1 ? ls : ls.filter((l) => l.id !== id)))
+  // La última línea no se quita (la fila vacía siempre queda); con la regla activa sí: se arranca sin líneas.
+  const delLinea = (id: number) => setLineas((ls) => (ls.length === 1 && !exige ? ls : ls.filter((l) => l.id !== id)))
   const updLinea = (id: number, cambio: Partial<Linea>) =>
     setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...cambio } : l)))
 
@@ -497,17 +524,13 @@ export function SimpleInvoiceFormView({
 
   const esValida = (l: Linea) => l.descripcion.trim() !== '' && l.cantidad > 0
   /**
-   * Fila sin contenido facturable: la que el formulario deja siempre al final.
-   * Se descarta sin avisar porque no hay nada que perder.
-   *
-   * La cantidad NO cuenta como contenido a proposito: vaciar ese campo da
-   * Number('') === 0, y bloquear el guardado por una fila por lo demas vacia
-   * seria pedirle al usuario que arregle algo que no escribio. En cuanto la fila
-   * tiene descripcion, precio, producto o descuento, una cantidad <= 0 si
-   * bloquea (ver lineasIncompletas).
+   * Con la regla activa: línea escrita a mano que estorba (llegó de un borrador, una cotización o un
+   * conduce, o se tocó). Una línea vieja de la factura que se está editando, sin tocar, pasa: corregir
+   * la fecha o el pago no obliga a rehacerla.
    */
-  const estaEnBlanco = (l: Linea) =>
-    l.descripcion.trim() === '' && l.precio === 0 && l.prodId === '' && l.desc === 0
+  const escrita = (l: Linea) => lineaEscritaBloqueada(exige, {
+    prodId: l.prodId, enBlanco: estaEnBlanco(l), intacta: lineaIntacta(l, lineaOriginal(l.id)),
+  })
 
   const lineasValidas = lineas.filter(esValida)
 
@@ -585,7 +608,8 @@ export function SimpleInvoiceFormView({
     ? 'Este cliente no tiene crédito habilitado: cambia el pago a contado.'
     : null
   const motivoBloqueo = problemaCliente ?? problemaFecha ?? problemaCredito
-    ?? (lineasValidas.length === 0 ? 'Agrega al menos una línea con descripción.' : null)
+    ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
+    ?? (lineas.some(escrita) ? MSG_QUITA_ESCRITAS : null)
     ?? (lineasIncompletas.length > 0 ? 'Completa o quita las líneas marcadas en rojo.' : null)
     ?? (cantidadesMal.length > 0 ? 'Corrige la cantidad de las líneas marcadas en rojo.' : null)
     ?? (haySinPrecio ? 'Escribe el precio de las líneas marcadas en rojo.' : null)
@@ -696,7 +720,7 @@ export function SimpleInvoiceFormView({
     // Lo mismo que exige guardar (salvo las líneas a medias, que la vista previa
     // simplemente no muestra). Sin esto el servidor respondía con un texto técnico.
     const problema = problemaCliente ?? problemaFecha
-      ?? (lineasValidas.length === 0 ? 'Agrega al menos una línea con descripción.' : null)
+      ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
       ?? (cantidadesMal.length > 0 ? textoCantidadMal(cantidadesMal[0]) : null)
     if (problema) {
       setIntentoFallido(true)
@@ -812,12 +836,7 @@ export function SimpleInvoiceFormView({
         // es solicitado - (existencia + crédito): la existencia propia es lo que sobra.
         setExistenciasVistas((m) => {
           const n = new Map(m)
-          for (const f of faltantes) {
-            n.set(f.productId, {
-              stock: redondear(f.solicitado - f.faltante - (credito.get(f.productId) ?? 0), 3),
-              nombre: f.nombre, esServicio: false, sku: f.sku, unidadMedida: f.unidadMedida,
-            })
-          }
+          for (const f of faltantes) n.set(f.productId, existenciaTrasRechazo(f, credito.get(f.productId) ?? 0))
           return n
         })
         setRechazoExistencia({ faltantes, firma: firmaVenta })
@@ -1047,14 +1066,14 @@ export function SimpleInvoiceFormView({
             return (
             <div
               className={'fx-grid fx-row' + (esLineaNueva(l.id) ? ' fx-row-nueva' : '')
-                + ((!esValida(l) && !estaEnBlanco(l)) || cantidadMal(l) || sinPrecio(l) ? ' fx-row-incompleta' : '')}
+                + ((!esValida(l) && !estaEnBlanco(l)) || cantidadMal(l) || sinPrecio(l) || escrita(l) ? ' fx-row-incompleta' : '')}
               key={l.id}
             >
               <button
                 type="button"
                 className="fx-gutter"
                 onClick={() => delLinea(l.id)}
-                disabled={lineas.length === 1}
+                disabled={lineas.length === 1 && !exige}
                 aria-label={`Quitar línea ${i + 1}`}
                 title="Quitar línea"
               >
@@ -1068,7 +1087,7 @@ export function SimpleInvoiceFormView({
                 placeholder="Concepto o artículo…"
                 value={l.descripcion}
                 onValue={(v) => updLinea(l.id, { descripcion: v })}
-                onEnter={addLinea}
+                onEnter={exige ? () => setCatalogoAbierto(true) : addLinea}
                 aria-label={`Descripción de la línea ${i + 1}`}
               />
 
@@ -1125,6 +1144,14 @@ export function SimpleInvoiceFormView({
                 </span>
               )}
 
+              {/* Con la regla activa, la línea escrita a mano que llegó de un borrador, una cotización o un
+                  conduce (o que se tocó) no se guarda: se quita y se agrega el producto. */}
+              {escrita(l) && (
+                <span className="fx-err" style={{ gridColumn: '1 / -1' }}>
+                  <Icon name="alert-circle" size={12} />{MSG_LINEA_ESCRITA}
+                </span>
+              )}
+
               {/* Solo un aviso (ámbar, no rojo): Guardar sigue disponible y el API decide.
                   Al editar, lo que hay incluye lo que esta factura ya tiene descontado. */}
               {falta && (
@@ -1132,19 +1159,36 @@ export function SimpleInvoiceFormView({
                   <Icon name="alert-triangle" size={12} />
                   Pides {fmtCantidad(falta.solicitado)} y hay {fmtCantidad(falta.disponible)}
                   {conCredito ? ' disponibles, contando lo que esta factura ya tiene.' : ' en existencia.'}
+                  {agregar.puede && (
+                    <button
+                      type="button" className="fx-detalle-toggle" style={{ marginLeft: 6 }}
+                      onClick={() => agregar.abrir([falta])}
+                    >
+                      Agregar existencia
+                    </button>
+                  )}
                 </span>
               )}
             </div>
             )
           })}
 
+          {exige && lineas.length === 0 && (
+            <div className="state" style={{ padding: 26 }}>
+              <span className="text-sm" style={{ color: 'var(--text-2)' }}>{MSG_VACIO_PRODUCTOS}</span>
+            </div>
+          )}
+
           <div className="fx-add-row">
             <button type="button" className="fx-add" onClick={() => setCatalogoAbierto(true)}>
               <Icon name="package" size={14} />Producto
             </button>
-            <button type="button" className="fx-add" onClick={addLinea}>
-              <Icon name="plus" size={14} />Descripción
-            </button>
+            {/* Con la regla activa no se escribe a mano: todo sale del catálogo. */}
+            {!exige && (
+              <button type="button" className="fx-add" onClick={addLinea}>
+                <Icon name="plus" size={14} />Descripción
+              </button>
+            )}
           </div>
 
           {/* Lineas con datos que no se guardarian: se dicen en voz alta y
@@ -1170,10 +1214,10 @@ export function SimpleInvoiceFormView({
           )}
         </section>
 
-        {/* --- Rechazo por existencia: lo que falta y la salida a Ajuste de inventario --- */}
+        {/* --- Rechazo por existencia: lo que falta y «Agregar existencia» sin salir de la factura --- */}
         {rechazo && (
           <div ref={avisoExistenciaRef} style={{ marginTop: 24 }}>
-            <AvisoExistencia faltantes={rechazo.faltantes} nav={nav} />
+            <AvisoExistencia faltantes={rechazo.faltantes} onAgregar={() => agregar.abrir(rechazo.faltantes)} />
           </div>
         )}
 
@@ -1295,6 +1339,8 @@ export function SimpleInvoiceFormView({
           onClose={() => setPreviaRecibo(null)}
         />
       )}
+
+      {agregar.modal}
 
       {catalogoAbierto && (
         <Modal

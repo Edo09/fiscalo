@@ -20,6 +20,7 @@
 import { ApiError } from '../../api/errores.ts'
 import { fmtCantidad } from '../../lib/format.ts'
 import { redondear } from '../invoices/montosLinea.ts'
+import type { Producto } from '../../types/domain.ts'
 
 /** `codigo` con el que el API marca el rechazo por falta de existencia. */
 export const CODIGO_STOCK_INSUFICIENTE = 'STOCK_INSUFICIENTE'
@@ -137,6 +138,39 @@ export interface ExistenciaConocida {
   esServicio: boolean
   sku?: string | null
   unidadMedida?: string | null
+}
+
+/**
+ * Lo que el catálogo dice de la existencia de un producto, en la forma que
+ * `faltantesLocales` entiende. Los dos formularios de factura la usan para el
+ * aviso antes de guardar y para refrescar un producto al agregarle existencia.
+ */
+export function existenciaDe(
+  p: Pick<Producto, 'stock' | 'nombre' | 'tipo' | 'sku' | 'unidadMedida'>,
+): ExistenciaConocida {
+  return {
+    stock: p.stock, nombre: p.nombre, esServicio: p.tipo === 'Servicio', sku: p.sku || null, unidadMedida: String(p.unidadMedida),
+  }
+}
+
+/**
+ * La existencia que anota la pantalla de un producto al que el API acaba de
+ * rechazar (STOCK_INSUFICIENTE). No sirve `disponible`: viene sin bajar de 0
+ * (nunca dice «quedan −8»), y con existencia negativa (hay −8, la venta pide 3)
+ * la pantalla creería que hay 0 y ofrecería agregar 3 en vez de 11. `solicitado −
+ * faltante` sí es la existencia real (3 − 11 = −8). `credito` = lo que la factura
+ * guardada ya tiene de ese producto (solo al editar una factura simple): el API
+ * lo cuenta como existencia al calcular `faltante`, así que se resta para quedar
+ * con la existencia propia del producto.
+ */
+export function existenciaTrasRechazo(f: FaltanteStock, credito = 0): ExistenciaConocida {
+  return {
+    stock: redondear(f.solicitado - f.faltante - credito, 3),
+    nombre: f.nombre,
+    esServicio: false,
+    sku: f.sku,
+    unidadMedida: f.unidadMedida,
+  }
 }
 
 /**

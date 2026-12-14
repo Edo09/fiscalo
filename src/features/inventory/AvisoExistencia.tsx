@@ -1,23 +1,20 @@
 import { Icon, Btn } from '@/components/ui'
-import { puedeVerVista, type Nav } from '@/config/navigation'
 import { fmtCantidad } from '@/lib/format'
-import { useSession } from '@/stores/auth'
-import { lineasPrefillAjuste, type FaltanteStock } from './existencia'
+import type { FaltanteStock } from './existencia'
+import { usePuedeAgregarExistencia } from './useAgregarExistencia'
 
 /* FISCALO — Aviso de "no hay existencia suficiente" (spec control de existencias, 4.6).
    Lo muestran los dos formularios de factura (e-CF y simple) cuando el API rechaza
    la venta con STOCK_INSUFICIENTE: una fila por producto con lo que pide la venta y
-   lo que hay, y la salida, que es Ajuste de inventario. El botón abre ese formulario
-   con las cantidades que faltan ya puestas (AjustePrefill); no vuelve a la venta
-   (C9/C16), así que en la e-CF el formulario avisa antes de salir si hay líneas.
-   Quien no puede abrir Ajuste (sin el módulo de productos) no ve un botón que lo
-   mandaría de vuelta al dashboard: ve la frase que le dice a quién pedírselo (C11).
+   lo que hay, y la salida, que es «Agregar existencia»: el botón abre el modal corto
+   (AgregarExistenciaModal) sin salir de la factura. Reemplaza al viaje a Ajuste de
+   inventario de C9/C16 (spec 2026-12-14-facturas-solo-productos).
+   Quien no puede ajustar inventario (sin el módulo de productos) no ve el botón: ve la
+   frase que le dice a quién pedírselo (C11).
    Solo muestra lo que el API mandó: nunca bloquea nada por sí mismo. */
-export function AvisoExistencia({ faltantes, nav }: { faltantes: FaltanteStock[]; nav: Nav }) {
-  const { user } = useSession()
+export function AvisoExistencia({ faltantes, onAgregar }: { faltantes: FaltanteStock[]; onAgregar: () => void }) {
+  const puedeAgregar = usePuedeAgregarExistencia()
   if (faltantes.length === 0) return null
-  // Mismo criterio que el menú: el módulo de productos abre Ajuste (ajuste-nuevo es subvista de ajustes).
-  const puedeAjustar = puedeVerVista(user, 'ajuste-nuevo')
 
   return (
     <div role="alert" className="card card-pad col gap-sm" style={{ background: 'var(--danger-soft)', borderColor: 'transparent' }}>
@@ -28,8 +25,8 @@ export function AvisoExistencia({ faltantes, nav }: { faltantes: FaltanteStock[]
             {faltantes.length === 1 ? 'No hay existencia suficiente de este producto' : 'No hay existencia suficiente de estos productos'}
           </div>
           <div className="text-sm mt-sm">
-            {puedeAjustar
-              ? 'Baja la cantidad o agrega existencia en Ajuste de inventario.'
+            {puedeAgregar
+              ? 'Baja la cantidad o agrega la existencia que falta.'
               : 'Pide a un administrador que agregue existencia en Ajuste de inventario.'}
           </div>
         </div>
@@ -49,13 +46,10 @@ export function AvisoExistencia({ faltantes, nav }: { faltantes: FaltanteStock[]
         ))}
       </ul>
 
-      {puedeAjustar && (
+      {puedeAgregar && (
         <div>
-          <Btn
-            variant="secondary" size="sm" icon="git-compare"
-            onClick={() => nav('ajuste-nuevo', { kind: 'ajuste-prefill', lineas: lineasPrefillAjuste(faltantes) })}
-          >
-            Ir a Ajuste de inventario
+          <Btn variant="secondary" size="sm" icon="plus" onClick={onAgregar}>
+            Agregar existencia
           </Btn>
         </div>
       )}

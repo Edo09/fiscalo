@@ -6,10 +6,13 @@
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-existencia.ts
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { ApiError } from '../src/api/errores.ts'
 import {
   CODIGO_STOCK_INSUFICIENTE, consumoPorProducto, datosStockInsuficiente, estadoExistencia, faltantesLocales,
-  ecfRevisaExistencia, faltantesLocalesEcf, lineasPrefillAjuste, textoFaltante,
+  ecfRevisaExistencia, existenciaDe, existenciaTrasRechazo, faltantesLocalesEcf, lineasPrefillAjuste, textoFaltante,
 } from '../src/features/inventory/existencia.ts'
 import type { FaltanteStock } from '../src/features/inventory/existencia.ts'
 
@@ -307,6 +310,54 @@ igual('decimales', lineasPrefillAjuste([{ ...FALTANTE, faltante: 0.001 }]), [{ p
 igual('sin faltantes -> sin líneas', lineasPrefillAjuste([]), [])
 igual('un faltante que no suma nada (0 o negativo) no genera línea: un ajuste de 0 no vale',
   lineasPrefillAjuste([{ ...FALTANTE, faltante: 0 }, { ...FALTANTE, productId: 30, faltante: -1 }]), [])
+
+// --- existenciaDe: lo que el catálogo dice de un producto (los dos formularios de factura la usan) ---
+igual('existenciaDe: un bien con sku y existencia',
+  existenciaDe({ stock: 0, nombre: 'Cemento gris', tipo: 'Bien', sku: 'CEM-01', unidadMedida: 43 }),
+  { stock: 0, nombre: 'Cemento gris', esServicio: false, sku: 'CEM-01', unidadMedida: '43' })
+igual('existenciaDe: un servicio sin sku ni existencia anotada',
+  existenciaDe({ stock: null, nombre: 'Flete', tipo: 'Servicio', sku: '', unidadMedida: 43 }),
+  { stock: null, nombre: 'Flete', esServicio: true, sku: null, unidadMedida: '43' })
+
+// --- existenciaTrasRechazo: lo que dice el rechazo del API (su `disponible` no baja de 0) ---
+console.log('existenciaTrasRechazo: la existencia que queda anotada tras un STOCK_INSUFICIENTE')
+{
+  // Hay −8 y la venta pide 3: el API manda disponible 0 (nunca dice «quedan −8») y faltante 11.
+  const negativa: FaltanteStock = { ...FALTANTE, solicitado: 3, disponible: 0, faltante: 11 }
+  igual('hay −8, pide 3: la existencia es −8, no el 0 de «disponible»', existenciaTrasRechazo(negativa).stock, -8)
+  igual('con existencia positiva: pide 5, hay 2 -> 2', existenciaTrasRechazo(FALTANTE).stock, 2)
+  igual('un Bien sin existencia anotada cuenta 0: pide 4, falta 4 -> 0',
+    existenciaTrasRechazo({ ...FALTANTE, solicitado: 4, disponible: 0, faltante: 4 }).stock, 0)
+  igual('decimales: pide 2.5, falta 4.25 -> −1.75',
+    existenciaTrasRechazo({ ...FALTANTE, solicitado: 2.5, disponible: 0, faltante: 4.25 }).stock, -1.75)
+  igual('al editar una factura simple se resta el crédito (lo que ya tiene guardado): pide 5, falta 2, crédito 3 -> 0',
+    existenciaTrasRechazo({ ...FALTANTE, solicitado: 5, disponible: 3, faltante: 2 }, 3).stock, 0)
+  igual('conserva nombre, sku y unidad, y nunca es un servicio',
+    existenciaTrasRechazo(FALTANTE), { stock: 2, nombre: 'Cemento gris', esServicio: false, sku: 'CEM-01', unidadMedida: 'Unidad' })
+  // El aviso de la línea de la e-CF tras el rechazo: con −8 sigue faltando 11, no 3.
+  const vistas = new Map([[12, existenciaTrasRechazo(negativa)]])
+  igual('e-CF tras el rechazo (hay −8, pide 3): el aviso local de la línea sigue diciendo que faltan 11',
+    faltantesLocalesEcf('31', [{ productId: 12, cantidad: 3 }], vistas).map((f) => f.faltante), [11])
+}
+
+// --- Cableado: los dos formularios guardan la existencia del rechazo con ese helper -----
+// Los formularios no se pueden correr aquí (sin navegador): se lee el fuente. La e-CF guardaba
+// `disponible` (sin bajar de 0) y con existencia negativa su enlace «Agregar existencia» proponía 3 en vez de 11.
+console.log('Los formularios de factura anotan la existencia del rechazo con existenciaTrasRechazo')
+{
+  const RAIZ = fileURLToPath(new URL('..', import.meta.url))
+  const formularios = [
+    ['e-CF', 'src/features/invoices/InvoiceFormView.tsx'],
+    ['factura simple', 'src/features/invoices/SimpleInvoiceFormView.tsx'],
+  ] as const
+  for (const [nombre, ruta] of formularios) {
+    const fuente = readFileSync(join(RAIZ, ruta), 'utf8')
+    const desde = fuente.indexOf('datosStockInsuficiente(e)')
+    const rama = desde === -1 ? '' : fuente.slice(desde, desde + 1800)
+    chk(`${nombre}: tras el rechazo la existencia vista sale de existenciaTrasRechazo`, rama.includes('existenciaTrasRechazo('))
+    chk(`${nombre}: no anota el «disponible» del API como existencia (viene sin bajar de 0)`, !/stock:\s*f\.disponible/.test(fuente))
+  }
+}
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)
