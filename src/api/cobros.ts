@@ -9,7 +9,7 @@
 import type { z } from 'zod'
 import { ApiError } from './errores'
 import { getJson, getList, request } from './http'
-import { BASE_COBROS, BASE_COBROS_TENANTS, rutasCobros } from './rutas-cobros'
+import { BASE_COBROS, BASE_COBROS_TENANTS, consultaDeSimulacion, rutasCobros, type SimulacionBloqueo } from './rutas-cobros'
 import type { ListResult } from './types'
 import {
   cobroActualizadoSchema, cobroDetalleSchema, cobroSchema, configCobroSchema, pagoAnuladoSchema, pagoResultadoSchema,
@@ -94,18 +94,35 @@ export interface RecordatorioInput {
   nota?: string
 }
 
-/** Lo general del aviso: solo viaja lo que se cambia (el servidor deja el resto como está). */
+export type { SimulacionBloqueo }
+
+/** Lo general del aviso y del bloqueo: solo viaja lo que se cambia (el servidor deja el resto como está). */
 export interface PoliticaGeneralInput {
   aviso_activo?: boolean
   /** 1 a 30. */
   aviso_dias_antes?: number
   /** Hasta 500 caracteres; null o vacío vuelve al texto del sistema. */
   aviso_texto?: string | null
+  /** Bloquear la emisión de quien no paga (sale apagado). */
+  bloqueo_activo?: boolean
+  /** 0 a 60: el bloqueo empieza el día siguiente al último día de gracia. */
+  bloqueo_dias_gracia?: number
+  /** Hasta 500 caracteres; null o vacío vuelve al texto del sistema. */
+  bloqueo_texto?: string | null
 }
 
-/** La excepción de una empresa: `avisar` null es lo general; con `avisar` null y sin motivo la excepción se quita. */
+/**
+ * La excepción de una empresa. REEMPLAZA la entera, por eso las cinco claves viajan SIEMPRE (null es "lo general"; una clave ausente es un 422 en la
+ * API): quien no conoce una clave no la manda, y tomarla por lo general borraría sin avisar un bloqueo o una prórroga puestos desde otra pantalla.
+ * Las cinco en null la quitan.
+ */
 export interface ExcepcionPoliticaInput {
   avisar: boolean | null
+  bloquear: boolean | null
+  /** 0 a 60, o null para los de lo general. */
+  dias_gracia: number | null
+  /** AAAA-MM-DD, hoy o después (el último día en que no se la bloquea); null es ninguna. */
+  prorroga_hasta: string | null
   /** Hasta 150 caracteres; null o vacío es sin motivo. */
   motivo: string | null
 }
@@ -145,10 +162,12 @@ export interface ApiCobros {
    */
   marcarPagoTenant(clientId: number, paga: boolean, motivo?: string): Promise<PagaResultado>
   /**
-   * Los ajustes del aviso de vencimiento: lo general y, por cada empresa, su estado de pago de hoy y su excepción. SOLO existe en la
-   * plataforma (/api/cobros-tenants). Sin la migración 027 en la master da 500 con un texto que lo explica.
+   * Los ajustes del aviso y del bloqueo: lo general y, por cada empresa, su estado de pago de hoy, lo que se le aplica y su excepción. Con
+   * `simulacion` el estado de cada empresa se calcula como si lo general del bloqueo fuera eso (lo que no se simula queda como está guardado); no
+   * guarda nada y `general` sigue siendo lo guardado. SOLO existe en la plataforma (/api/cobros-tenants). Sin la migración 027 en la master da 500
+   * con un texto que lo explica.
    */
-  getPolitica(): Promise<PoliticaCobros>
+  getPolitica(simulacion?: SimulacionBloqueo): Promise<PoliticaCobros>
   /** Guarda lo general del aviso (solo lo que viaja en `input`); responde con lo que quedó. Solo en la plataforma. */
   guardarPolitica(input: PoliticaGeneralInput): Promise<PoliticaGeneral>
   /** Guarda la excepción de una empresa (la quita si `avisar` es null y no hay motivo); responde con la que quedó. Solo en la plataforma. */
@@ -200,8 +219,8 @@ export function crearApiCobros(base: string): ApiCobros {
     async marcarPagoTenant(clientId, paga, motivo) {
       return parsear(pagaResultadoSchema, await enviar(r.paga(clientId), 'PUT', { paga, motivo }), 'PUT paga')
     },
-    async getPolitica() {
-      return parsear(politicaCobrosSchema, await getJson<unknown>(r.politica()), `GET ${base}/politica`)
+    async getPolitica(simulacion) {
+      return parsear(politicaCobrosSchema, await getJson<unknown>(r.politica(consultaDeSimulacion(simulacion))), `GET ${base}/politica`)
     },
     async guardarPolitica(input) {
       return parsear(politicaGeneralSchema, await enviar(r.politica(), 'PUT', input), 'PUT politica')

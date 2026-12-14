@@ -59,7 +59,7 @@ export function AvisosBloqueoTab() {
                         {detalle && <div className="cell-sub">{detalle}</div>}
                       </td>
                       <td>
-                        {resumenExcepcion(e.excepcion)}
+                        {resumenExcepcion(e.excepcion, data.hoy)}
                         {e.excepcion?.motivo && (
                           <div className="cell-sub"><span className="celda-texto" title={e.excepcion.motivo}>{e.excepcion.motivo}</span></div>
                         )}
@@ -78,7 +78,7 @@ export function AvisosBloqueoTab() {
         )}
       </Card>
 
-      {empresa && <ExcepcionPoliticaModal key={empresa.id} empresa={empresa} onCerrar={() => setEmpresaId(null)} />}
+      {empresa && <ExcepcionPoliticaModal key={empresa.id} empresa={empresa} hoy={data.hoy} onCerrar={() => setEmpresaId(null)} />}
     </>
   )
 }

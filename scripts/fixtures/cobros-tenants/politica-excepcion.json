@@ -4,6 +4,9 @@
         "client_id": 1,
         "excepcion": {
             "avisar": false,
+            "bloquear": null,
+            "dias_gracia": null,
+            "prorroga_hasta": null,
             "motivo": "Prefiere llamada"
         }
     }

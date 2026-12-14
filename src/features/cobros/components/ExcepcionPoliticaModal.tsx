@@ -7,20 +7,22 @@ import { Btn, Modal } from '@/components/ui'
 import { ApiError, type EmpresaPolitica, type ExcepcionPoliticaInput } from '@/api'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
 import {
-  EXCEPCION_VACIA, MAX_MOTIVO_EXCEPCION, OPCIONES_AVISAR, avisarDeValor, excepcionDeBorrador, sinCambiosExcepcion, valorDeAvisar,
+  EXCEPCION_VACIA, MAX_MOTIVO_EXCEPCION, OPCIONES_AVISAR, avisarDeValor, borradorDeExcepcion, estadoDeExcepcion, valorDeAvisar,
 } from '../formatPolitica'
 import { useGuardarExcepcionPolitica } from '../hooks'
 import { Aviso } from './Aviso'
 
-export function ExcepcionPoliticaModal({ empresa, onCerrar }: { empresa: EmpresaPolitica; onCerrar: () => void }) {
+// `hoy` es la fecha de RD que mandó el servidor (no la del navegador): de ella depende si una prórroga guardada todavía vale.
+export function ExcepcionPoliticaModal({ empresa, hoy, onCerrar }: { empresa: EmpresaPolitica; hoy: string; onCerrar: () => void }) {
   const guardar = useGuardarExcepcionPolitica()
-  const [avisar, setAvisar] = useState<boolean | null>(empresa.excepcion?.avisar ?? null)
-  const [motivo, setMotivo] = useState(empresa.excepcion?.motivo ?? '')
+  // El borrador entero, no solo lo que este formulario edita: lo demás de la excepción (bloquear, días de gracia, prórroga) viaja tal como está guardado,
+  // para que guardar el aviso o el motivo no lo borre (el servidor reemplaza la excepción entera).
+  const [borrador, setBorrador] = useState(() => borradorDeExcepcion(empresa.excepcion, hoy))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const sinCambios = sinCambiosExcepcion(empresa.excepcion, avisar, motivo)
+  const estado = estadoDeExcepcion(empresa.excepcion, borrador, hoy)
 
-  // Guardar y quitar son la misma llamada: lo que cambia es la excepción que se manda (quitar es todo en null).
+  // Guardar y quitar son la misma llamada: lo que cambia es la excepción que se manda (quitar es las cinco claves en null).
   const enviar = useAccionUnica(async (excepcion: ExcepcionPoliticaInput, exito: string) => {
     setError(null)
     setSaving(true)
@@ -50,8 +52,8 @@ export function ExcepcionPoliticaModal({ empresa, onCerrar }: { empresa: Empresa
           )}
           <Btn variant="ghost" onClick={onCerrar} disabled={saving}>Cancelar</Btn>
           <Btn
-            variant="primary" icon="save" disabled={saving || sinCambios}
-            onClick={() => void enviar(excepcionDeBorrador(avisar, motivo), `Excepción guardada para ${empresa.nombre}.`)}
+            variant="primary" icon="save" disabled={saving || !estado.puedeGuardar}
+            onClick={() => void enviar(estado.excepcion, `Excepción guardada para ${empresa.nombre}.`)}
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </Btn>
@@ -62,7 +64,10 @@ export function ExcepcionPoliticaModal({ empresa, onCerrar }: { empresa: Empresa
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="field">
         <label className="label" htmlFor="exc-avisar">Avisar</label>
-        <select id="exc-avisar" className="select" value={valorDeAvisar(avisar)} onChange={(e) => setAvisar(avisarDeValor(e.target.value))}>
+        <select
+          id="exc-avisar" className="select" value={valorDeAvisar(borrador.avisar)}
+          onChange={(e) => setBorrador({ ...borrador, avisar: avisarDeValor(e.target.value) })}
+        >
           {OPCIONES_AVISAR.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
         </select>
         <div className="hint">
@@ -72,8 +77,8 @@ export function ExcepcionPoliticaModal({ empresa, onCerrar }: { empresa: Empresa
       <div className="field">
         <label className="label" htmlFor="exc-motivo">Motivo <span className="opt">(opcional)</span></label>
         <textarea
-          id="exc-motivo" className="textarea" rows={3} value={motivo} maxLength={MAX_MOTIVO_EXCEPCION}
-          placeholder="Por ejemplo: prefiere que le llamemos" onChange={(e) => setMotivo(e.target.value)}
+          id="exc-motivo" className="textarea" rows={3} value={borrador.motivo} maxLength={MAX_MOTIVO_EXCEPCION}
+          placeholder="Por ejemplo: prefiere que le llamemos" onChange={(e) => setBorrador({ ...borrador, motivo: e.target.value })}
         />
       </div>
     </Modal>

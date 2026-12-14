@@ -232,14 +232,20 @@ export const pagaResultadoSchema = z.object({
 })
 export type PagaResultado = z.infer<typeof pagaResultadoSchema>
 
-/** La excepción de una empresa a lo general del aviso: `avisar: null` es lo general; `motivo` es solo una nota para soporte. */
+/**
+ * La excepción de una empresa a lo general: `avisar` y `bloquear` en null son lo general; `dias_gracia` en null usa los de lo general; `prorroga_hasta` es el
+ * último día (inclusive) en que no se la bloquea; `motivo` es solo una nota para soporte. Trae SIEMPRE las cinco claves (la API las exige todas al guardar).
+ */
 export const excepcionPoliticaSchema = z.object({
   avisar: z.boolean().nullable(),
+  bloquear: z.boolean().nullable(),
+  dias_gracia: z.number().nullable(),
+  prorroga_hasta: z.string().nullable(),
   motivo: z.string().nullable(),
 })
 export type ExcepcionPolitica = z.infer<typeof excepcionPoliticaSchema>
 
-/** Lo general del aviso de vencimiento (GET y PUT /api/cobros-tenants/politica). */
+/** Lo general del aviso de vencimiento y del bloqueo de la emisión (GET y PUT /api/cobros-tenants/politica). */
 export const politicaGeneralSchema = z.object({
   aviso_activo: z.boolean(),
   /** Cuántos días antes del vencimiento empieza a salir el banner (1 a 30). */
@@ -248,13 +254,22 @@ export const politicaGeneralSchema = z.object({
   aviso_texto: z.string().nullable(),
   /** El texto que se usa de verdad (el propio o el del sistema), con sus marcadores ({cuando}, {vence}…) todavía sin sustituir. */
   texto_aviso_efectivo: z.string(),
+  /** ¿Se bloquea la emisión de las empresas que no pagan? Sale apagado. */
+  bloqueo_activo: z.boolean(),
+  /** Días de gracia después del vencimiento (0 a 60): el bloqueo empieza el día siguiente al último. */
+  bloqueo_dias_gracia: z.number(),
+  /** El texto propio del bloqueo; null es el que trae el sistema. */
+  bloqueo_texto: z.string().nullable(),
+  /** El texto del bloqueo que se usa de verdad, con sus marcadores todavía sin sustituir. */
+  texto_bloqueo_efectivo: z.string(),
 })
 export type PoliticaGeneral = z.infer<typeof politicaGeneralSchema>
 
-/** Una empresa en la pestaña Avisos: su estado de pago de HOY y su excepción, si la tiene. */
+/** Una empresa en la pestaña Avisos y bloqueo: su estado de pago de HOY, lo que se le aplica y su excepción, si la tiene. */
 export const empresaPoliticaSchema = z.object({
   id: z.number(),
   nombre: z.string(),
+  /** El de la empresa, normalizado como lo hace la emisión: 'ecf', 'testecf' o 'certecf'. */
   ambiente: z.string(),
   activo: z.boolean(),
   /** El vencimiento del cobro abierto más antiguo de su unidad; null si no tiene. */
@@ -264,6 +279,20 @@ export const empresaPoliticaSchema = z.object({
   dias_para_vencer: z.number().nullable(),
   /** Días de atraso (0 si no está vencido). */
   dias_atraso: z.number(),
+  /** El primer día sin emisión SI el bloqueo estuviera encendido (vencimiento + gracia + 1, o el día después de la prórroga); null sin cobro abierto. Sale también en pruebas. */
+  bloquearia_desde: z.string().nullable(),
+  /** Desde cuándo está bloqueada de verdad: solo con el bloqueo habilitado para ella y en producción (ecf); null si no. */
+  bloqueo_desde: z.string().nullable(),
+  /** ¿Hoy no puede emitir comprobantes nuevos? */
+  bloqueada: z.boolean(),
+  /** Lo que se le aplica: lo general con su excepción encima. */
+  efectivo: z.object({
+    aplica_aviso: z.boolean(),
+    dias_antes: z.number(),
+    bloquea: z.boolean(),
+    gracia: z.number(),
+    prorroga_hasta: z.string().nullable(),
+  }),
   excepcion: excepcionPoliticaSchema.nullable(),
 })
 export type EmpresaPolitica = z.infer<typeof empresaPoliticaSchema>

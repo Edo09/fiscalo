@@ -117,7 +117,7 @@ export {
 } from './cobros'
 export type {
   ApiCobros, ListarCobrosParams, ConfigCobroInput, NuevoCobroInput, CambiosCobroInput, PagoInput, RecordatorioInput,
-  PoliticaGeneralInput, ExcepcionPoliticaInput,
+  PoliticaGeneralInput, ExcepcionPoliticaInput, SimulacionBloqueo,
 } from './cobros'
 export type {
   Cobro, CobroConPagos, CobroDetalle, ClienteCobro, PagoCobro, RecordatorioCobro, ConfigCobro, ResumenCobros,

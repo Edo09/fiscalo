@@ -6,7 +6,11 @@
             "aviso_activo": true,
             "aviso_dias_antes": 3,
             "aviso_texto": null,
-            "texto_aviso_efectivo": "Tu mensualidad {cuando}. {bloqueo}"
+            "texto_aviso_efectivo": "Tu mensualidad {cuando}. {bloqueo}",
+            "bloqueo_activo": false,
+            "bloqueo_dias_gracia": 5,
+            "bloqueo_texto": null,
+            "texto_bloqueo_efectivo": "La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte."
         },
         "empresas": [
             {
@@ -18,6 +22,16 @@
                 "nivel": "al_dia",
                 "dias_para_vencer": null,
                 "dias_atraso": 0,
+                "bloquearia_desde": null,
+                "bloqueo_desde": null,
+                "bloqueada": false,
+                "efectivo": {
+                    "aplica_aviso": true,
+                    "dias_antes": 3,
+                    "bloquea": false,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
                 "excepcion": null
             },
             {
@@ -29,6 +43,16 @@
                 "nivel": "vencido",
                 "dias_para_vencer": null,
                 "dias_atraso": 4,
+                "bloquearia_desde": "2026-12-16",
+                "bloqueo_desde": null,
+                "bloqueada": false,
+                "efectivo": {
+                    "aplica_aviso": true,
+                    "dias_antes": 3,
+                    "bloquea": false,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
                 "excepcion": null
             },
             {
@@ -40,8 +64,21 @@
                 "nivel": "por_vencer",
                 "dias_para_vencer": 1,
                 "dias_atraso": 0,
+                "bloquearia_desde": "2026-12-21",
+                "bloqueo_desde": null,
+                "bloqueada": false,
+                "efectivo": {
+                    "aplica_aviso": false,
+                    "dias_antes": 3,
+                    "bloquea": false,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
                 "excepcion": {
                     "avisar": false,
+                    "bloquear": null,
+                    "dias_gracia": null,
+                    "prorroga_hasta": null,
                     "motivo": "Prefiere llamada"
                 }
             }

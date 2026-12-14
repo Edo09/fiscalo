@@ -1,0 +1,87 @@
+{
+    "status": true,
+    "data": {
+        "hoy": "2026-12-21",
+        "general": {
+            "aviso_activo": true,
+            "aviso_dias_antes": 3,
+            "aviso_texto": null,
+            "texto_aviso_efectivo": "Tu mensualidad {cuando}. {bloqueo}",
+            "bloqueo_activo": false,
+            "bloqueo_dias_gracia": 5,
+            "bloqueo_texto": null,
+            "texto_bloqueo_efectivo": "La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte."
+        },
+        "empresas": [
+            {
+                "id": 2,
+                "nombre": "Empresa Dos",
+                "ambiente": "testecf",
+                "activo": true,
+                "vence": "2026-11-20",
+                "nivel": "vencido",
+                "dias_para_vencer": null,
+                "dias_atraso": 31,
+                "bloquearia_desde": "2026-11-26",
+                "bloqueo_desde": null,
+                "bloqueada": false,
+                "efectivo": {
+                    "aplica_aviso": true,
+                    "dias_antes": 3,
+                    "bloquea": true,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
+                "excepcion": null
+            },
+            {
+                "id": 3,
+                "nombre": "Empresa Tres",
+                "ambiente": "ecf",
+                "activo": true,
+                "vence": "2026-12-10",
+                "nivel": "bloqueada",
+                "dias_para_vencer": null,
+                "dias_atraso": 11,
+                "bloquearia_desde": "2026-12-16",
+                "bloqueo_desde": "2026-12-16",
+                "bloqueada": true,
+                "efectivo": {
+                    "aplica_aviso": true,
+                    "dias_antes": 3,
+                    "bloquea": true,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
+                "excepcion": null
+            },
+            {
+                "id": 1,
+                "nombre": "Empresa Uno",
+                "ambiente": "ecf",
+                "activo": true,
+                "vence": "2026-12-15",
+                "nivel": "bloqueada",
+                "dias_para_vencer": null,
+                "dias_atraso": 6,
+                "bloquearia_desde": "2026-12-21",
+                "bloqueo_desde": "2026-12-21",
+                "bloqueada": true,
+                "efectivo": {
+                    "aplica_aviso": false,
+                    "dias_antes": 3,
+                    "bloquea": true,
+                    "gracia": 5,
+                    "prorroga_hasta": null
+                },
+                "excepcion": {
+                    "avisar": false,
+                    "bloquear": null,
+                    "dias_gracia": null,
+                    "prorroga_hasta": null,
+                    "motivo": "Prefiere llamada"
+                }
+            }
+        ]
+    }
+}

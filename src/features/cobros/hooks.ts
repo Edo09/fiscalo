@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
   ApiCobros, CambiosCobroInput, ConfigCobroInput, ExcepcionPoliticaInput, ListarCobrosParams, NuevoCobroInput, PagoInput, PoliticaGeneralInput, RecordatorioInput, ResumenCobros,
+  SimulacionBloqueo,
 } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { ahoraLocal, hoyLocal } from '@/lib/date'
@@ -167,7 +168,16 @@ export const useRegistrarRecordatorio = () =>
     api.registrarRecordatorioCobro(cobroId, recordatorio))
 /** Guardar lo general del aviso (solo lo que cambió): invalida todo el ámbito, y con él los ajustes que se están viendo. */
 export const useGuardarPolitica = () => useMutacion((api, input: PoliticaGeneralInput) => api.guardarPolitica(input))
-/** Guardar (o, con todo en null, quitar) la excepción del aviso de UNA empresa: reemplaza la excepción entera. */
+/** Guardar (o, con las cinco claves en null, quitar) la excepción del aviso y del bloqueo de UNA empresa: reemplaza la excepción entera. */
 export const useGuardarExcepcionPolitica = () =>
   useMutacion((api, { clientId, excepcion }: { clientId: number; excepcion: ExcepcionPoliticaInput }) =>
     api.guardarExcepcionPolitica(clientId, excepcion))
+/**
+ * A quién bloquearía el bloqueo general si se guardara así (`bloqueo_activo`, `dias_gracia`): los mismos ajustes con la simulación, para nombrar a las
+ * empresas antes de pedir la confirmación de encenderlo. Es una LECTURA que no guarda nada: por eso NO pasa por useMutacion (que invalida el ámbito
+ * entero) y no invalida nada. Es una mutación de TanStack solo porque se pide al apretar Guardar, no al pintar la pantalla.
+ */
+export function useSimularBloqueo() {
+  const { api } = useAmbitoCobros()
+  return useMutation({ mutationFn: (simulacion: SimulacionBloqueo) => api.getPolitica(simulacion) })
+}

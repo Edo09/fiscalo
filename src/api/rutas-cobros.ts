@@ -13,6 +13,23 @@ export const BASE_COBROS_TENANTS = '/api/cobros-tenants'
 /** El aviso de vencimiento que ve CUALQUIER empresa en su banner (GET). No cuelga de ninguna de las dos bases: no es de cobros. */
 export const RUTA_AVISO_PAGO = '/api/aviso-pago'
 
+/**
+ * La simulación del bloqueo general: GET .../politica?bloqueo_activo=1&dias_gracia=5 dice a quién se bloquearía si se guardara así, sin guardar nada.
+ * Lo que no se pone se queda como está guardado.
+ */
+export interface SimulacionBloqueo {
+  bloqueo_activo?: boolean
+  dias_gracia?: number
+}
+
+/** La simulación como consulta: el servidor lee el bloqueo como 1 o 0 (no como true/false). El 0 también viaja; lo que no se simula, no. */
+export function consultaDeSimulacion(simulacion?: SimulacionBloqueo): { bloqueo_activo?: 0 | 1; dias_gracia?: number } {
+  const consulta: { bloqueo_activo?: 0 | 1; dias_gracia?: number } = {}
+  if (simulacion?.bloqueo_activo !== undefined) consulta.bloqueo_activo = simulacion.bloqueo_activo ? 1 : 0
+  if (simulacion?.dias_gracia !== undefined) consulta.dias_gracia = simulacion.dias_gracia
+  return consulta
+}
+
 /** Las rutas de un ámbito. `base` es '/api/cobros' o '/api/cobros-tenants'. */
 export function rutasCobros(base: string) {
   return {
@@ -25,8 +42,11 @@ export function rutasCobros(base: string) {
     excluido: (clientId: number) => `${base}/clientes/${clientId}/excluido`,
     /** Solo en la plataforma: marcar que una empresa de un grupo paga la mensualidad, o que no (PUT). */
     paga: (clientId: number) => `${base}/clientes/${clientId}/paga`,
-    /** Solo en la plataforma: los ajustes del aviso de vencimiento y el estado de cada empresa (GET), o guardar lo general (PUT). */
-    politica: () => `${base}/politica`,
+    /**
+     * Solo en la plataforma: los ajustes del aviso y del bloqueo y el estado de cada empresa (GET, con la simulación del bloqueo si se pide: ver
+     * consultaDeSimulacion), o guardar lo general (PUT).
+     */
+    politica: (simulacion: { bloqueo_activo?: 0 | 1; dias_gracia?: number } = {}) => `${base}/politica${qs({ ...simulacion })}`,
     /** Solo en la plataforma: la excepción de una empresa a lo general del aviso (PUT). */
     politicaEmpresa: (clientId: number) => `${base}/clientes/${clientId}/politica`,
     cliente: (clientId: number) => `${base}/clientes/${clientId}`,

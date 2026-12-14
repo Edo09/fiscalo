@@ -17,10 +17,12 @@
 //  12. El cobro mensual es por empresa que paga: el total de cada unidad y la tarjeta.
 //  13. Aviso de vencimiento: el contrato de los ajustes de soporte (politica) y del banner de la empresa (aviso-pago), sus rutas y su servicio.
 //  14. Pestaña Avisos (solo la plataforma): etiquetas, el borrador de los ajustes, la excepción de una empresa y su cableado.
+//  15. Bloqueo de la emisión: los campos nuevos del contrato (lo general, la excepción de cinco claves, lo que bloquearía cada empresa), la simulación
+//      del bloqueo, el aviso de una empresa bloqueada, la ruta y el hook de la simulación y las ayudas puras de la confirmación.
 //
 // Para regenerar los fixtures (en api-gratex, con pdo_sqlite):
 //   php -d extension=php_pdo_sqlite.dll tools/test_cobros_tenants.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
-// Los de la sección 13 (politica, politica-general, politica-excepcion y aviso-pago-*) los vuelca otra suite:
+// Los de las secciones 13 y 15 (politica, politica-general, politica-excepcion, politica-simulacion y aviso-pago-*) los vuelca otra suite:
 //   php -d extension=php_pdo_sqlite.dll tools/test_cobros_politica.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
@@ -31,7 +33,7 @@ import {
   excepcionResultadoSchema, exclusionResultadoSchema, pagaResultadoSchema, pagoAnuladoSchema, pagoResultadoSchema, panelClienteSchema, politicaCobrosSchema, politicaGeneralSchema,
   recordatorioResultadoSchema, recordatoriosCobrosSchema, resumenCobrosSchema, tenantBuscadoSchema, tenantsBuscadosSchema,
 } from '../src/api/schemas/cobros.ts'
-import { BASE_COBROS, BASE_COBROS_TENANTS, RUTA_AVISO_PAGO, rutasCobros } from '../src/api/rutas-cobros.ts'
+import { BASE_COBROS, BASE_COBROS_TENANTS, RUTA_AVISO_PAGO, consultaDeSimulacion, rutasCobros } from '../src/api/rutas-cobros.ts'
 import { cobrosKeys, cobrosTenantsKeys, crearCobrosKeys } from '../src/features/cobros/claves.ts'
 import {
   detalleCobroMensual, detalleTenant, empresasDelGrupo, etiquetaOculta, subtituloTenant, textoGrupo, textoQuitarGrupo, textoSiguiente, totalMensual,
@@ -41,9 +43,11 @@ import {
   resumenDirectorio, type FiltroDirectorio, type TipoDirectorio,
 } from '../src/features/cobros/directorio.ts'
 import {
-  DIAS_ANTES_MAX, DIAS_ANTES_MIN, EXCEPCION_VACIA, MARCADORES_AVISO, MAX_MOTIVO_EXCEPCION, MAX_TEXTO_AVISO, OPCIONES_AVISAR, TEXTO_AVISO_POR_DEFECTO,
-  avisarDeValor, borradorDeGeneral, detalleNivel, diasAntesDe, estadoDelBorrador, etiquetaAvisar, etiquetaNivel, excepcionDeBorrador,
-  fechaCorta as fechaCortaPolitica, resumenExcepcion, sinCambiosExcepcion, tonoNivel, valorDeAvisar,
+  DIAS_ANTES_MAX, DIAS_ANTES_MIN, EXCEPCION_VACIA, GRACIA_MAX, GRACIA_MIN, MARCADORES_AVISO, MAX_MOTIVO_EXCEPCION, MAX_TEXTO_AVISO, MAX_TEXTO_BLOQUEO, MSG_GRACIA, MSG_PRORROGA,
+  OPCIONES_AVISAR, OPCIONES_BLOQUEAR, TEXTO_AVISO_POR_DEFECTO, TEXTO_BLOQUEO_POR_DEFECTO,
+  avisarDeValor, bloquearDeValor, borradorDeExcepcion, borradorDeGeneral, detalleNivel, diasAntesDe, empresasQueSeBloquean, estadoDeExcepcion, estadoDelBorrador, etiquetaAvisar,
+  etiquetaBloquear, etiquetaNivel, excepcionDeBorrador, fechaCorta as fechaCortaPolitica, graciaDe, prorrogaInicial, requiereConfirmarBloqueo, resumenExcepcion,
+  textoConfirmarBloqueo, textoSeBloquearia, tonoNivel, valorDeAvisar, valorDeBloquear,
 } from '../src/features/cobros/formatPolitica.ts'
 import {
   NAV, TITLES, debeSalirDeVista, navModuleFor, navSoloAccesoGlobal, navSoloAdmin, navTopFor, puedeVerItem, puedeVerVista,
@@ -444,13 +448,18 @@ const polResp = politicaCobrosSchema.safeParse(fixture('politica').data)
 chk('los ajustes (GET politica) pasan por politicaCobrosSchema: la fecha de RD del servidor y 3 empresas',
   polResp.success && polResp.data.hoy === '2026-12-14' && polResp.data.empresas.length === 3, !polResp.success && polResp.error.issues[0])
 const pol = polResp.success ? polResp.data : null
-igual('...lo general: el aviso encendido, 3 días antes, sin texto propio y el texto por defecto con sus marcadores todavía sin sustituir',
-  pol?.general, { aviso_activo: true, aviso_dias_antes: 3, aviso_texto: null, texto_aviso_efectivo: 'Tu mensualidad {cuando}. {bloqueo}' })
+igual('...lo general: el aviso encendido, 3 días antes, sin texto propio; el bloqueo APAGADO, con 5 días de gracia y sin texto propio; y los textos por defecto con sus marcadores todavía sin sustituir',
+  pol?.general, {
+    aviso_activo: true, aviso_dias_antes: 3, aviso_texto: null, texto_aviso_efectivo: 'Tu mensualidad {cuando}. {bloqueo}',
+    bloqueo_activo: false, bloqueo_dias_gracia: 5, bloqueo_texto: null,
+    texto_bloqueo_efectivo: 'La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte.',
+  })
 igual('...cada empresa, en el orden del servidor: [id, ambiente, nivel, vence, días para vencer, días de atraso]',
   pol?.empresas.map((e) => [e.id, e.ambiente, e.nivel, e.vence, e.dias_para_vencer, e.dias_atraso]),
   [[2, 'testecf', 'al_dia', null, null, 0], [3, 'ecf', 'vencido', '2026-12-10', null, 4], [1, 'ecf', 'por_vencer', '2026-12-15', 1, 0]])
-igual('...y solo la empresa 1 tiene excepción: no avisarle, con su motivo',
-  pol?.empresas.map((e) => [e.id, e.excepcion]), [[2, null], [3, null], [1, { avisar: false, motivo: 'Prefiere llamada' }]])
+igual('...y solo la empresa 1 tiene excepción: no avisarle, con su motivo y lo demás en lo general (cinco claves)',
+  pol?.empresas.map((e) => [e.id, e.excepcion]),
+  [[2, null], [3, null], [1, { avisar: false, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo: 'Prefiere llamada' }]])
 const polGeneral = politicaGeneralSchema.safeParse(fixture('politica-general').data)
 chk('guardar lo general (PUT politica) responde por politicaGeneralSchema: con texto propio, ese es el que se usa',
   polGeneral.success && polGeneral.data.aviso_texto === 'Paga ya' && polGeneral.data.texto_aviso_efectivo === 'Paga ya' && polGeneral.data.aviso_dias_antes === 3,
@@ -459,14 +468,15 @@ const polExcepcion = excepcionResultadoSchema.safeParse(fixture('politica-excepc
 chk('guardar la excepción de una empresa (PUT clientes/{id}/politica) responde por excepcionResultadoSchema: la 1, sin avisar, con su motivo',
   polExcepcion.success && polExcepcion.data.client_id === 1 && polExcepcion.data.excepcion?.avisar === false && polExcepcion.data.excepcion?.motivo === 'Prefiere llamada',
   !polExcepcion.success && polExcepcion.error.issues[0])
+const sinCampo = (o: Record<string, unknown>, k: string) => { const c = { ...o }; delete c[k]; return c }
+const excepcionTodoNull = { avisar: null, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo: null }
 chk('...quitar la excepción responde con excepcion null, y una que deja "avisar" en lo general (null) o sin motivo también pasan',
   excepcionResultadoSchema.safeParse({ client_id: 1, excepcion: null }).success
-  && excepcionPoliticaSchema.safeParse({ avisar: null, motivo: null }).success && excepcionPoliticaSchema.safeParse({ avisar: true, motivo: null }).success)
-chk('...pero una excepción a la que le falta "avisar" o "motivo" no pasa (el contrato los manda siempre)',
-  !excepcionPoliticaSchema.safeParse({ motivo: null }).success && !excepcionPoliticaSchema.safeParse({ avisar: null }).success)
+  && excepcionPoliticaSchema.safeParse(excepcionTodoNull).success && excepcionPoliticaSchema.safeParse({ ...excepcionTodoNull, avisar: true }).success)
+chk('...pero una excepción a la que le falta cualquiera de sus cinco claves (avisar, bloquear, días de gracia, prórroga o motivo) no pasa: el contrato las manda siempre',
+  ['avisar', 'bloquear', 'dias_gracia', 'prorroga_hasta', 'motivo'].every((k) => !excepcionPoliticaSchema.safeParse(sinCampo(excepcionTodoNull, k)).success))
 const polCruda = fixture('politica').data as { general: Record<string, unknown>; empresas: Record<string, unknown>[] }
-const sinCampo = (o: Record<string, unknown>, k: string) => { const c = { ...o }; delete c[k]; return c }
-chk('...a lo general le hace falta cada campo (el texto que se usa, los días, si está activo) y a cada empresa su nivel, su vencimiento y sus días de atraso: sin ellos no pasa',
+chk('...a lo general le hace falta cada campo del aviso (el texto que se usa, los días, si está activo) y a cada empresa su nivel, su vencimiento y sus días de atraso: sin ellos no pasa',
   ['texto_aviso_efectivo', 'aviso_dias_antes', 'aviso_activo', 'aviso_texto'].every((k) => !politicaGeneralSchema.safeParse(sinCampo(polCruda.general, k)).success)
   && ['nivel', 'vence', 'dias_para_vencer', 'dias_atraso', 'excepcion', 'nombre'].every((k) => !empresaPoliticaSchema.safeParse(sinCampo(polCruda.empresas[0], k)).success))
 chk('...y los ajustes validan por dentro: una empresa con un nivel desconocido, o lo general sin el texto que se usa, hacen que no pasen',
@@ -507,8 +517,9 @@ chk('...y ninguna de las dos bases es prefijo de su ruta', !RUTA_AVISO_PAGO.star
 // Los servicios importan por rutas sin extensión (no cargan en Node): se leen como texto para fijar verbo, ruta y esquema de cada uno.
 const fuente = (archivo: string) => readFileSync(new URL(`../src/api/${archivo}`, import.meta.url), 'utf8')
 const srcCobros = fuente('cobros.ts')
-chk('el servicio de cobros pide los ajustes con GET a r.politica() y los valida con politicaCobrosSchema',
-  /politicaCobrosSchema,\s*await getJson<unknown>\(r\.politica\(\)\)/.test(srcCobros) && /getPolitica\(\): Promise<PoliticaCobros>/.test(srcCobros))
+chk('el servicio de cobros pide los ajustes con GET a r.politica(...) y los valida con politicaCobrosSchema; la simulación del bloqueo es un argumento opcional',
+  /politicaCobrosSchema,\s*await getJson<unknown>\(r\.politica\(consultaDeSimulacion\(simulacion\)\)\)/.test(srcCobros)
+  && /getPolitica\(simulacion\?: SimulacionBloqueo\): Promise<PoliticaCobros>/.test(srcCobros))
 chk('...guarda lo general con PUT a r.politica() y lo valida con politicaGeneralSchema',
   /politicaGeneralSchema,\s*await enviar\(r\.politica\(\),\s*'PUT',\s*input\)/.test(srcCobros) && /guardarPolitica\(input: PoliticaGeneralInput\): Promise<PoliticaGeneral>/.test(srcCobros))
 chk('...y la excepción de una empresa con PUT a r.politicaEmpresa(clientId) y excepcionResultadoSchema',
@@ -520,7 +531,7 @@ chk('el servicio del banner pide RUTA_AVISO_PAGO con GET y lo valida con avisoPa
   && /avisoPagoSchema\.safeParse/.test(srcAviso) && /throw new ApiError/.test(srcAviso))
 const srcIndice = fuente('index.ts')
 chk('src/api/index.ts exporta el servicio del banner y los tipos nuevos',
-  /getAvisoPago/.test(srcIndice) && ['NivelPago', 'PoliticaGeneral', 'ExcepcionPolitica', 'EmpresaPolitica', 'PoliticaCobros', 'ExcepcionResultado', 'AvisoPago', 'PoliticaGeneralInput', 'ExcepcionPoliticaInput']
+  /getAvisoPago/.test(srcIndice) && ['NivelPago', 'PoliticaGeneral', 'ExcepcionPolitica', 'EmpresaPolitica', 'PoliticaCobros', 'ExcepcionResultado', 'AvisoPago', 'PoliticaGeneralInput', 'ExcepcionPoliticaInput', 'SimulacionBloqueo']
     .every((t) => new RegExp(`\\b${t}\\b`).test(srcIndice)))
 
 // ---------------------------------------------------------------------------
@@ -531,8 +542,9 @@ igual('el tono de cada nivel (la escala de soporte): al día en verde, por vence
   NIVELES_PAGO.map(tonoNivel), ['success', 'info', 'warning', 'danger'])
 const empPol = (id: number) => pol?.empresas.find((e) => e.id === id)
 const excUno = empPol(1)?.excepcion ?? null
+const excConAviso = (avisar: boolean | null, motivo: string | null) => ({ avisar, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo })
 igual('resumenExcepcion: Ninguna sin excepción; con una, lo que cambia (no avisar, sí avisar); y una que solo trae una nota queda en lo general',
-  [resumenExcepcion(null), resumenExcepcion(excUno), resumenExcepcion({ avisar: true, motivo: null }), resumenExcepcion({ avisar: null, motivo: 'Solo una nota' })],
+  [resumenExcepcion(null), resumenExcepcion(excUno), resumenExcepcion(excConAviso(true, null)), resumenExcepcion(excConAviso(null, 'Solo una nota'))],
   ['Ninguna', 'No avisar', 'Sí avisar', 'Lo general'])
 igual('fechaCorta: el día y el mes sin el año ("15 dic"), también si la fecha trae hora, y un guion largo si no hay fecha',
   [fechaCortaPolitica('2026-12-15'), fechaCortaPolitica('2026-01-05'), fechaCortaPolitica('2026-12-15 09:30:00'), fechaCortaPolitica(null)], ['15 dic', '5 ene', '15 dic', '—'])
@@ -557,17 +569,18 @@ igual('los marcadores del texto: los cinco que sustituye el servidor, en este or
 chk('...cada uno con su explicación, y todos los marcadores del texto por defecto están en la lista',
   MARCADORES_AVISO.every((m) => m.significa.trim() !== '')
   && [...TEXTO_AVISO_POR_DEFECTO.matchAll(/\{[a-z_]+\}/g)].every((m) => MARCADORES_AVISO.some((x) => x.marcador === m[0])))
-igual('los topes de los formularios son los del servidor: de 1 a 30 días antes, 500 caracteres de texto y 150 de motivo',
-  [DIAS_ANTES_MIN, DIAS_ANTES_MAX, MAX_TEXTO_AVISO, MAX_MOTIVO_EXCEPCION], [1, 30, 500, 150])
+igual('los topes de los formularios son los del servidor: de 1 a 30 días antes, 500 caracteres de texto y 150 de motivo; y del bloqueo, de 0 a 60 días de gracia y 500 caracteres de texto',
+  [DIAS_ANTES_MIN, DIAS_ANTES_MAX, MAX_TEXTO_AVISO, MAX_MOTIVO_EXCEPCION, GRACIA_MIN, GRACIA_MAX, MAX_TEXTO_BLOQUEO], [1, 30, 500, 150, 0, 60, 500])
 
 // El borrador de los ajustes generales: qué se manda y cuándo se puede guardar.
 const general = pol?.general
 const generalConTexto = polGeneral.success ? polGeneral.data : null
 if (!general || !generalConTexto) throw new Error('faltan los fixtures de los ajustes (politica y politica-general)')
 const borrador0 = borradorDeGeneral(general)
-igual('borradorDeGeneral: lo que se ve en el formulario — activo, los días como texto y el texto propio (vacío si usa el por defecto)',
-  borrador0, { activo: true, dias: '3', texto: '' })
+igual('borradorDeGeneral: lo que se ve en el formulario — el aviso (activo, los días como texto, el texto propio) y el bloqueo (activo, los días de gracia como texto, el texto propio); el texto vacío si usa el por defecto',
+  borrador0, { activo: true, dias: '3', texto: '', bloqueoActivo: false, gracia: '5', textoBloqueo: '' })
 igual('...con texto propio, ese es el que se edita', borradorDeGeneral(generalConTexto).texto, 'Paga ya')
+igual('...y con un texto de bloqueo propio también', borradorDeGeneral({ ...general, bloqueo_texto: 'Paga para emitir' }).textoBloqueo, 'Paga para emitir')
 const estado0 = estadoDelBorrador(general, borrador0)
 igual('sin tocar nada no hay cambios y no se puede guardar: el botón Guardar queda apagado', [estado0.cambios, estado0.puedeGuardar], [{}, false])
 igual('cambiar solo los días manda solo los días; apagar el banner, solo aviso_activo',
@@ -580,7 +593,7 @@ igual('escribir un texto lo manda sin los espacios de los lados; borrar el propi
     estadoDelBorrador(general, { ...borrador0, texto: '   ' }).cambios,
   ],
   [{ aviso_texto: 'Paga ya' }, { aviso_texto: null }, {}])
-const variosCambios = estadoDelBorrador(general, { activo: false, dias: '7', texto: 'Hola' })
+const variosCambios = estadoDelBorrador(general, { ...borrador0, activo: false, dias: '7', texto: 'Hola' })
 igual('varios cambios van juntos en una sola llamada, y entonces sí se puede guardar',
   [variosCambios.cambios, variosCambios.puedeGuardar], [{ aviso_activo: false, aviso_dias_antes: 7, aviso_texto: 'Hola' }, true])
 igual('diasAntesDe: enteros de 1 a 30 (con espacios de los lados), y nada más', ['1', '30', ' 7 ', '07'].map(diasAntesDe), [1, 30, 7, 7])
@@ -591,19 +604,38 @@ chk('unos días fuera de rango apagan Guardar aunque haya otro cambio, y el erro
   !diasMalos.puedeGuardar && (diasMalos.errorDias ?? '').includes('entre 1 y 30') && estado0.errorDias === null, diasMalos)
 
 // La excepción de una empresa.
-igual('Quitar excepción manda todo en null (la API borra la fila)', EXCEPCION_VACIA, { avisar: null, motivo: null })
+igual('Quitar excepción manda las cinco claves en null (la API borra la fila; una clave ausente es un 422)', EXCEPCION_VACIA,
+  { avisar: null, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo: null })
 igual('las tres opciones de "Avisar", en el orden de la pantalla, con su valor y su etiqueta',
   OPCIONES_AVISAR.map((o) => [o.valor, o.avisar, o.etiqueta]), [['general', null, 'Lo general'], ['si', true, 'Sí avisar'], ['no', false, 'No avisar']])
 igual('valorDeAvisar y avisarDeValor son inversos, y un valor desconocido es lo general',
   [[null, true, false].map(valorDeAvisar), ['general', 'si', 'no', 'otro'].map(avisarDeValor)], [['general', 'si', 'no'], [null, true, false, null]])
-igual('excepcionDeBorrador: el motivo sin espacios de los lados, y en blanco es null',
-  [excepcionDeBorrador(false, '  Prefiere llamada '), excepcionDeBorrador(null, '   '), excepcionDeBorrador(true, '')],
-  [{ avisar: false, motivo: 'Prefiere llamada' }, { avisar: null, motivo: null }, { avisar: true, motivo: null }])
-igual('sinCambiosExcepcion: sin excepción y sin tocar nada, o con la que ya tiene (el motivo sin espacios), no hay cambio',
-  [sinCambiosExcepcion(null, null, ''), sinCambiosExcepcion(null, null, '  '), sinCambiosExcepcion(excUno, false, ' Prefiere llamada '), sinCambiosExcepcion({ avisar: null, motivo: null }, null, '')],
+const HOY = '2026-12-14'
+const borradorVacio = borradorDeExcepcion(null, HOY)
+igual('borradorDeExcepcion: sin excepción todo en lo general y en blanco; con la de la empresa 1, lo que tiene (los días y la prórroga como texto, vacío si no hay)',
+  [borradorVacio, borradorDeExcepcion(excUno, HOY)],
+  [{ avisar: null, bloquear: null, gracia: '', prorroga: '', motivo: '' }, { avisar: false, bloquear: null, gracia: '', prorroga: '', motivo: 'Prefiere llamada' }])
+igual('excepcionDeBorrador: las cinco claves siempre; el motivo sin espacios de los lados y en blanco es null; los días como número y en blanco es null; la prórroga en blanco es null',
+  [
+    excepcionDeBorrador({ ...borradorVacio, avisar: false, motivo: '  Prefiere llamada ' }),
+    excepcionDeBorrador({ ...borradorVacio, motivo: '   ' }),
+    excepcionDeBorrador({ avisar: true, bloquear: false, gracia: ' 10 ', prorroga: ' 2026-12-23 ', motivo: '' }),
+    excepcionDeBorrador({ ...borradorVacio, gracia: '0' }),
+  ],
+  [
+    { avisar: false, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo: 'Prefiere llamada' },
+    { avisar: null, bloquear: null, dias_gracia: null, prorroga_hasta: null, motivo: null },
+    { avisar: true, bloquear: false, dias_gracia: 10, prorroga_hasta: '2026-12-23', motivo: null },
+    { avisar: null, bloquear: null, dias_gracia: 0, prorroga_hasta: null, motivo: null },
+  ])
+const sinCambiosDe = (actual: Parameters<typeof estadoDeExcepcion>[0], b: Parameters<typeof estadoDeExcepcion>[1], hoy = HOY) => estadoDeExcepcion(actual, b, hoy).sinCambios
+igual('estadoDeExcepcion.sinCambios: sin excepción y sin tocar nada, o con la que ya tiene (el motivo sin espacios), no hay cambio',
+  [sinCambiosDe(null, borradorVacio), sinCambiosDe(null, { ...borradorVacio, motivo: '  ' }), sinCambiosDe(excUno, { ...borradorDeExcepcion(excUno, HOY), motivo: ' Prefiere llamada ' }),
+    sinCambiosDe(excConAviso(null, null), borradorVacio)],
   [true, true, true, true])
 igual('...y cualquier cambio se nota: elegir avisar, escribir un motivo, cambiar uno, o dejarlo todo en blanco (que borra la excepción)',
-  [sinCambiosExcepcion(null, false, ''), sinCambiosExcepcion(null, null, 'x'), sinCambiosExcepcion(excUno, true, 'Prefiere llamada'), sinCambiosExcepcion(excUno, false, 'Otro'), sinCambiosExcepcion(excUno, null, '')],
+  [sinCambiosDe(null, { ...borradorVacio, avisar: false }), sinCambiosDe(null, { ...borradorVacio, motivo: 'x' }), sinCambiosDe(excUno, { ...borradorDeExcepcion(excUno, HOY), avisar: true }),
+    sinCambiosDe(excUno, { ...borradorDeExcepcion(excUno, HOY), motivo: 'Otro' }), sinCambiosDe(excUno, borradorVacio)],
   [false, false, false, false, false])
 
 // El cableado: la clave de caché, qué pestaña se ve y los componentes (Node no los carga: se leen como texto, sin los comentarios).
@@ -643,10 +675,189 @@ chk('...apaga Guardar sin cambios (puedeGuardar), guarda solo los cambios de est
   /disabled=\{[^}]*puedeGuardar/.test(srcTab) && /guardar\.mutateAsync\(estado\.cambios\)/.test(srcTab) && /e instanceof ApiError \? e\.message/.test(srcTab))
 chk('...y guarda solo el id de la empresa que se edita: el modal recibe la fila de AHORA (con la excepción recién guardada), no una copia vieja',
   /useState<number \| null>/.test(srcTab) && /empresas\.find\(\(e\) => e\.id === /.test(srcTab))
-chk('el modal de la excepción: recibe { empresa, onCerrar }, ofrece Quitar excepción solo si ya hay una (y manda todo en null), apaga Guardar sin cambios y muestra el error de la API',
-  /export function ExcepcionPoliticaModal\(\{ empresa, onCerrar \}/.test(srcModalExcepcion) && /empresa\.excepcion !== null[\s\S]{0,300}Quitar excepción/.test(srcModalExcepcion)
-  && /enviar\(EXCEPCION_VACIA/.test(srcModalExcepcion) && /enviar\(excepcionDeBorrador\(avisar, motivo\)/.test(srcModalExcepcion)
-  && /disabled=\{[^}]*sinCambios/.test(srcModalExcepcion) && /e instanceof ApiError \? e\.message/.test(srcModalExcepcion))
+chk('el modal de la excepción: recibe { empresa, hoy, onCerrar }, arranca su borrador de la excepción guardada (lo que no edita viaja igual), ofrece Quitar excepción solo si ya hay una (y manda las cinco claves en null), apaga Guardar con estado.puedeGuardar y muestra el error de la API',
+  /export function ExcepcionPoliticaModal\(\{ empresa, hoy, onCerrar \}/.test(srcModalExcepcion)
+  && /useState\(\(\) => borradorDeExcepcion\(empresa\.excepcion, hoy\)\)/.test(srcModalExcepcion)
+  && /empresa\.excepcion !== null[\s\S]{0,300}Quitar excepción/.test(srcModalExcepcion)
+  && /enviar\(EXCEPCION_VACIA/.test(srcModalExcepcion) && /enviar\(estado\.excepcion/.test(srcModalExcepcion)
+  && /disabled=\{[^}]*puedeGuardar/.test(srcModalExcepcion) && /e instanceof ApiError \? e\.message/.test(srcModalExcepcion))
+chk('...y la pestaña le pasa la fecha de hoy del servidor (la de RD, no la del navegador) al modal y al resumen de cada excepción: hoy={data.hoy}',
+  /<ExcepcionPoliticaModal key=\{empresa\.id\} empresa=\{empresa\} hoy=\{data\.hoy\}/.test(srcTab) && /resumenExcepcion\(e\.excepcion, data\.hoy\)/.test(srcTab))
+
+// ---------------------------------------------------------------------------
+console.log('\n15. Bloqueo de la emisión: los campos nuevos del contrato, la simulación, el aviso bloqueado y las ayudas de la confirmación')
+const simResp = politicaCobrosSchema.safeParse(fixture('politica-simulacion').data)
+chk('la simulación (GET politica?bloqueo_activo=1&dias_gracia=5) pasa por politicaCobrosSchema: la fecha de RD del servidor y las mismas 3 empresas',
+  simResp.success && simResp.data.hoy === '2026-12-21' && simResp.data.empresas.length === 3, !simResp.success && simResp.error.issues[0])
+const sim = simResp.success ? simResp.data : null
+if (!sim) throw new Error('falta el fixture de la simulación (politica-simulacion)')
+igual('...lo general sigue siendo lo GUARDADO (el bloqueo apagado, 5 días de gracia): la simulación solo cambia el estado de cada empresa',
+  [sim.general.bloqueo_activo, sim.general.bloqueo_dias_gracia], [false, 5])
+igual('...cada empresa, en el orden del servidor: [id, ambiente, nivel, días de atraso, bloquearía desde, bloqueo desde, bloqueada]',
+  sim.empresas.map((e) => [e.id, e.ambiente, e.nivel, e.dias_atraso, e.bloquearia_desde, e.bloqueo_desde, e.bloqueada]),
+  [[2, 'testecf', 'vencido', 31, '2026-11-26', null, false], [3, 'ecf', 'bloqueada', 11, '2026-12-16', '2026-12-16', true], [1, 'ecf', 'bloqueada', 6, '2026-12-21', '2026-12-21', true]])
+igual('...y lo que se les aplica (efectivo): con la simulación todas bloquean, con 5 días de gracia y sin prórroga; la 1 sigue sin aviso por su excepción',
+  sim.empresas.map((e) => [e.id, e.efectivo]),
+  [
+    [2, { aplica_aviso: true, dias_antes: 3, bloquea: true, gracia: 5, prorroga_hasta: null }],
+    [3, { aplica_aviso: true, dias_antes: 3, bloquea: true, gracia: 5, prorroga_hasta: null }],
+    [1, { aplica_aviso: false, dias_antes: 3, bloquea: true, gracia: 5, prorroga_hasta: null }],
+  ])
+chk('...la empresa en pruebas (testecf) nunca queda bloqueada aunque lleve 31 días de atraso: trae solo la fecha en que bloquearía',
+  sim.empresas[0].bloqueada === false && sim.empresas[0].nivel === 'vencido' && sim.empresas[0].bloqueo_desde === null && sim.empresas[0].bloquearia_desde === '2026-11-26')
+igual('los ajustes reales (con el bloqueo apagado) traen a cada empresa con lo que bloquearía y si bloquea: [id, bloquearía desde, bloqueo desde, bloqueada, bloquea]',
+  pol?.empresas.map((e) => [e.id, e.bloquearia_desde, e.bloqueo_desde, e.bloqueada, e.efectivo.bloquea]),
+  [[2, null, null, false, false], [3, '2026-12-16', null, false, false], [1, '2026-12-21', null, false, false]])
+const avBloq = avisoPagoSchema.safeParse(fixture('aviso-pago-bloqueada').data)
+chk('el aviso de una empresa bloqueada (aviso-pago-bloqueada) pasa por avisoPagoSchema', avBloq.success, !avBloq.success && avBloq.error.issues[0])
+igual('...[mostrar, nivel, vence, días para vencer, días de atraso, bloqueada, desde cuándo no emite]',
+  avBloq.success ? [avBloq.data.mostrar, avBloq.data.nivel, avBloq.data.vence, avBloq.data.dias_para_vencer, avBloq.data.dias_atraso, avBloq.data.bloqueada, avBloq.data.bloqueo_desde] : null,
+  [true, 'bloqueada', '2026-12-10', null, 4, true, '2026-12-11'])
+chk('...y su mensaje es el texto de bloqueo ya con la fecha sustituida: dice que la emisión está suspendida y cuándo venció',
+  avBloq.success && (avBloq.data.mensaje ?? '').startsWith('La emisión de comprobantes electrónicos está suspendida') && (avBloq.data.mensaje ?? '').includes('venció el 10 de diciembre'))
+
+const polSim = fixture('politica-simulacion').data as { general: Record<string, unknown>; empresas: Record<string, unknown>[] }
+chk('a lo general le hace falta cada campo del bloqueo (si está activo, los días de gracia, el texto propio y el que se usa) y a cada empresa lo que bloquearía, desde cuándo, si está bloqueada y lo que se le aplica: sin ellos no pasa',
+  ['bloqueo_activo', 'bloqueo_dias_gracia', 'bloqueo_texto', 'texto_bloqueo_efectivo'].every((k) => !politicaGeneralSchema.safeParse(sinCampo(polSim.general, k)).success)
+  && ['bloquearia_desde', 'bloqueo_desde', 'bloqueada', 'efectivo'].every((k) => !empresaPoliticaSchema.safeParse(sinCampo(polSim.empresas[0], k)).success))
+chk('...y el efectivo necesita sus cinco campos (si aplica el aviso, los días antes, si bloquea, la gracia y la prórroga)',
+  ['aplica_aviso', 'dias_antes', 'bloquea', 'gracia', 'prorroga_hasta'].every((k) =>
+    !empresaPoliticaSchema.safeParse({ ...polSim.empresas[0], efectivo: sinCampo(polSim.empresas[0].efectivo as Record<string, unknown>, k) }).success))
+chk('...y los tipos cuentan: el bloqueo activo es sí/no (no un número), los días de gracia son un número (no un texto) y "bloqueada" es sí/no',
+  !politicaGeneralSchema.safeParse({ ...polSim.general, bloqueo_activo: 0 }).success && !politicaGeneralSchema.safeParse({ ...polSim.general, bloqueo_dias_gracia: '5' }).success
+  && !empresaPoliticaSchema.safeParse({ ...polSim.empresas[0], bloqueada: 'si' }).success)
+chk('la excepción acepta lo que el servidor guarda: bloquear sí, no o lo general; los días de gracia (también el 0) o lo general; una prórroga con fecha o ninguna',
+  [true, false, null].every((b) => excepcionPoliticaSchema.safeParse({ ...excepcionTodoNull, bloquear: b, dias_gracia: 0, prorroga_hasta: '2026-12-23' }).success)
+  && excepcionPoliticaSchema.safeParse({ avisar: true, bloquear: true, dias_gracia: 10, prorroga_hasta: null, motivo: 'Ensayo' }).success)
+chk('...y no acepta un "bloquear" que no sea sí/no/nulo, unos días de gracia en texto ni una prórroga que no sea texto',
+  !excepcionPoliticaSchema.safeParse({ ...excepcionTodoNull, bloquear: 'si' }).success && !excepcionPoliticaSchema.safeParse({ ...excepcionTodoNull, dias_gracia: '5' }).success
+  && !excepcionPoliticaSchema.safeParse({ ...excepcionTodoNull, prorroga_hasta: 20261223 }).success)
+
+// La ruta y el servicio de la simulación.
+igual('la ruta de los ajustes lleva la simulación en la consulta: el bloqueo encendido con 5 días de gracia',
+  rt.politica({ bloqueo_activo: 1, dias_gracia: 5 }), '/api/cobros-tenants/politica?bloqueo_activo=1&dias_gracia=5')
+igual('...el 0 SÍ viaja (simular el bloqueo apagado o con cero días de gracia vale); sin argumentos, o con uno vacío, no hay consulta',
+  [rt.politica({ bloqueo_activo: 0 }), rt.politica({ dias_gracia: 0 }), rt.politica({}), rt.politica()],
+  ['/api/cobros-tenants/politica?bloqueo_activo=0', '/api/cobros-tenants/politica?dias_gracia=0', '/api/cobros-tenants/politica', '/api/cobros-tenants/politica'])
+igual('consultaDeSimulacion: el bloqueo es 1 o 0 (el servidor lee la consulta como texto), los días de gracia pasan tal cual, y sin simulación no hay nada',
+  [
+    consultaDeSimulacion({ bloqueo_activo: true, dias_gracia: 5 }), consultaDeSimulacion({ bloqueo_activo: false }), consultaDeSimulacion({ dias_gracia: 0 }),
+    consultaDeSimulacion({}), consultaDeSimulacion(undefined),
+  ],
+  [{ bloqueo_activo: 1, dias_gracia: 5 }, { bloqueo_activo: 0 }, { dias_gracia: 0 }, {}, {}])
+chk('...y el servicio la usa con el verbo GET de siempre; el tipo de lo que se manda al guardar suma el bloqueo (activo, días de gracia, texto) y la excepción trae sus cinco claves',
+  /interface PoliticaGeneralInput[\s\S]*?bloqueo_activo\?: boolean[\s\S]*?bloqueo_dias_gracia\?: number[\s\S]*?bloqueo_texto\?: string \| null[\s\S]*?\n\}/.test(srcCobros)
+  && /interface ExcepcionPoliticaInput[\s\S]*?avisar: boolean \| null[\s\S]*?bloquear: boolean \| null[\s\S]*?dias_gracia: number \| null[\s\S]*?prorroga_hasta: string \| null[\s\S]*?motivo: string \| null/.test(srcCobros))
+const cuerpoSimular = /export function useSimularBloqueo\(\) \{([\s\S]*?)\n\}/.exec(srcHooks)?.[1] ?? ''
+chk('useSimularBloqueo pide los ajustes con la simulación (api.getPolitica(simulacion)) y es una LECTURA: usa useMutation y no invalida nada',
+  cuerpoSimular.includes('useMutation(') && cuerpoSimular.includes('api.getPolitica(simulacion)') && !cuerpoSimular.includes('invalidateQueries') && !cuerpoSimular.includes('useMutacion'), cuerpoSimular)
+
+// Las ayudas puras de la confirmación y de la tabla.
+igual('empresasQueSeBloquean: solo las que quedan bloqueadas ahora, en el orden del servidor (en la simulación, la 3 y la 1; en los ajustes reales con el bloqueo apagado, ninguna)',
+  [empresasQueSeBloquean(sim.empresas).map((e) => e.id), empresasQueSeBloquean(pol?.empresas ?? []).map((e) => e.id)], [[3, 1], []])
+igual('textoSeBloquearia: "No aplica" si no es producción (testecf, certecf), un guion largo si no hay fecha, y si no, el día y el mes ("21 dic"); con la fecha de hoy el año sale si es de otro año',
+  [
+    textoSeBloquearia({ ambiente: 'testecf', bloquearia_desde: '2026-11-26' }), textoSeBloquearia({ ambiente: 'certecf', bloquearia_desde: null }),
+    textoSeBloquearia({ ambiente: 'ecf', bloquearia_desde: null }), textoSeBloquearia({ ambiente: 'ecf', bloquearia_desde: '2026-12-21' }),
+    textoSeBloquearia({ ambiente: 'ecf', bloquearia_desde: '2027-01-21' }, '2026-12-14'), textoSeBloquearia({ ambiente: 'ecf', bloquearia_desde: '2026-12-21' }, '2026-12-14'),
+  ],
+  ['No aplica', 'No aplica', '—', '21 dic', '21 ene 2027', '21 dic'])
+const guardado = { bloqueo_activo: false, bloqueo_dias_gracia: 5 }
+igual('requiereConfirmarBloqueo: sí al encender el bloqueo, y sí al bajar los días de gracia con el bloqueo ya encendido; no al subirlos, ni al dejarlo como está, ni al apagarlo',
+  [
+    requiereConfirmarBloqueo(guardado, { bloqueo_activo: true, bloqueo_dias_gracia: 5 }),
+    requiereConfirmarBloqueo({ bloqueo_activo: true, bloqueo_dias_gracia: 5 }, { bloqueo_activo: true, bloqueo_dias_gracia: 3 }),
+    requiereConfirmarBloqueo({ bloqueo_activo: true, bloqueo_dias_gracia: 5 }, { bloqueo_activo: true, bloqueo_dias_gracia: 7 }),
+    requiereConfirmarBloqueo({ bloqueo_activo: true, bloqueo_dias_gracia: 5 }, { bloqueo_activo: true, bloqueo_dias_gracia: 5 }),
+    requiereConfirmarBloqueo(guardado, { bloqueo_activo: false, bloqueo_dias_gracia: 5 }),
+    requiereConfirmarBloqueo(guardado, { bloqueo_activo: false, bloqueo_dias_gracia: 1 }),
+    requiereConfirmarBloqueo({ bloqueo_activo: true, bloqueo_dias_gracia: 5 }, { bloqueo_activo: false, bloqueo_dias_gracia: 5 }),
+  ],
+  [true, true, false, false, false, false, false])
+igual('textoConfirmarBloqueo: sin nombres "Nadie quedaría bloqueado hoy"; con uno, dos o tres los nombra con "y" antes del último',
+  [textoConfirmarBloqueo([]), textoConfirmarBloqueo(['Ventura']), textoConfirmarBloqueo(['Ventura', 'Dicamag']), textoConfirmarBloqueo(['Ventura', 'Dicamag', 'Q & F Variedades'])],
+  [
+    'Nadie quedaría bloqueado hoy. ¿Activar el bloqueo de la emisión?',
+    'Con esto quedarían sin poder emitir ahora mismo: Ventura. ¿Activar el bloqueo de la emisión?',
+    'Con esto quedarían sin poder emitir ahora mismo: Ventura y Dicamag. ¿Activar el bloqueo de la emisión?',
+    'Con esto quedarían sin poder emitir ahora mismo: Ventura, Dicamag y Q & F Variedades. ¿Activar el bloqueo de la emisión?',
+  ])
+igual('prorrogaInicial: la prórroga vigente se conserva (la de hoy también); una vencida o ninguna es null, porque el servidor rechaza una prórroga anterior a hoy al guardar',
+  [
+    prorrogaInicial({ ...excepcionTodoNull, prorroga_hasta: '2026-12-23' }, '2026-12-14'), prorrogaInicial({ ...excepcionTodoNull, prorroga_hasta: '2026-12-14' }, '2026-12-14'),
+    prorrogaInicial({ ...excepcionTodoNull, prorroga_hasta: '2026-12-13' }, '2026-12-14'), prorrogaInicial(excepcionTodoNull, '2026-12-14'), prorrogaInicial(null, '2026-12-14'),
+  ],
+  ['2026-12-23', '2026-12-14', null, null, null])
+igual('etiquetaBloquear: lo general, siempre y nunca; las opciones del formulario van en ese orden y valorDeBloquear y bloquearDeValor son inversos (un valor desconocido es lo general)',
+  [[null, true, false].map(etiquetaBloquear), OPCIONES_BLOQUEAR.map((o) => [o.valor, o.bloquear, o.etiqueta]), [null, true, false].map(valorDeBloquear), ['general', 'siempre', 'nunca', 'otro'].map(bloquearDeValor)],
+  [['Lo general', 'Siempre', 'Nunca'], [['general', null, 'Lo general'], ['siempre', true, 'Siempre'], ['nunca', false, 'Nunca']], ['general', 'siempre', 'nunca'], [null, true, false, null]])
+igual('resumenExcepcion junta con " · " lo que la excepción cambia: avisar, bloquear (siempre o nunca), días de gracia (con el 0 y el singular) y la prórroga con su fecha',
+  [
+    resumenExcepcion({ avisar: false, bloquear: true, dias_gracia: 0, prorroga_hasta: '2026-12-23', motivo: 'x' }),
+    resumenExcepcion({ ...excepcionTodoNull, bloquear: false }), resumenExcepcion({ ...excepcionTodoNull, dias_gracia: 1 }), resumenExcepcion({ ...excepcionTodoNull, dias_gracia: 10 }),
+    resumenExcepcion({ ...excepcionTodoNull, prorroga_hasta: '2026-12-23' }), resumenExcepcion({ ...excepcionTodoNull, prorroga_hasta: '2027-01-05' }, '2026-12-14'), resumenExcepcion(excepcionTodoNull),
+  ],
+  ['No avisar · Siempre bloquear · 0 días de gracia · Prórroga hasta 23 dic', 'Nunca bloquear', '1 día de gracia', '10 días de gracia', 'Prórroga hasta 23 dic', 'Prórroga hasta 5 ene 2027', 'Lo general'])
+igual('graciaDe: enteros de 0 a 60 (con espacios de los lados), y nada más', ['0', '60', ' 7 ', '05'].map(graciaDe), [0, 60, 7, 5])
+igual('...rechaza 61, vacío, decimales, texto, negativos, notación científica y tres cifras', ['61', '', '3.5', 'abc', '-1', '1e1', '100'].map(graciaDe), [null, null, null, null, null, null, null])
+igual('el texto por defecto del bloqueo que la pantalla muestra de ayuda es el que usa el servidor (el de politica.json, que no trae texto propio)',
+  TEXTO_BLOQUEO_POR_DEFECTO, pol?.general.texto_bloqueo_efectivo)
+chk('...y todos sus marcadores están en la lista que se explica (MARCADORES_AVISO)', [...TEXTO_BLOQUEO_POR_DEFECTO.matchAll(/\{[a-z_]+\}/g)].every((m) => MARCADORES_AVISO.some((x) => x.marcador === m[0])))
+igual('los textos de error son los del servidor (CobroPolitica::MSG_BLOQUEO_GRACIA y MSG_PRORROGA), para decirlos antes de enviar',
+  [MSG_GRACIA, MSG_PRORROGA], ['Los días de gracia tienen que ser un número entero entre 0 y 60.', 'La prórroga tiene que ser una fecha válida (año-mes-día) de hoy en adelante.'])
+
+// El borrador del bloqueo general: qué se manda y cuándo se puede guardar.
+const bloqueoEncendido = estadoDelBorrador(general, { ...borrador0, bloqueoActivo: true })
+igual('encender el bloqueo manda solo bloqueo_activo; cambiar los días de gracia, solo bloqueo_dias_gracia; escribir un texto de bloqueo lo manda sin los espacios de los lados',
+  [bloqueoEncendido.cambios, estadoDelBorrador(general, { ...borrador0, gracia: '10' }).cambios, estadoDelBorrador(general, { ...borrador0, textoBloqueo: '  Paga para emitir ' }).cambios],
+  [{ bloqueo_activo: true }, { bloqueo_dias_gracia: 10 }, { bloqueo_texto: 'Paga para emitir' }])
+igual('...el 0 es una gracia válida (no se confunde con "sin dato"); un texto de bloqueo en blanco cuando ya usa el por defecto no es un cambio, y borrar el propio vuelve al por defecto (null)',
+  [
+    estadoDelBorrador(general, { ...borrador0, gracia: '0' }).cambios, estadoDelBorrador(general, { ...borrador0, textoBloqueo: '   ' }).cambios,
+    estadoDelBorrador({ ...general, bloqueo_texto: 'Paga para emitir' }, { ...borrador0, textoBloqueo: '' }).cambios,
+  ],
+  [{ bloqueo_dias_gracia: 0 }, {}, { bloqueo_texto: null }])
+igual('borradorDeGeneral con el bloqueo encendido y 0 días de gracia: lo que está guardado, y el 0 también como texto',
+  borradorDeGeneral({ ...general, bloqueo_activo: true, bloqueo_dias_gracia: 0 }), { ...borrador0, bloqueoActivo: true, gracia: '0' })
+const graciaMala = estadoDelBorrador(general, { ...borrador0, gracia: '61', bloqueoActivo: true })
+chk('unos días de gracia fuera de rango apagan Guardar aunque haya otro cambio, y el error dice el rango; con unos buenos no hay error',
+  !graciaMala.puedeGuardar && graciaMala.errorGracia === MSG_GRACIA && estado0.errorGracia === null && bloqueoEncendido.puedeGuardar, graciaMala)
+igual('el aviso y el bloqueo se guardan juntos, en el orden del servidor, en una sola llamada',
+  estadoDelBorrador(general, { activo: false, dias: '7', texto: 'Hola', bloqueoActivo: true, gracia: '3', textoBloqueo: 'Paga' }).cambios,
+  { aviso_activo: false, aviso_dias_antes: 7, aviso_texto: 'Hola', bloqueo_activo: true, bloqueo_dias_gracia: 3, bloqueo_texto: 'Paga' })
+
+// El borrador de la excepción: los días de gracia y la prórroga.
+const excHoy = (b: Partial<Parameters<typeof estadoDeExcepcion>[1]>) => estadoDeExcepcion(null, { ...borradorVacio, ...b }, HOY)
+const conPropia = { avisar: null, bloquear: true, dias_gracia: 0, prorroga_hasta: '2026-12-23', motivo: 'Ensayo del bloqueo' }
+igual('borradorDeExcepcion con una excepción propia: lo que tiene, y una prórroga ya vencida no se reenvía (arranca en blanco)',
+  [borradorDeExcepcion(conPropia, HOY), borradorDeExcepcion({ ...conPropia, prorroga_hasta: '2026-12-13' }, HOY).prorroga],
+  [{ avisar: null, bloquear: true, gracia: '0', prorroga: '2026-12-23', motivo: 'Ensayo del bloqueo' }, ''])
+igual('estadoDeExcepcion manda las cinco claves: bloquear siempre con 0 días de gracia y prórroga hasta el 23',
+  excHoy({ bloquear: true, gracia: '0', prorroga: '2026-12-23', motivo: 'Ensayo del bloqueo' }).excepcion,
+  { avisar: null, bloquear: true, dias_gracia: 0, prorroga_hasta: '2026-12-23', motivo: 'Ensayo del bloqueo' })
+igual('...unos días de gracia que no valen (61, texto, decimales, negativo) apagan Guardar aunque haya otro cambio (el motivo) y dicen el rango; en blanco es lo general y el 0 y el 60 valen',
+  [
+    ['61', 'abc', '2.5', '-1'].map((g) => [excHoy({ gracia: g, motivo: 'Ensayo' }).errorGracia, excHoy({ gracia: g, motivo: 'Ensayo' }).puedeGuardar]),
+    ['', '0', '60'].map((g) => excHoy({ gracia: g }).errorGracia),
+  ],
+  [[[MSG_GRACIA, false], [MSG_GRACIA, false], [MSG_GRACIA, false], [MSG_GRACIA, false]], [null, null, null]])
+// Las malas: todas menos la primera son "de hoy en adelante" si se comparan como texto, así que lo que las rechaza es que no sean una fecha real (el 30 de febrero, el
+// día 32, un 29 de febrero sin año bisiesto) y no solo que sean anteriores a hoy; la de la hora es lo que el servidor tampoco acepta.
+const prorrogasMalas = ['2026-12-13', '23/12/2026', '2027-02-30', '2027-02-29', '2026-12-32', '2026-12-23T10:00', 'pronto']
+igual('...una prórroga anterior a hoy, que no es una fecha, que no existe (30 de febrero, 29 en un año que no es bisiesto, día 32) o que trae hora apaga Guardar y dice qué se espera; hoy, los días que vienen y el 29 de un año bisiesto valen; en blanco es ninguna',
+  [
+    prorrogasMalas.map((p) => [excHoy({ prorroga: p }).errorProrroga, excHoy({ prorroga: p }).puedeGuardar]),
+    ['2026-12-14', '2026-12-23', '2028-02-29', ''].map((p) => excHoy({ prorroga: p }).errorProrroga),
+  ],
+  [prorrogasMalas.map(() => [MSG_PRORROGA, false]), [null, null, null, null]])
+igual('...Guardar se enciende al cambiar algo que vale y se apaga al volver a lo guardado; con una prórroga vencida guardada, no tocarla no es un cambio (y al guardar otra cosa ya no viaja)',
+  [
+    excHoy({ bloquear: true }).puedeGuardar, estadoDeExcepcion(conPropia, borradorDeExcepcion(conPropia, HOY), HOY).puedeGuardar,
+    estadoDeExcepcion(conPropia, { ...borradorDeExcepcion(conPropia, HOY), gracia: '' }, HOY).puedeGuardar,
+    estadoDeExcepcion({ ...conPropia, prorroga_hasta: '2026-12-13' }, borradorDeExcepcion({ ...conPropia, prorroga_hasta: '2026-12-13' }, HOY), HOY).sinCambios,
+    estadoDeExcepcion({ ...conPropia, prorroga_hasta: '2026-12-13' }, { ...borradorDeExcepcion({ ...conPropia, prorroga_hasta: '2026-12-13' }, HOY), motivo: 'Otro' }, HOY).excepcion.prorroga_hasta,
+  ],
+  [true, false, true, true, null])
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)
