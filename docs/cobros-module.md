@@ -16,12 +16,12 @@ la *plataforma* le cobra a las empresas que usan Fiscalpoint. Ver "Cobros de ten
 |---|---|---|
 | Tipos y esquemas | `src/api/schemas/cobros.ts` | Esquemas **Zod** de las respuestas (los tipos se infieren de ellos), reglas de los formularios (monto, fecha, saldo, hora) y el dinero en centavos |
 | Servicio | `src/api/cobros.ts`, `src/api/rutas-cobros.ts`, `src/api/qs.ts` | `crearApiCobros(base)` devuelve una función por endpoint; hay dos instancias, `apiCobros` (`/api/cobros`) y `apiCobrosTenants` (`/api/cobros-tenants`), y las funciones sueltas de siempre (`listCobros`…) son las del ámbito de empresa. Cada respuesta se valida con su esquema (si no encaja, un `ApiError` claro). Las rutas salen de `rutas-cobros.ts` (sin dependencias: se prueba con Node) |
-| Datos | `src/features/cobros/hooks.ts`, `claves.ts` | **TanStack Query**: consultas con caché y mutaciones. Leen el servicio y las claves del **ámbito** de la pantalla (`useAmbitoCobros`): las claves cuelgan de una raíz por ámbito (`['cobros']` o `['cobros-tenants']`) y toda mutación invalida la raíz de **su** ámbito **al terminar, salga bien o mal** (`onSettled`). También `useRelojServidor` y `useBuscarTenants` |
+| Datos | `src/features/cobros/hooks.ts`, `claves.ts` | **TanStack Query**: consultas con caché y mutaciones. Leen el servicio y las claves del **ámbito** de la pantalla (`useAmbitoCobros`): las claves cuelgan de una raíz por ámbito (`['cobros']` o `['cobros-tenants']`) y toda mutación invalida la raíz de **su** ámbito **al terminar, salga bien o mal** (`onSettled`). También `useRelojServidor`, `useBuscarTenants` y los de la pestaña Avisos (`usePoliticaCobros`, `useGuardarPolitica`, `useGuardarExcepcionPolitica`) |
 | Interfaz | `src/features/cobros/store.ts` | **Zustand, solo estado de interfaz**: pestaña, filtros, página, panel del cliente abierto (y con qué pestaña), ventana de los recordatorios y modal abierto. **Un store por ámbito** (`cobrosUiEmpresa` y `cobrosUiTenants`, de `crearCobrosUi()`); `useCobrosUi(selector)` lee el del ámbito en que se pinta. Los modales guardan ids, nunca copias de un cobro. Los dos se reinician al cambiar de sesión (los ids son de una empresa) |
 | Ámbito | `src/features/cobros/ambito.ts`, `ambitos.ts` | El contexto (`AmbitoCobrosContext`, `useAmbitoCobros`) y los dos ámbitos armados (`AMBITO_EMPRESA`, `AMBITO_TENANTS`): servicio, claves, store de interfaz y los pocos textos que cambian (`TextosAmbito`) |
-| Pantalla | `src/features/cobros/CobrosView.tsx` | `CobrosView` (empresa) y `CobrosTenantsView` (plataforma) ponen su ámbito en el contexto y pintan el mismo cuerpo: dashboard, pestañas (Cobros / Recordatorios), panel y modales; al salir de la vista cierra el modal y el panel |
-| Componentes | `src/features/cobros/components/` | `DashboardCobros`, `ListadoCobros` (`FiltrosCobros` + `TablaCobros`), `ClientePanel` (`HistorialCobros`, `ConfigClienteForm`), `RecordatoriosSection`, `CobroFormModal`, `PagoFormModal`, `MotivoModals` (cancelar y anular pago), `RecordatorioFormModal`, `ElegirClienteModal`, `DirectorioTenants` (la pestaña Clientes de la plataforma), `QuitarClienteModal` ("No es cliente"), `SelectorCliente` y `TenantCombobox` (el buscador del ámbito), `EstadoCobroBadge`, `ModalesCobros` |
-| Utilidades | `format.ts`, `directorio.ts`, `clave.ts`, `reloj.ts` | Textos, tonos y la regla del vencimiento (sin React); los filtros y contadores del directorio de tenants; clave de idempotencia (UUID); la hora de RD a partir de la que manda el servidor |
+| Pantalla | `src/features/cobros/CobrosView.tsx` | `CobrosView` (empresa) y `CobrosTenantsView` (plataforma) ponen su ámbito en el contexto y pintan el mismo cuerpo: dashboard, pestañas (Cobros / Recordatorios; la plataforma suma Clientes y Avisos), panel y modales; al salir de la vista cierra el modal y el panel |
+| Componentes | `src/features/cobros/components/` | `DashboardCobros`, `ListadoCobros` (`FiltrosCobros` + `TablaCobros`), `ClientePanel` (`HistorialCobros`, `ConfigClienteForm`), `RecordatoriosSection`, `CobroFormModal`, `PagoFormModal`, `MotivoModals` (cancelar y anular pago), `RecordatorioFormModal`, `ElegirClienteModal`, `DirectorioTenants` (la pestaña Clientes de la plataforma), `QuitarClienteModal` ("No es cliente"), `AvisosBloqueoTab` (la pestaña Avisos de la plataforma) con `ExcepcionPoliticaModal`, `SelectorCliente` y `TenantCombobox` (el buscador del ámbito), `EstadoCobroBadge`, `ModalesCobros` |
+| Utilidades | `format.ts`, `directorio.ts`, `formatPolitica.ts`, `clave.ts`, `reloj.ts` | Textos, tonos y la regla del vencimiento (sin React); los filtros y contadores del directorio de tenants; las etiquetas, el borrador de los ajustes y la excepción de la pestaña Avisos; clave de idempotencia (UUID); la hora de RD a partir de la que manda el servidor |
 | Estilos | `src/styles/cobros.css` | Lo que `styles.css` no trae (barras de antigüedad, listas, método de pago, avisos, capa de los modales sobre el panel) |
 
 Los **clientes** se reutilizan: en una empresa, `ClientCombobox` (el buscador de siempre, a través de `SelectorCliente`) elige el
@@ -124,11 +124,39 @@ Segunda pantalla con el **mismo cuerpo** que Cobros, para lo que **la plataforma
   web; sin ellas la pantalla muestra el error de la API (y con la API vieja el directorio falla: `excluido` y `motivo_exclusion` son parte
   obligatoria del contrato de cada tenant).
 
+## Aviso de vencimiento (el banner y la pestaña Avisos)
+
+La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por vencer o vencida con un **banner dentro de la app**
+(`api-gratex/docs/modules/cobros.md`, "Aviso de vencimiento"). No se envía correo ni WhatsApp. Dos piezas del lado web:
+
+- **El banner de la empresa** (`src/features/avisoPago/`, montado en `App.tsx` entre la barra superior y el contenido; lo ve cualquier empresa, no
+  solo soporte). `useAvisoPago` consulta `GET /api/aviso-pago` (`src/api/avisoPago.ts`, validado con `avisoPagoSchema`) al entrar, cada 5 minutos y al
+  volver a la ventana, sin reintentos. Si una consulta de fondo falla se conserva el último aviso bueno; sin dato (cargando, un error en la primera
+  consulta, una respuesta que no encaja) no se pinta nada. `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca
+  como HTML). El aviso previo (por vencer) se puede cerrar y se recuerda en `sessionStorage` por aviso (nivel y vencimiento) y por sesión (una huella del
+  token, nunca el token); uno vencido se queda hasta que se pague. El texto va en `--text` y el tono se ve en el fondo, el borde y el icono
+  (`aviso-pago.css`: `--warning` sobre su fondo suave no llega a 4.5:1 en el tema claro). `scripts/test-aviso-pago.ts` lo prueba sin navegador: las
+  reglas, el contrato con los avisos reales, el texto sin HTML, el cableado y el contraste de cada tono en los dos temas.
+- **La pestaña Avisos** de Cobros de tenants (`AvisosBloqueoTab`, solo la plataforma, después de Recordatorios; `pestanaVisible` en `store.ts` la
+  descarta, como a Clientes, en una pantalla sin directorio). Arriba, los **ajustes generales**: el interruptor «Mostrar el banner», «Días antes del
+  vencimiento» (1 a 30), el texto (hasta 500 caracteres; vacío usa el por defecto, que se muestra de ayuda junto a la lista de marcadores `{cuando}`,
+  `{vence}`, `{bloqueo}`, `{bloqueo_desde}` y `{gracia}`) y **Guardar**, apagado mientras no haya cambios o los días no valgan. Solo se manda lo que
+  cambió (`PUT /api/cobros-tenants/politica`) y un error de la API (422) se muestra con su texto. Abajo, la tabla **Empresas (hoy …)** con cada
+  empresa tipo app: ambiente, vencimiento, nivel de pago (Al día / Por vencer / Vencido / Bloqueada, con el tono que ve la empresa en su banner) y su
+  **excepción**. **Excepción…** abre `ExcepcionPoliticaModal` (Avisar: lo general / sí / no, y un motivo opcional; **Quitar excepción** manda todo en
+  `null`: `PUT /api/cobros-tenants/clientes/{id}/politica`). La pestaña guarda solo el id de la empresa que se edita: el modal recibe su fila de ahora.
+  Las etiquetas, el borrador del formulario y la excepción son funciones puras de `formatPolitica.ts`. El texto por defecto y los topes se copian del
+  servidor; `scripts/test-cobros-tenants.ts` (sección 14) compara ese texto con la respuesta real (`politica.json`) para que no se separen.
+- **Orden de despliegue**: la migración master 027 (`cobro_politica`) y la API van antes que la web. Con la web nueva y la API sin la migración el banner
+  no sale (la API responde «no mostrar») y los ajustes de soporte fallan con el error de la API.
+- **Solo la edición completa**: la edición Express es otro front (otra rama) y no monta este banner.
+
 ## Pruebas
 
 ```bash
 node scripts/test-cobros.ts          # contrato, formularios, formato, reloj, store y navegación (sin navegador)
-node scripts/test-cobros-tenants.ts  # el ámbito de tenants: contrato (con el directorio y "No es cliente"), rutas, claves, un store por ámbito, navegación solo para soporte y filtros del directorio
+node scripts/test-cobros-tenants.ts  # el ámbito de tenants: contrato (con el directorio y "No es cliente"), rutas, claves, un store por ámbito, navegación solo para soporte y filtros del directorio; el aviso de vencimiento: contrato, rutas, servicio y la pestaña Avisos
+node scripts/test-aviso-pago.ts       # el banner de la empresa: reglas, contrato con los avisos reales, texto sin HTML, cableado y contraste
 node_modules/.bin/tsc --noEmit
 node_modules/.bin/eslint src scripts
 npm run build
@@ -141,6 +169,7 @@ contra los esquemas Zod: si la API cambia de forma y el esquema no, falla ahí. 
 ```bash
 php -d extension=php_pdo_sqlite.dll tools/test_cobros.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros
 php -d extension=php_pdo_sqlite.dll tools/test_cobros_tenants.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
+php -d extension=php_pdo_sqlite.dll tools/test_cobros_politica.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
 ```
 
 Los tenants de `scripts/fixtures/cobros-tenants/` son inventados (nombres y RNC de mentira): el repo es público.

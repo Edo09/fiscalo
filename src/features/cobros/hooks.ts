@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type {
-  ApiCobros, CambiosCobroInput, ConfigCobroInput, ListarCobrosParams, NuevoCobroInput, PagoInput, RecordatorioInput, ResumenCobros,
+  ApiCobros, CambiosCobroInput, ConfigCobroInput, ExcepcionPoliticaInput, ListarCobrosParams, NuevoCobroInput, PagoInput, PoliticaGeneralInput, RecordatorioInput, ResumenCobros,
 } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { ahoraLocal, hoyLocal } from '@/lib/date'
@@ -76,6 +76,15 @@ export function useBuscarTenants(texto: string) {
 export function useDirectorioTenants(texto = '', habilitado = true) {
   const { api, keys } = useAmbitoCobros()
   return useApiQuery(keys.directorio(texto), () => api.buscarTenants(texto, MAX_DIRECTORIO, true), { keepPrevious: true, enabled: habilitado })
+}
+
+/**
+ * Los ajustes del aviso de vencimiento (solo en la plataforma): lo general (si se muestra el banner, con cuántos días de antelación y con qué texto) y,
+ * por cada empresa tipo app, su nivel de pago de hoy y su excepción. Es la pestaña Avisos; la pantalla de una empresa no la tiene ni pide esta ruta.
+ */
+export function usePoliticaCobros() {
+  const { api, keys } = useAmbitoCobros()
+  return useApiQuery(keys.politica(), () => api.getPolitica())
 }
 
 /**
@@ -153,3 +162,9 @@ export const usePagaTenant = () =>
 export const useRegistrarRecordatorio = () =>
   useMutacion((api, { cobroId, recordatorio }: { cobroId: number; recordatorio: RecordatorioInput }) =>
     api.registrarRecordatorioCobro(cobroId, recordatorio))
+/** Guardar lo general del aviso (solo lo que cambió): invalida todo el ámbito, y con él los ajustes que se están viendo. */
+export const useGuardarPolitica = () => useMutacion((api, input: PoliticaGeneralInput) => api.guardarPolitica(input))
+/** Guardar (o, con todo en null, quitar) la excepción del aviso de UNA empresa: reemplaza la excepción entera. */
+export const useGuardarExcepcionPolitica = () =>
+  useMutacion((api, { clientId, excepcion }: { clientId: number; excepcion: ExcepcionPoliticaInput }) =>
+    api.guardarExcepcionPolitica(clientId, excepcion))

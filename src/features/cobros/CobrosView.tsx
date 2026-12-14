@@ -5,6 +5,7 @@ import '@/styles/cobros.css'
 import { AmbitoCobrosContext, useAmbitoCobros } from './ambito'
 import { AMBITO_EMPRESA, AMBITO_TENANTS } from './ambitos'
 import { clientesDelDirectorio, totalCobroMensual } from './directorio'
+import { AvisosBloqueoTab } from './components/AvisosBloqueoTab'
 import { ClientePanel } from './components/ClientePanel'
 import { DashboardCobros } from './components/DashboardCobros'
 import { DirectorioTenants } from './components/DirectorioTenants'
@@ -12,7 +13,7 @@ import { ListadoCobros } from './components/ListadoCobros'
 import { ModalesCobros } from './components/ModalesCobros'
 import { RecordatoriosSection } from './components/RecordatoriosSection'
 import { useDirectorioTenants, useRecordatoriosCobros } from './hooks'
-import { useCobrosUi, useCobrosUiStore, type TabCobros } from './store'
+import { pestanaVisible, useCobrosUi, useCobrosUiStore, type TabCobros } from './store'
 
 /* FISCALO — Cobros (cuentas por cobrar por cliente): /api/cobros y /api/cobros-tenants.
    Dashboard compacto, tabla con filtros, panel del cliente (historial, pagos y cobro mensual),
@@ -22,7 +23,8 @@ import { useCobrosUi, useCobrosUiStore, type TabCobros } from './store'
 
    DOS pantallas con el mismo cuerpo y distinto ÁMBITO (ambito.ts): `CobrosView` es la de cada empresa, que cobra a SUS
    clientes; `CobrosTenantsView` es la de la plataforma, que cobra a sus tenants (solo cuentas de soporte). Cada una
-   pone su ámbito en el contexto y todo lo de abajo lee de allí su servicio, sus claves de caché, su store y sus textos. */
+   pone su ámbito en el contexto y todo lo de abajo lee de allí su servicio, sus claves de caché, su store y sus textos. Solo la de la plataforma
+   tiene las pestañas Clientes (el directorio de tenants) y Avisos (los ajustes del banner de vencimiento y la excepción de cada empresa). */
 
 interface PropsPantalla {
   /**
@@ -66,8 +68,8 @@ function PantallaCobros({ senalNuevo = null, clienteInicial = null }: PropsPanta
   const recordatorios = useRecordatoriosCobros(recordatoriosDias)
   // El contador de la pestaña Clientes (solo la plataforma tiene directorio): la misma consulta que la pestaña, sin búsqueda.
   const directorio = useDirectorioTenants('', conDirectorio)
-  // Una pantalla sin directorio no tiene la pestaña Clientes: si el store dijera otra cosa, se muestra Cobros.
-  const tabActiva: TabCobros = !conDirectorio && tab === 'clientes' ? 'cobros' : tab
+  // Una pantalla sin directorio no tiene las pestañas Clientes ni Avisos: si el store dijera una de ellas, se muestra Cobros.
+  const tabActiva = pestanaVisible(tab, conDirectorio)
 
   // Al llegar con una señal (Nueva > Cobro, o "Cobros" desde un cliente), se actúa una vez por señal.
   useEffect(() => {
@@ -107,12 +109,16 @@ function PantallaCobros({ senalNuevo = null, clienteInicial = null }: PropsPanta
           ...(conDirectorio ? [{ id: 'clientes', label: 'Clientes', count: directorio.data ? clientesDelDirectorio(directorio.data, false).length : undefined }] : []),
           { id: 'cobros', label: 'Cobros' },
           { id: 'recordatorios', label: 'Recordatorios', count: recordatorios.data?.resumen.clientes_por_recordar },
+          ...(conDirectorio ? [{ id: 'avisos', label: 'Avisos' }] : []),
         ]}
         active={tabActiva}
         onChange={(id) => setTab(id as TabCobros)}
       />
 
-      {tabActiva === 'clientes' ? <DirectorioTenants /> : tabActiva === 'cobros' ? <ListadoCobros /> : <RecordatoriosSection />}
+      {tabActiva === 'clientes' ? <DirectorioTenants />
+        : tabActiva === 'cobros' ? <ListadoCobros />
+        : tabActiva === 'avisos' ? <AvisosBloqueoTab />
+        : <RecordatoriosSection />}
 
       {panelClienteId !== null && <ClientePanel key={panelClienteId} clientId={panelClienteId} />}
       <ModalesCobros />

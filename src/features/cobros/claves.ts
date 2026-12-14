@@ -21,6 +21,8 @@ export function crearCobrosKeys(raiz: RaizCobros) {
     buscar: (texto: string) => [raiz, 'buscar', texto] as const,
     /** El directorio de tenants, con su cobro mensual y lo que deben, para lo que se busca ('' = todos). Solo en la plataforma. */
     directorio: (texto: string) => [raiz, 'directorio', texto] as const,
+    /** Los ajustes del aviso de vencimiento y el nivel de pago de cada empresa (solo en la plataforma). */
+    politica: () => [raiz, 'politica'] as const,
   }
 }
 

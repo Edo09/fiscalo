@@ -16,6 +16,7 @@
 //  11. Quién paga dentro de un grupo: la fila se nombra por quien paga, y cada empresa dice si paga.
 //  12. El cobro mensual es por empresa que paga: el total de cada unidad y la tarjeta.
 //  13. Aviso de vencimiento: el contrato de los ajustes de soporte (politica) y del banner de la empresa (aviso-pago), sus rutas y su servicio.
+//  14. Pestaña Avisos (solo la plataforma): etiquetas, el borrador de los ajustes, la excepción de una empresa y su cableado.
 //
 // Para regenerar los fixtures (en api-gratex, con pdo_sqlite):
 //   php -d extension=php_pdo_sqlite.dll tools/test_cobros_tenants.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
@@ -39,6 +40,12 @@ import {
   FILTROS_DIRECTORIO, MAX_DIRECTORIO, TIPOS_DIRECTORIO, clientesDelDirectorio, conteoDeFiltro, contarOcultas, cumpleFiltro, filtrarDirectorio, totalCobroMensual,
   resumenDirectorio, type FiltroDirectorio, type TipoDirectorio,
 } from '../src/features/cobros/directorio.ts'
+import {
+  DIAS_ANTES_MAX, DIAS_ANTES_MIN, EXCEPCION_VACIA, MARCADORES_AVISO, MAX_MOTIVO_EXCEPCION, MAX_TEXTO_AVISO, OPCIONES_AVISAR, TEXTO_AVISO_POR_DEFECTO,
+  avisarDeValor, borradorDeGeneral, detalleNivel, diasAntesDe, estadoDelBorrador, etiquetaAvisar, etiquetaNivel, excepcionDeBorrador,
+  fechaCorta as fechaCortaPolitica, resumenExcepcion, sinCambiosExcepcion, tonoNivel, valorDeAvisar,
+} from '../src/features/cobros/formatPolitica.ts'
+import { tonoDe } from '../src/features/avisoPago/reglas.ts'
 import {
   NAV, TITLES, debeSalirDeVista, navModuleFor, navSoloAccesoGlobal, navSoloAdmin, navTopFor, puedeVerItem, puedeVerVista,
 } from '../src/config/navigation.ts'
@@ -206,7 +213,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: (k: string) => memoria.get(k) ?? null, setItem: (k: string, v: string) => void memoria.set(k, v), removeItem: (k: string) => void memoria.delete(k) },
 })
-const { cobrosUiEmpresa, cobrosUiTenants, crearCobrosUi, FILTROS_VACIOS } = await import('../src/features/cobros/store.ts')
+const { cobrosUiEmpresa, cobrosUiTenants, crearCobrosUi, FILTROS_VACIOS, pestanaVisible } = await import('../src/features/cobros/store.ts')
 const { useAuthStore } = await import('../src/stores/auth.ts')
 const empresa = () => cobrosUiEmpresa.getState()
 const tenantsUi = () => cobrosUiTenants.getState()
@@ -516,6 +523,132 @@ const srcIndice = fuente('index.ts')
 chk('src/api/index.ts exporta el servicio del banner y los tipos nuevos',
   /getAvisoPago/.test(srcIndice) && ['NivelPago', 'PoliticaGeneral', 'ExcepcionPolitica', 'EmpresaPolitica', 'PoliticaCobros', 'ExcepcionResultado', 'AvisoPago', 'PoliticaGeneralInput', 'ExcepcionPoliticaInput']
     .every((t) => new RegExp(`\\b${t}\\b`).test(srcIndice)))
+
+// ---------------------------------------------------------------------------
+console.log('\n14. Pestaña Avisos (solo la plataforma): etiquetas, borrador de los ajustes, excepción de una empresa y su cableado')
+igual('etiquetaNivel: los cuatro niveles del servidor, con su texto', NIVELES_PAGO.map(etiquetaNivel), ['Al día', 'Por vencer', 'Vencido', 'Bloqueada'])
+igual('etiquetaAvisar: lo general, sí avisar y no avisar', [null, true, false].map(etiquetaAvisar), ['Lo general', 'Sí avisar', 'No avisar'])
+igual('el tono de cada nivel: al día en verde, por vencer informa, vencido avisa y bloqueada es de peligro', NIVELES_PAGO.map(tonoNivel), ['success', 'info', 'warning', 'danger'])
+chk('...y es el mismo que ve la empresa en su banner (tonoDe): soporte ve el color que ve el tenant',
+  (['por_vencer', 'vencido', 'bloqueada'] as const).every((n) => tonoNivel(n) === tonoDe(n)))
+const empPol = (id: number) => pol?.empresas.find((e) => e.id === id)
+const excUno = empPol(1)?.excepcion ?? null
+igual('resumenExcepcion: Ninguna sin excepción; con una, lo que cambia (no avisar, sí avisar); y una que solo trae una nota queda en lo general',
+  [resumenExcepcion(null), resumenExcepcion(excUno), resumenExcepcion({ avisar: true, motivo: null }), resumenExcepcion({ avisar: null, motivo: 'Solo una nota' })],
+  ['Ninguna', 'No avisar', 'Sí avisar', 'Lo general'])
+igual('fechaCorta: el día y el mes sin el año ("15 dic"), también si la fecha trae hora, y un guion largo si no hay fecha',
+  [fechaCortaPolitica('2026-12-15'), fechaCortaPolitica('2026-01-05'), fechaCortaPolitica('2026-12-15 09:30:00'), fechaCortaPolitica(null)], ['15 dic', '5 ene', '15 dic', '—'])
+igual('...con la fecha de hoy, el año solo sale si es de otro año: un vencimiento de hace más de un año no se confunde con el de este',
+  [fechaCortaPolitica('2025-12-15', '2026-12-14'), fechaCortaPolitica('2026-12-15', '2026-12-14'), fechaCortaPolitica('2027-01-05', '2026-12-31')], ['15 dic 2025', '15 dic', '5 ene 2027'])
+igual('...y lo que no es una fecha se devuelve tal cual (aunque termine en cuatro cifras)', [fechaCortaPolitica('pronto'), fechaCortaPolitica('fin 2026')], ['pronto', 'fin 2026'])
+igual('detalleNivel con las empresas reales: al día no dice nada, por vencer dice cuándo y vencido cuántos días lleva',
+  [empPol(2), empPol(1), empPol(3)].map((e) => (e ? detalleNivel(e) : 'sin empresa')), [null, 'vence mañana', 'hace 4 días'])
+igual('...y los demás casos: hoy, en varios días, un día de atraso, bloqueada, y sin el dato de los días no hay nada que decir',
+  [
+    detalleNivel({ nivel: 'por_vencer', dias_para_vencer: 0, dias_atraso: 0 }), detalleNivel({ nivel: 'por_vencer', dias_para_vencer: 3, dias_atraso: 0 }),
+    detalleNivel({ nivel: 'vencido', dias_para_vencer: null, dias_atraso: 1 }), detalleNivel({ nivel: 'bloqueada', dias_para_vencer: null, dias_atraso: 9 }),
+    detalleNivel({ nivel: 'por_vencer', dias_para_vencer: null, dias_atraso: 0 }), detalleNivel({ nivel: 'vencido', dias_para_vencer: null, dias_atraso: 0 }),
+  ],
+  ['vence hoy', 'vence en 3 días', 'hace 1 día', 'hace 9 días', null, null])
+
+// El texto por defecto y los marcadores: la copia de la pantalla tiene que decir lo mismo que el servidor.
+igual('el texto por defecto que la pantalla muestra de ayuda es el que usa el servidor (el de politica.json, que no trae texto propio)',
+  TEXTO_AVISO_POR_DEFECTO, pol?.general.texto_aviso_efectivo)
+igual('los marcadores del texto: los cinco que sustituye el servidor, en este orden', MARCADORES_AVISO.map((m) => m.marcador),
+  ['{cuando}', '{vence}', '{bloqueo}', '{bloqueo_desde}', '{gracia}'])
+chk('...cada uno con su explicación, y todos los marcadores del texto por defecto están en la lista',
+  MARCADORES_AVISO.every((m) => m.significa.trim() !== '')
+  && [...TEXTO_AVISO_POR_DEFECTO.matchAll(/\{[a-z_]+\}/g)].every((m) => MARCADORES_AVISO.some((x) => x.marcador === m[0])))
+igual('los topes de los formularios son los del servidor: de 1 a 30 días antes, 500 caracteres de texto y 150 de motivo',
+  [DIAS_ANTES_MIN, DIAS_ANTES_MAX, MAX_TEXTO_AVISO, MAX_MOTIVO_EXCEPCION], [1, 30, 500, 150])
+
+// El borrador de los ajustes generales: qué se manda y cuándo se puede guardar.
+const general = pol?.general
+const generalConTexto = polGeneral.success ? polGeneral.data : null
+if (!general || !generalConTexto) throw new Error('faltan los fixtures de los ajustes (politica y politica-general)')
+const borrador0 = borradorDeGeneral(general)
+igual('borradorDeGeneral: lo que se ve en el formulario — activo, los días como texto y el texto propio (vacío si usa el por defecto)',
+  borrador0, { activo: true, dias: '3', texto: '' })
+igual('...con texto propio, ese es el que se edita', borradorDeGeneral(generalConTexto).texto, 'Paga ya')
+const estado0 = estadoDelBorrador(general, borrador0)
+igual('sin tocar nada no hay cambios y no se puede guardar: el botón Guardar queda apagado', [estado0.cambios, estado0.puedeGuardar], [{}, false])
+igual('cambiar solo los días manda solo los días; apagar el banner, solo aviso_activo',
+  [estadoDelBorrador(general, { ...borrador0, dias: '5' }).cambios, estadoDelBorrador(general, { ...borrador0, activo: false }).cambios],
+  [{ aviso_dias_antes: 5 }, { aviso_activo: false }])
+igual('escribir un texto lo manda sin los espacios de los lados; borrar el propio vuelve al por defecto (null); un texto en blanco cuando ya usa el por defecto no es un cambio',
+  [
+    estadoDelBorrador(general, { ...borrador0, texto: '  Paga ya  ' }).cambios,
+    estadoDelBorrador(generalConTexto, { ...borradorDeGeneral(generalConTexto), texto: '' }).cambios,
+    estadoDelBorrador(general, { ...borrador0, texto: '   ' }).cambios,
+  ],
+  [{ aviso_texto: 'Paga ya' }, { aviso_texto: null }, {}])
+const variosCambios = estadoDelBorrador(general, { activo: false, dias: '7', texto: 'Hola' })
+igual('varios cambios van juntos en una sola llamada, y entonces sí se puede guardar',
+  [variosCambios.cambios, variosCambios.puedeGuardar], [{ aviso_activo: false, aviso_dias_antes: 7, aviso_texto: 'Hola' }, true])
+igual('diasAntesDe: enteros de 1 a 30 (con espacios de los lados), y nada más', ['1', '30', ' 7 ', '07'].map(diasAntesDe), [1, 30, 7, 7])
+igual('...rechaza 0, 31, vacío, decimales, texto, negativos, notación científica y tres cifras',
+  ['0', '31', '', '3.5', 'abc', '-1', '1e1', '100'].map(diasAntesDe), [null, null, null, null, null, null, null, null])
+const diasMalos = estadoDelBorrador(general, { ...borrador0, dias: '31', texto: 'Hola' })
+chk('unos días fuera de rango apagan Guardar aunque haya otro cambio, y el error dice el rango; con unos días buenos no hay error',
+  !diasMalos.puedeGuardar && (diasMalos.errorDias ?? '').includes('entre 1 y 30') && estado0.errorDias === null, diasMalos)
+
+// La excepción de una empresa.
+igual('Quitar excepción manda todo en null (la API borra la fila)', EXCEPCION_VACIA, { avisar: null, motivo: null })
+igual('las tres opciones de "Avisar", en el orden de la pantalla, con su valor y su etiqueta',
+  OPCIONES_AVISAR.map((o) => [o.valor, o.avisar, o.etiqueta]), [['general', null, 'Lo general'], ['si', true, 'Sí avisar'], ['no', false, 'No avisar']])
+igual('valorDeAvisar y avisarDeValor son inversos, y un valor desconocido es lo general',
+  [[null, true, false].map(valorDeAvisar), ['general', 'si', 'no', 'otro'].map(avisarDeValor)], [['general', 'si', 'no'], [null, true, false, null]])
+igual('excepcionDeBorrador: el motivo sin espacios de los lados, y en blanco es null',
+  [excepcionDeBorrador(false, '  Prefiere llamada '), excepcionDeBorrador(null, '   '), excepcionDeBorrador(true, '')],
+  [{ avisar: false, motivo: 'Prefiere llamada' }, { avisar: null, motivo: null }, { avisar: true, motivo: null }])
+igual('sinCambiosExcepcion: sin excepción y sin tocar nada, o con la que ya tiene (el motivo sin espacios), no hay cambio',
+  [sinCambiosExcepcion(null, null, ''), sinCambiosExcepcion(null, null, '  '), sinCambiosExcepcion(excUno, false, ' Prefiere llamada '), sinCambiosExcepcion({ avisar: null, motivo: null }, null, '')],
+  [true, true, true, true])
+igual('...y cualquier cambio se nota: elegir avisar, escribir un motivo, cambiar uno, o dejarlo todo en blanco (que borra la excepción)',
+  [sinCambiosExcepcion(null, false, ''), sinCambiosExcepcion(null, null, 'x'), sinCambiosExcepcion(excUno, true, 'Prefiere llamada'), sinCambiosExcepcion(excUno, false, 'Otro'), sinCambiosExcepcion(excUno, null, '')],
+  [false, false, false, false, false])
+
+// El cableado: la clave de caché, qué pestaña se ve y los componentes (Node no los carga: se leen como texto, sin los comentarios).
+igual('la clave de los ajustes cuelga de la raíz de cada ámbito: lo que invalida una mutación de tenants (la raíz entera) la incluye',
+  [cobrosTenantsKeys.politica(), cobrosKeys.politica()], [['cobros-tenants', 'politica'], ['cobros', 'politica']])
+igual('pestanaVisible: la plataforma ve Clientes y Avisos; una pantalla sin directorio no las tiene, y si el store dijera una de ellas se muestra Cobros',
+  [pestanaVisible('avisos', true), pestanaVisible('clientes', true), pestanaVisible('avisos', false), pestanaVisible('clientes', false), pestanaVisible('cobros', false), pestanaVisible('recordatorios', false)],
+  ['avisos', 'clientes', 'cobros', 'cobros', 'cobros', 'recordatorios'])
+const vistaCobros = (ruta: string) => readFileSync(new URL(`../src/features/cobros/${ruta}`, import.meta.url), 'utf8')
+const sinCom = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+chk('TabCobros incluye avisos', /export type TabCobros =[^\n]*'avisos'/.test(sinCom(vistaCobros('store.ts'))))
+const srcPantalla = sinCom(vistaCobros('CobrosView.tsx'))
+const listaTabs = /tabs=\{\[([\s\S]*?)\]\}\s*active=/.exec(srcPantalla)?.[1] ?? ''
+const bloquesDirectorio = [...listaTabs.matchAll(/\.\.\.\(conDirectorio \? \[([\s\S]*?)\] : \[\]\)/g)].map((m) => m[1])
+chk('CobrosView lista la pestaña Avisos una sola vez, después de Recordatorios y solo dentro del bloque conDirectorio (las empresas no la tienen)',
+  (listaTabs.match(/id: 'avisos'/g) ?? []).length === 1 && bloquesDirectorio.some((b) => /id: 'avisos', label: 'Avisos'/.test(b))
+  && listaTabs.indexOf("id: 'recordatorios'") >= 0 && listaTabs.indexOf("id: 'avisos'") > listaTabs.indexOf("id: 'recordatorios'"), listaTabs)
+chk('...la pinta con AvisosBloqueoTab y toma la pestaña de pestanaVisible (sin directorio nunca se queda en Avisos)',
+  /tabActiva === 'avisos' \? <AvisosBloqueoTab \/>/.test(srcPantalla) && /pestanaVisible\(tab, conDirectorio\)/.test(srcPantalla))
+const srcHooks = sinCom(vistaCobros('hooks.ts'))
+chk('usePoliticaCobros lee la clave y el servicio del ámbito: keys.politica() y api.getPolitica()',
+  /export function usePoliticaCobros\(\)[\s\S]*?keys\.politica\(\)[\s\S]*?api\.getPolitica\(\)/.test(srcHooks))
+chk('...y las dos mutaciones pasan por useMutacion, que invalida la raíz del ámbito: lo general y la excepción de una empresa',
+  /useGuardarPolitica = \(\) =>\s*useMutacion\(\(api, [^)]*\) => api\.guardarPolitica\(/.test(srcHooks)
+  && /useGuardarExcepcionPolitica = \(\) =>\s*useMutacion\([\s\S]*?api\.guardarExcepcionPolitica\(clientId, excepcion\)/.test(srcHooks))
+const srcTab = sinCom(vistaCobros('components/AvisosBloqueoTab.tsx'))
+const srcModalExcepcion = sinCom(vistaCobros('components/ExcepcionPoliticaModal.tsx'))
+const srcFormatoPolitica = sinCom(vistaCobros('formatPolitica.ts'))
+chk('RF4: nada de lo que viene del servidor o de soporte (el texto del aviso, el motivo de una excepción, el nombre de la empresa) se pinta como HTML',
+  [srcTab, srcModalExcepcion, srcFormatoPolitica].every((s) => !/dangerouslySetInnerHTML|innerHTML/.test(s)))
+chk('la pestaña dice lo que dice la copia: «Mostrar el banner», los días antes del vencimiento, el texto por defecto de ayuda con los marcadores y la tabla Empresas (hoy …) con su botón Excepción…',
+  /label="Mostrar el banner"/.test(srcTab) && /Días antes del vencimiento/.test(srcTab) && /placeholder=\{TEXTO_AVISO_POR_DEFECTO\}/.test(srcTab) && /MARCADORES_AVISO\.map/.test(srcTab)
+  && /Empresas \(hoy /.test(srcTab) && /Excepción…/.test(srcTab))
+const columnas = [...(/<thead>([\s\S]*?)<\/thead>/.exec(srcTab)?.[1] ?? '').matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
+igual('...y las columnas de la tabla, en el orden de la pantalla (la última es del botón Excepción…)', columnas, ['Empresa', 'Ambiente', 'Vence', 'Nivel', 'Excepción', ''])
+chk('...apaga Guardar sin cambios (puedeGuardar), guarda solo los cambios de estadoDelBorrador y muestra el texto del error que trae la API, no uno genérico',
+  /disabled=\{[^}]*puedeGuardar/.test(srcTab) && /guardar\.mutateAsync\(estado\.cambios\)/.test(srcTab) && /e instanceof ApiError \? e\.message/.test(srcTab))
+chk('...y guarda solo el id de la empresa que se edita: el modal recibe la fila de AHORA (con la excepción recién guardada), no una copia vieja',
+  /useState<number \| null>/.test(srcTab) && /empresas\.find\(\(e\) => e\.id === /.test(srcTab))
+chk('el modal de la excepción: recibe { empresa, onCerrar }, ofrece Quitar excepción solo si ya hay una (y manda todo en null), apaga Guardar sin cambios y muestra el error de la API',
+  /export function ExcepcionPoliticaModal\(\{ empresa, onCerrar \}/.test(srcModalExcepcion) && /empresa\.excepcion !== null[\s\S]{0,300}Quitar excepción/.test(srcModalExcepcion)
+  && /enviar\(EXCEPCION_VACIA/.test(srcModalExcepcion) && /enviar\(excepcionDeBorrador\(avisar, motivo\)/.test(srcModalExcepcion)
+  && /disabled=\{[^}]*sinCambios/.test(srcModalExcepcion) && /e instanceof ApiError \? e\.message/.test(srcModalExcepcion))
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

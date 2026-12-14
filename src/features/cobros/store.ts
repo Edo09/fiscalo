@@ -9,7 +9,15 @@ import type { EstadoCobro } from '@/api'
 import { useAuthStore } from '../../stores/auth.ts'
 import { useAmbitoCobros } from './ambito.ts'
 
-export type TabCobros = 'clientes' | 'cobros' | 'recordatorios'
+export type TabCobros = 'clientes' | 'cobros' | 'recordatorios' | 'avisos'
+
+/** Las pestañas que solo tiene la pantalla de la plataforma: el directorio de tenants y los ajustes de su aviso de vencimiento. */
+const TABS_DE_LA_PLATAFORMA: readonly TabCobros[] = ['clientes', 'avisos']
+
+/** La pestaña que se muestra: una pantalla sin directorio (la de una empresa) no tiene Clientes ni Avisos, y si el store dijera una de ellas se muestra Cobros. */
+export function pestanaVisible(tab: TabCobros, conDirectorio: boolean): TabCobros {
+  return !conDirectorio && TABS_DE_LA_PLATAFORMA.includes(tab) ? 'cobros' : tab
+}
 /** Las pestañas del panel del cliente. */
 export type PestanaPanel = 'historial' | 'config' | 'recordatorios'
 
