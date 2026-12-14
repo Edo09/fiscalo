@@ -116,11 +116,14 @@ export {
 } from './cobros'
 export type {
   ApiCobros, ListarCobrosParams, ConfigCobroInput, NuevoCobroInput, CambiosCobroInput, PagoInput, RecordatorioInput,
+  PoliticaGeneralInput, ExcepcionPoliticaInput,
 } from './cobros'
 export type {
   Cobro, CobroConPagos, CobroDetalle, ClienteCobro, PagoCobro, RecordatorioCobro, ConfigCobro, ResumenCobros,
   PanelCliente, RecordatoriosCobros, ItemRecordatorio, PagoResultado, CobroActualizado, RecordatorioResultado,
   PagoAnulado, EstadoCobro, MetodoPago, CanalRecordatorio, ClienteRecordatorio, MotivoSiguiente, TenantBuscado,
   ExclusionResultado, GrupoTenant, PagaResultado,
+  NivelPago, PoliticaGeneral, ExcepcionPolitica, EmpresaPolitica, PoliticaCobros, ExcepcionResultado, AvisoPago,
 } from './schemas/cobros'
+export { getAvisoPago } from './avisoPago'
 export { formatApiDate, dgiiLabel, isAceptado, isRechazo, isEnVuelo, formatMonthKey, mapFacturaRow, mapClientRow, mapProductRow, mapProductRowConRegla, mapProveedorRow, mapUserRow } from './mappers'

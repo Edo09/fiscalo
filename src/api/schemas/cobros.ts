@@ -31,6 +31,13 @@ export const ETIQUETA_CANAL: Record<CanalRecordatorio, string> = {
 export const MOTIVOS_SIGUIENTE = ['generado', 'sin_config', 'inactivo', 'ya_existia', 'monto_excedido'] as const
 export type MotivoSiguiente = (typeof MOTIVOS_SIGUIENTE)[number]
 
+/**
+ * En qué punto de su pago está una empresa. Se DERIVA en el servidor del cobro abierto más antiguo de su unidad (no se guarda);
+ * `bloqueada` solo llega con el bloqueo de emisión encendido.
+ */
+export const NIVELES_PAGO = ['al_dia', 'por_vencer', 'vencido', 'bloqueada'] as const
+export type NivelPago = (typeof NIVELES_PAGO)[number]
+
 /** Lo que cabe en DECIMAL(12,2): 9,999,999,999.99 en centavos. */
 export const MAX_CENTAVOS = 999_999_999_999
 export const MAX_DESCRIPCION = 150
@@ -224,6 +231,83 @@ export const pagaResultadoSchema = z.object({
   anterior: z.object({ paga: z.boolean(), motivo: z.string().nullable() }),
 })
 export type PagaResultado = z.infer<typeof pagaResultadoSchema>
+
+/** La excepción de una empresa a lo general del aviso: `avisar: null` es lo general; `motivo` es solo una nota para soporte. */
+export const excepcionPoliticaSchema = z.object({
+  avisar: z.boolean().nullable(),
+  motivo: z.string().nullable(),
+})
+export type ExcepcionPolitica = z.infer<typeof excepcionPoliticaSchema>
+
+/** Lo general del aviso de vencimiento (GET y PUT /api/cobros-tenants/politica). */
+export const politicaGeneralSchema = z.object({
+  aviso_activo: z.boolean(),
+  /** Cuántos días antes del vencimiento empieza a salir el banner (1 a 30). */
+  aviso_dias_antes: z.number(),
+  /** El texto propio del banner; null es el que trae el sistema. */
+  aviso_texto: z.string().nullable(),
+  /** El texto que se usa de verdad (el propio o el del sistema), con sus marcadores ({cuando}, {vence}…) todavía sin sustituir. */
+  texto_aviso_efectivo: z.string(),
+})
+export type PoliticaGeneral = z.infer<typeof politicaGeneralSchema>
+
+/** Una empresa en la pestaña Avisos: su estado de pago de HOY y su excepción, si la tiene. */
+export const empresaPoliticaSchema = z.object({
+  id: z.number(),
+  nombre: z.string(),
+  ambiente: z.string(),
+  activo: z.boolean(),
+  /** El vencimiento del cobro abierto más antiguo de su unidad; null si no tiene. */
+  vence: z.string().nullable(),
+  nivel: z.enum(NIVELES_PAGO),
+  /** Días que faltan (0 es que vence hoy); null si no hay un vencimiento por venir. */
+  dias_para_vencer: z.number().nullable(),
+  /** Días de atraso (0 si no está vencido). */
+  dias_atraso: z.number(),
+  excepcion: excepcionPoliticaSchema.nullable(),
+})
+export type EmpresaPolitica = z.infer<typeof empresaPoliticaSchema>
+
+/** GET /api/cobros-tenants/politica: lo general y el estado de cada empresa (solo cuentas de soporte). */
+export const politicaCobrosSchema = z.object({
+  /** La fecha de RD del servidor, AAAA-MM-DD. */
+  hoy: z.string(),
+  general: politicaGeneralSchema,
+  empresas: z.array(empresaPoliticaSchema),
+})
+export type PoliticaCobros = z.infer<typeof politicaCobrosSchema>
+
+/** PUT /api/cobros-tenants/clientes/{id}/politica: la excepción que quedó (null si se quitó). */
+export const excepcionResultadoSchema = z.object({
+  client_id: z.number(),
+  excepcion: excepcionPoliticaSchema.nullable(),
+})
+export type ExcepcionResultado = z.infer<typeof excepcionResultadoSchema>
+
+/**
+ * GET /api/aviso-pago: lo que ve la empresa en su banner. Sin nada que mostrar trae solo `mostrar: false`, `nivel` y `hoy`; con
+ * `mostrar: true` trae además el vencimiento, los días y el mensaje ya redactado, que se pinta como TEXTO (nunca como HTML). Nunca
+ * lleva montos. Sin `.strict()`: la Entrega 2 suma campos, y un campo de más no rompe nada (los que no son de aquí se descartan).
+ * Un aviso que se muestra sin mensaje no vale: un banner nunca sale en blanco.
+ */
+export const avisoPagoSchema = z.object({
+  mostrar: z.boolean(),
+  nivel: z.enum(NIVELES_PAGO),
+  /** La fecha de RD del servidor, AAAA-MM-DD. */
+  hoy: z.string(),
+  vence: z.string().nullable().optional(),
+  /** Días que faltan (0 es que vence hoy); null si ya venció. */
+  dias_para_vencer: z.number().nullable().optional(),
+  dias_atraso: z.number().optional(),
+  /** Desde cuándo se suspende la emisión si sigue sin pagar; null si el bloqueo no aplica. */
+  bloqueo_desde: z.string().nullable().optional(),
+  bloqueada: z.boolean().optional(),
+  mensaje: z.string().optional(),
+}).refine((a) => !a.mostrar || (typeof a.mensaje === 'string' && a.mensaje.trim() !== ''), {
+  message: 'Un aviso que se muestra trae su mensaje',
+  path: ['mensaje'],
+})
+export type AvisoPago = z.infer<typeof avisoPagoSchema>
 
 export const resumenCobrosSchema = z.object({
   /** La fecha de RD del servidor, AAAA-MM-DD. */

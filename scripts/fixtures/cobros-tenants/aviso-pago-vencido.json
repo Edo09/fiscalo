@@ -1,0 +1,14 @@
+{
+    "status": true,
+    "data": {
+        "mostrar": true,
+        "nivel": "vencido",
+        "vence": "2026-12-10",
+        "dias_para_vencer": null,
+        "dias_atraso": 4,
+        "bloqueo_desde": null,
+        "bloqueada": false,
+        "mensaje": "Tu mensualidad venció el 10 de diciembre (hace 4 días).",
+        "hoy": "2026-12-14"
+    }
+}

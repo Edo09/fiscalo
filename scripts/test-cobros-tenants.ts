@@ -11,18 +11,26 @@
 //   6. El texto del buscador de tenants.
 //   7. El directorio de tenants (la pestaña Clientes): contrato con lo que debe cada uno, filtros, conteos y rótulos.
 //   8. "No es cliente": quitar a un tenant de la lista (contrato de la respuesta, ruta, modal y lo que se ve y se cuenta).
+//   9. Quién se cobra y los grupos: una fila por grupo, y lo que no se cobra con su razón.
+//  10. La tarjeta del cobro mensual total.
+//  11. Quién paga dentro de un grupo: la fila se nombra por quien paga, y cada empresa dice si paga.
+//  12. El cobro mensual es por empresa que paga: el total de cada unidad y la tarjeta.
+//  13. Aviso de vencimiento: el contrato de los ajustes de soporte (politica) y del banner de la empresa (aviso-pago), sus rutas y su servicio.
 //
 // Para regenerar los fixtures (en api-gratex, con pdo_sqlite):
 //   php -d extension=php_pdo_sqlite.dll tools/test_cobros_tenants.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
+// Los de la sección 13 (politica, politica-general, politica-excepcion y aviso-pago-*) los vuelca otra suite:
+//   php -d extension=php_pdo_sqlite.dll tools/test_cobros_politica.php --fixtures=<ruta de fiscalo-react>/scripts/fixtures/cobros-tenants
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-cobros-tenants.ts
 import { readFileSync } from 'node:fs'
 import {
-  ESTADOS_COBRO, MOTIVOS_SIGUIENTE, cobroDetalleSchema, cobroSchema, configCobroSchema, exclusionResultadoSchema, pagaResultadoSchema, pagoAnuladoSchema, pagoResultadoSchema,
-  panelClienteSchema, recordatorioResultadoSchema, recordatoriosCobrosSchema, resumenCobrosSchema, tenantBuscadoSchema, tenantsBuscadosSchema,
+  ESTADOS_COBRO, MOTIVOS_SIGUIENTE, NIVELES_PAGO, avisoPagoSchema, cobroDetalleSchema, cobroSchema, configCobroSchema, empresaPoliticaSchema, excepcionPoliticaSchema,
+  excepcionResultadoSchema, exclusionResultadoSchema, pagaResultadoSchema, pagoAnuladoSchema, pagoResultadoSchema, panelClienteSchema, politicaCobrosSchema, politicaGeneralSchema,
+  recordatorioResultadoSchema, recordatoriosCobrosSchema, resumenCobrosSchema, tenantBuscadoSchema, tenantsBuscadosSchema,
 } from '../src/api/schemas/cobros.ts'
-import { BASE_COBROS, BASE_COBROS_TENANTS, rutasCobros } from '../src/api/rutas-cobros.ts'
+import { BASE_COBROS, BASE_COBROS_TENANTS, RUTA_AVISO_PAGO, rutasCobros } from '../src/api/rutas-cobros.ts'
 import { cobrosKeys, cobrosTenantsKeys, crearCobrosKeys } from '../src/features/cobros/claves.ts'
 import {
   detalleCobroMensual, detalleTenant, empresasDelGrupo, etiquetaOculta, subtituloTenant, textoGrupo, textoQuitarGrupo, textoSiguiente, totalMensual,
@@ -146,23 +154,23 @@ chk('...y una respuesta sin lo que había antes NO pasa por exclusionResultadoSc
 console.log('\n2. Rutas: cada ámbito pide la suya')
 // Las formas que reconoce el servidor (api-gratex CobroReglas::ruta), sin el query string.
 const formaServidor = (base: string) =>
-  new RegExp(`^${base}(/(resumen|recordatorios|clientes|clientes/\\d+|clientes/\\d+/config|clientes/\\d+/excluido|clientes/\\d+/paga|\\d+|\\d+/(pagos|cancelar|reabrir|recordatorios)|pagos/\\d+/anular))?$`)
+  new RegExp(`^${base}(/(resumen|recordatorios|clientes|clientes/\\d+|clientes/\\d+/config|clientes/\\d+/excluido|clientes/\\d+/paga|clientes/\\d+/politica|politica|\\d+|\\d+/(pagos|cancelar|reabrir|recordatorios)|pagos/\\d+/anular))?$`)
 for (const [base, nombre] of [[BASE_COBROS, 'empresa'], [BASE_COBROS_TENANTS, 'tenants']] as const) {
   const r = rutasCobros(base)
   const todas = [
     r.lista(), r.lista({ page: 2, pageSize: 25, query: 'alfa', client_id: 4, estado: 'Vencido' }), r.resumen(), r.resumen(30), r.recordatorios(),
-    r.recordatorios({ dias: 15, cada: 7 }), r.buscar(), r.buscar('Alfa', 20), r.buscar('Alfa', 500, true), r.cliente(7), r.config(7), r.excluido(7), r.paga(7), r.cobro(12),
-    r.pagos(12), r.cancelar(12), r.reabrir(12), r.recordatorio(12), r.anularPago(9),
+    r.recordatorios({ dias: 15, cada: 7 }), r.buscar(), r.buscar('Alfa', 20), r.buscar('Alfa', 500, true), r.cliente(7), r.config(7), r.excluido(7), r.paga(7), r.politica(),
+    r.politicaEmpresa(7), r.cobro(12), r.pagos(12), r.cancelar(12), r.reabrir(12), r.recordatorio(12), r.anularPago(9),
   ]
   chk(`ámbito ${nombre}: las ${todas.length} rutas empiezan por ${base} y tienen una forma que el servidor reconoce`,
     todas.every((p) => formaServidor(base).test(p.split('?')[0])), todas.filter((p) => !formaServidor(base).test(p.split('?')[0])))
   igual(`ámbito ${nombre}: los ids y los filtros van donde el servidor los espera`, [
     r.lista(), r.lista({ page: 2, pageSize: 25, query: 'alfa', client_id: 4, estado: 'Vencido' }), r.resumen(), r.resumen(30), r.recordatorios({ dias: 15, cada: 7 }),
-    r.cliente(7), r.config(7), r.excluido(7), r.paga(7), r.cobro(12), r.pagos(12), r.cancelar(12), r.reabrir(12), r.recordatorio(12), r.anularPago(9),
+    r.cliente(7), r.config(7), r.excluido(7), r.paga(7), r.politica(), r.politicaEmpresa(7), r.cobro(12), r.pagos(12), r.cancelar(12), r.reabrir(12), r.recordatorio(12), r.anularPago(9),
   ], [
     base, `${base}?page=2&pageSize=25&query=alfa&client_id=4&estado=Vencido`, `${base}/resumen`, `${base}/resumen?dias=30`, `${base}/recordatorios?dias=15&cada=7`,
-    `${base}/clientes/7`, `${base}/clientes/7/config`, `${base}/clientes/7/excluido`, `${base}/clientes/7/paga`, `${base}/12`, `${base}/12/pagos`, `${base}/12/cancelar`, `${base}/12/reabrir`,
-    `${base}/12/recordatorios`, `${base}/pagos/9/anular`,
+    `${base}/clientes/7`, `${base}/clientes/7/config`, `${base}/clientes/7/excluido`, `${base}/clientes/7/paga`, `${base}/politica`, `${base}/clientes/7/politica`, `${base}/12`, `${base}/12/pagos`,
+    `${base}/12/cancelar`, `${base}/12/reabrir`, `${base}/12/recordatorios`, `${base}/pagos/9/anular`,
   ])
 }
 const rt = rutasCobros(BASE_COBROS_TENANTS)
@@ -423,6 +431,91 @@ chk('...pero el panel (que comparte esquema con el ámbito de una empresa) de un
   panelAntiguo.success && panelAntiguo.data.empresas_que_pagan === 1, !panelAntiguo.success && panelAntiguo.error.issues[0])
 chk('el motivo monto_excedido del cobro siguiente es válido y tiene su texto: avisa que no se generó y que el máximo se pasó',
   (MOTIVOS_SIGUIENTE as readonly string[]).includes('monto_excedido') && (textoSiguiente('monto_excedido', null) ?? '').includes('máximo') && (textoSiguiente('monto_excedido', null) ?? '').includes('No se generó'))
+
+// ---------------------------------------------------------------------------
+console.log('\n13. Aviso de vencimiento: los ajustes de soporte (politica) y el banner de la empresa (aviso-pago)')
+const polResp = politicaCobrosSchema.safeParse(fixture('politica').data)
+chk('los ajustes (GET politica) pasan por politicaCobrosSchema: la fecha de RD del servidor y 3 empresas',
+  polResp.success && polResp.data.hoy === '2026-12-14' && polResp.data.empresas.length === 3, !polResp.success && polResp.error.issues[0])
+const pol = polResp.success ? polResp.data : null
+igual('...lo general: el aviso encendido, 3 días antes, sin texto propio y el texto por defecto con sus marcadores todavía sin sustituir',
+  pol?.general, { aviso_activo: true, aviso_dias_antes: 3, aviso_texto: null, texto_aviso_efectivo: 'Tu mensualidad {cuando}. {bloqueo}' })
+igual('...cada empresa, en el orden del servidor: [id, ambiente, nivel, vence, días para vencer, días de atraso]',
+  pol?.empresas.map((e) => [e.id, e.ambiente, e.nivel, e.vence, e.dias_para_vencer, e.dias_atraso]),
+  [[2, 'testecf', 'al_dia', null, null, 0], [3, 'ecf', 'vencido', '2026-12-10', null, 4], [1, 'ecf', 'por_vencer', '2026-12-15', 1, 0]])
+igual('...y solo la empresa 1 tiene excepción: no avisarle, con su motivo',
+  pol?.empresas.map((e) => [e.id, e.excepcion]), [[2, null], [3, null], [1, { avisar: false, motivo: 'Prefiere llamada' }]])
+const polGeneral = politicaGeneralSchema.safeParse(fixture('politica-general').data)
+chk('guardar lo general (PUT politica) responde por politicaGeneralSchema: con texto propio, ese es el que se usa',
+  polGeneral.success && polGeneral.data.aviso_texto === 'Paga ya' && polGeneral.data.texto_aviso_efectivo === 'Paga ya' && polGeneral.data.aviso_dias_antes === 3,
+  !polGeneral.success && polGeneral.error.issues[0])
+const polExcepcion = excepcionResultadoSchema.safeParse(fixture('politica-excepcion').data)
+chk('guardar la excepción de una empresa (PUT clientes/{id}/politica) responde por excepcionResultadoSchema: la 1, sin avisar, con su motivo',
+  polExcepcion.success && polExcepcion.data.client_id === 1 && polExcepcion.data.excepcion?.avisar === false && polExcepcion.data.excepcion?.motivo === 'Prefiere llamada',
+  !polExcepcion.success && polExcepcion.error.issues[0])
+chk('...quitar la excepción responde con excepcion null, y una que deja "avisar" en lo general (null) o sin motivo también pasan',
+  excepcionResultadoSchema.safeParse({ client_id: 1, excepcion: null }).success
+  && excepcionPoliticaSchema.safeParse({ avisar: null, motivo: null }).success && excepcionPoliticaSchema.safeParse({ avisar: true, motivo: null }).success)
+chk('...pero una excepción a la que le falta "avisar" o "motivo" no pasa (el contrato los manda siempre)',
+  !excepcionPoliticaSchema.safeParse({ motivo: null }).success && !excepcionPoliticaSchema.safeParse({ avisar: null }).success)
+const polCruda = fixture('politica').data as { general: Record<string, unknown>; empresas: Record<string, unknown>[] }
+const sinCampo = (o: Record<string, unknown>, k: string) => { const c = { ...o }; delete c[k]; return c }
+chk('...a lo general le hace falta cada campo (el texto que se usa, los días, si está activo) y a cada empresa su nivel, su vencimiento y sus días de atraso: sin ellos no pasa',
+  ['texto_aviso_efectivo', 'aviso_dias_antes', 'aviso_activo', 'aviso_texto'].every((k) => !politicaGeneralSchema.safeParse(sinCampo(polCruda.general, k)).success)
+  && ['nivel', 'vence', 'dias_para_vencer', 'dias_atraso', 'excepcion', 'nombre'].every((k) => !empresaPoliticaSchema.safeParse(sinCampo(polCruda.empresas[0], k)).success))
+chk('...y los ajustes validan por dentro: una empresa con un nivel desconocido, o lo general sin el texto que se usa, hacen que no pasen',
+  !politicaCobrosSchema.safeParse({ ...polCruda, empresas: [{ ...polCruda.empresas[0], nivel: 'moroso' }] }).success
+  && !politicaCobrosSchema.safeParse({ ...polCruda, general: sinCampo(polCruda.general, 'texto_aviso_efectivo') }).success)
+
+const avisos = (['por-vencer', 'vencido', 'nada'] as const).map((n) => ({ n, r: avisoPagoSchema.safeParse(fixture(`aviso-pago-${n}`).data) }))
+chk('los tres avisos reales (por vencer, vencido y nada que mostrar) pasan por avisoPagoSchema', avisos.every((a) => a.r.success), avisos.filter((a) => !a.r.success).map((a) => a.n))
+const avisoDe = (n: string) => { const a = avisos.find((x) => x.n === n)?.r; return a?.success ? a.data : null }
+const cuentaAviso = (a: ReturnType<typeof avisoDe>) => [a?.mostrar, a?.nivel, a?.vence, a?.dias_para_vencer, a?.dias_atraso, a?.bloqueada, a?.mensaje]
+igual('...el de por vencer: [mostrar, nivel, vence, días para vencer, días de atraso, bloqueada, mensaje]', cuentaAviso(avisoDe('por-vencer')),
+  [true, 'por_vencer', '2026-12-15', 1, 0, false, 'Tu mensualidad vence mañana.'])
+igual('...el vencido (ya no faltan días: null): lo mismo', cuentaAviso(avisoDe('vencido')),
+  [true, 'vencido', '2026-12-10', null, 4, false, 'Tu mensualidad venció el 10 de diciembre (hace 4 días).'])
+const sinAviso = fixture('aviso-pago-nada').data as Record<string, unknown>
+chk('...y sin nada que mostrar la respuesta es solo mostrar false, al día y la fecha: sin mensaje ni ningún otro campo',
+  sinAviso.mostrar === false && sinAviso.nivel === 'al_dia' && Object.keys(sinAviso).sort().join() === 'hoy,mostrar,nivel' && avisoDe('nada')?.mensaje === undefined, sinAviso)
+
+const avBase = fixture('aviso-pago-por-vencer').data as Record<string, unknown>
+igual('NIVELES_PAGO son los cuatro del servidor: al día, por vencer, vencido y bloqueada', [...NIVELES_PAGO], ['al_dia', 'por_vencer', 'vencido', 'bloqueada'])
+chk('...los cuatro pasan en el aviso, y un nivel que no está ahí no pasa ni en el aviso ni en una empresa de los ajustes',
+  NIVELES_PAGO.every((n) => avisoPagoSchema.safeParse({ mostrar: false, nivel: n, hoy: '2026-12-14' }).success)
+  && !avisoPagoSchema.safeParse({ ...avBase, nivel: 'moroso' }).success
+  && !empresaPoliticaSchema.safeParse({ ...(fixture('politica').data as { empresas: Record<string, unknown>[] }).empresas[0], nivel: 'moroso' }).success)
+chk('un aviso que se muestra sin mensaje, o con el mensaje en blanco, no pasa: un banner nunca sale vacío',
+  !avisoPagoSchema.safeParse({ ...avBase, mensaje: undefined }).success && !avisoPagoSchema.safeParse({ ...avBase, mensaje: '' }).success
+  && !avisoPagoSchema.safeParse({ ...avBase, mensaje: '   ' }).success)
+chk('...ni uno al que le falta el nivel o la fecha de hoy', (['nivel', 'hoy'] as const).every((k) => { const sin = { ...avBase }; delete sin[k]; return !avisoPagoSchema.safeParse(sin).success }))
+const avExtra = avisoPagoSchema.safeParse({ ...avBase, campo_nuevo: 1, monto: 6000, bloquearia_desde: '2026-12-20' })
+chk('el esquema no es estricto: un campo que la API sume después (la Entrega 2) no lo rompe, y lo que no es del contrato (un monto, bloquearia_desde) no llega a la web',
+  avExtra.success && !('monto' in avExtra.data) && !('bloquearia_desde' in avExtra.data) && !('campo_nuevo' in avExtra.data), avExtra.success ? avExtra.data : avExtra.error.issues[0])
+
+igual('las rutas de los ajustes cuelgan de la base de tenants: lo general y la excepción de una empresa', [rt.politica(), rt.politicaEmpresa(7)],
+  ['/api/cobros-tenants/politica', '/api/cobros-tenants/clientes/7/politica'])
+igual('el banner de la empresa no cuelga de ninguna base de cobros (lo lee cualquier empresa, no solo soporte): /api/aviso-pago', RUTA_AVISO_PAGO, '/api/aviso-pago')
+chk('...y ninguna de las dos bases es prefijo de su ruta', !RUTA_AVISO_PAGO.startsWith(BASE_COBROS) && !RUTA_AVISO_PAGO.startsWith(BASE_COBROS_TENANTS))
+
+// Los servicios importan por rutas sin extensión (no cargan en Node): se leen como texto para fijar verbo, ruta y esquema de cada uno.
+const fuente = (archivo: string) => readFileSync(new URL(`../src/api/${archivo}`, import.meta.url), 'utf8')
+const srcCobros = fuente('cobros.ts')
+chk('el servicio de cobros pide los ajustes con GET a r.politica() y los valida con politicaCobrosSchema',
+  /politicaCobrosSchema,\s*await getJson<unknown>\(r\.politica\(\)\)/.test(srcCobros) && /getPolitica\(\): Promise<PoliticaCobros>/.test(srcCobros))
+chk('...guarda lo general con PUT a r.politica() y lo valida con politicaGeneralSchema',
+  /politicaGeneralSchema,\s*await enviar\(r\.politica\(\),\s*'PUT',\s*input\)/.test(srcCobros) && /guardarPolitica\(input: PoliticaGeneralInput\): Promise<PoliticaGeneral>/.test(srcCobros))
+chk('...y la excepción de una empresa con PUT a r.politicaEmpresa(clientId) y excepcionResultadoSchema',
+  /excepcionResultadoSchema,\s*await enviar\(r\.politicaEmpresa\(clientId\),\s*'PUT',\s*input\)/.test(srcCobros)
+  && /guardarExcepcionPolitica\(clientId: number, input: ExcepcionPoliticaInput\): Promise<ExcepcionResultado>/.test(srcCobros))
+const srcAviso = fuente('avisoPago.ts')
+chk('el servicio del banner pide RUTA_AVISO_PAGO con GET y lo valida con avisoPagoSchema; falla con un error si la respuesta no encaja',
+  /export (async )?function getAvisoPago\(\): Promise<AvisoPago>/.test(srcAviso) && /getJson<unknown>\(RUTA_AVISO_PAGO\)/.test(srcAviso)
+  && /avisoPagoSchema\.safeParse/.test(srcAviso) && /throw new ApiError/.test(srcAviso))
+const srcIndice = fuente('index.ts')
+chk('src/api/index.ts exporta el servicio del banner y los tipos nuevos',
+  /getAvisoPago/.test(srcIndice) && ['NivelPago', 'PoliticaGeneral', 'ExcepcionPolitica', 'EmpresaPolitica', 'PoliticaCobros', 'ExcepcionResultado', 'AvisoPago', 'PoliticaGeneralInput', 'ExcepcionPoliticaInput']
+    .every((t) => new RegExp(`\\b${t}\\b`).test(srcIndice)))
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

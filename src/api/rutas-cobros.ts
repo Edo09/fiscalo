@@ -10,6 +10,9 @@ import { qs } from './qs.ts'
 export const BASE_COBROS = '/api/cobros'
 export const BASE_COBROS_TENANTS = '/api/cobros-tenants'
 
+/** El aviso de vencimiento que ve CUALQUIER empresa en su banner (GET). No cuelga de ninguna de las dos bases: no es de cobros. */
+export const RUTA_AVISO_PAGO = '/api/aviso-pago'
+
 /** Las rutas de un ámbito. `base` es '/api/cobros' o '/api/cobros-tenants'. */
 export function rutasCobros(base: string) {
   return {
@@ -22,6 +25,10 @@ export function rutasCobros(base: string) {
     excluido: (clientId: number) => `${base}/clientes/${clientId}/excluido`,
     /** Solo en la plataforma: marcar que una empresa de un grupo paga la mensualidad, o que no (PUT). */
     paga: (clientId: number) => `${base}/clientes/${clientId}/paga`,
+    /** Solo en la plataforma: los ajustes del aviso de vencimiento y el estado de cada empresa (GET), o guardar lo general (PUT). */
+    politica: () => `${base}/politica`,
+    /** Solo en la plataforma: la excepción de una empresa a lo general del aviso (PUT). */
+    politicaEmpresa: (clientId: number) => `${base}/clientes/${clientId}/politica`,
     cliente: (clientId: number) => `${base}/clientes/${clientId}`,
     config: (clientId: number) => `${base}/clientes/${clientId}/config`,
     cobro: (id: number) => `${base}/${id}`,

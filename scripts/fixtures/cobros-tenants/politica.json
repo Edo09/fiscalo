@@ -1,0 +1,50 @@
+{
+    "status": true,
+    "data": {
+        "hoy": "2026-12-14",
+        "general": {
+            "aviso_activo": true,
+            "aviso_dias_antes": 3,
+            "aviso_texto": null,
+            "texto_aviso_efectivo": "Tu mensualidad {cuando}. {bloqueo}"
+        },
+        "empresas": [
+            {
+                "id": 2,
+                "nombre": "Empresa Dos",
+                "ambiente": "testecf",
+                "activo": true,
+                "vence": null,
+                "nivel": "al_dia",
+                "dias_para_vencer": null,
+                "dias_atraso": 0,
+                "excepcion": null
+            },
+            {
+                "id": 3,
+                "nombre": "Empresa Tres",
+                "ambiente": "ecf",
+                "activo": true,
+                "vence": "2026-12-10",
+                "nivel": "vencido",
+                "dias_para_vencer": null,
+                "dias_atraso": 4,
+                "excepcion": null
+            },
+            {
+                "id": 1,
+                "nombre": "Empresa Uno",
+                "ambiente": "ecf",
+                "activo": true,
+                "vence": "2026-12-15",
+                "nivel": "por_vencer",
+                "dias_para_vencer": 1,
+                "dias_atraso": 0,
+                "excepcion": {
+                    "avisar": false,
+                    "motivo": "Prefiere llamada"
+                }
+            }
+        ]
+    }
+}

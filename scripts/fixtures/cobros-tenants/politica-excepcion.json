@@ -1,0 +1,10 @@
+{
+    "status": true,
+    "data": {
+        "client_id": 1,
+        "excepcion": {
+            "avisar": false,
+            "motivo": "Prefiere llamada"
+        }
+    }
+}

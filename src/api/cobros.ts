@@ -14,9 +14,11 @@ import type { ListResult } from './types'
 import {
   cobroActualizadoSchema, cobroDetalleSchema, cobroSchema, configCobroSchema, pagoAnuladoSchema, pagoResultadoSchema,
   exclusionResultadoSchema, pagaResultadoSchema, panelClienteSchema, recordatorioResultadoSchema, recordatoriosCobrosSchema, resumenCobrosSchema, tenantsBuscadosSchema,
+  excepcionResultadoSchema, politicaCobrosSchema, politicaGeneralSchema,
   type Cobro, type CobroActualizado, type CobroDetalle, type ConfigCobro, type EstadoCobro, type MetodoPago,
   type PagoAnulado, type PagoResultado, type PanelCliente, type RecordatorioResultado, type RecordatoriosCobros,
   type ResumenCobros, type CanalRecordatorio, type ExclusionResultado, type PagaResultado, type TenantBuscado,
+  type ExcepcionResultado, type PoliticaCobros, type PoliticaGeneral,
 } from './schemas/cobros'
 
 const MSG_RESPUESTA = 'Recibimos del servidor una respuesta que no entendemos. Actualiza la página e inténtalo de nuevo; si sigue pasando, avisa a soporte.'
@@ -92,6 +94,22 @@ export interface RecordatorioInput {
   nota?: string
 }
 
+/** Lo general del aviso: solo viaja lo que se cambia (el servidor deja el resto como está). */
+export interface PoliticaGeneralInput {
+  aviso_activo?: boolean
+  /** 1 a 30. */
+  aviso_dias_antes?: number
+  /** Hasta 500 caracteres; null o vacío vuelve al texto del sistema. */
+  aviso_texto?: string | null
+}
+
+/** La excepción de una empresa: `avisar` null es lo general; con `avisar` null y sin motivo la excepción se quita. */
+export interface ExcepcionPoliticaInput {
+  avisar: boolean | null
+  /** Hasta 150 caracteres; null o vacío es sin motivo. */
+  motivo: string | null
+}
+
 // ---------------------------------------------------------------------------
 // El servicio de un ámbito
 // ---------------------------------------------------------------------------
@@ -126,6 +144,15 @@ export interface ApiCobros {
    * Solo en la plataforma.
    */
   marcarPagoTenant(clientId: number, paga: boolean, motivo?: string): Promise<PagaResultado>
+  /**
+   * Los ajustes del aviso de vencimiento: lo general y, por cada empresa, su estado de pago de hoy y su excepción. SOLO existe en la
+   * plataforma (/api/cobros-tenants). Sin la migración 027 en la master da 500 con un texto que lo explica.
+   */
+  getPolitica(): Promise<PoliticaCobros>
+  /** Guarda lo general del aviso (solo lo que viaja en `input`); responde con lo que quedó. Solo en la plataforma. */
+  guardarPolitica(input: PoliticaGeneralInput): Promise<PoliticaGeneral>
+  /** Guarda la excepción de una empresa (la quita si `avisar` es null y no hay motivo); responde con la que quedó. Solo en la plataforma. */
+  guardarExcepcionPolitica(clientId: number, input: ExcepcionPoliticaInput): Promise<ExcepcionResultado>
   /** Monto mensual y día de vencimiento de un cliente. No toca los cobros que ya existen. */
   guardarConfigCobro(clientId: number, input: ConfigCobroInput): Promise<ConfigCobro>
   /** Crea un cobro a mano. Un cobro del mismo cliente y periodo ya existente da 409 (codigo COBRO_DUPLICADO). */
@@ -172,6 +199,15 @@ export function crearApiCobros(base: string): ApiCobros {
     },
     async marcarPagoTenant(clientId, paga, motivo) {
       return parsear(pagaResultadoSchema, await enviar(r.paga(clientId), 'PUT', { paga, motivo }), 'PUT paga')
+    },
+    async getPolitica() {
+      return parsear(politicaCobrosSchema, await getJson<unknown>(r.politica()), `GET ${base}/politica`)
+    },
+    async guardarPolitica(input) {
+      return parsear(politicaGeneralSchema, await enviar(r.politica(), 'PUT', input), 'PUT politica')
+    },
+    async guardarExcepcionPolitica(clientId, input) {
+      return parsear(excepcionResultadoSchema, await enviar(r.politicaEmpresa(clientId), 'PUT', input), 'PUT politica de una empresa')
     },
     async guardarConfigCobro(clientId, input) {
       return parsear(configCobroSchema, await enviar(r.config(clientId), 'PUT', input), 'PUT config')

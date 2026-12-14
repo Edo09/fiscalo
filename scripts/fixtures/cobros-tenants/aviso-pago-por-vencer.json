@@ -1,0 +1,14 @@
+{
+    "status": true,
+    "data": {
+        "mostrar": true,
+        "nivel": "por_vencer",
+        "vence": "2026-12-15",
+        "dias_para_vencer": 1,
+        "dias_atraso": 0,
+        "bloqueo_desde": null,
+        "bloqueada": false,
+        "mensaje": "Tu mensualidad vence mañana.",
+        "hoy": "2026-12-14"
+    }
+}
