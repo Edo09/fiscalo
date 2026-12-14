@@ -1,0 +1,20 @@
+/* Banner de la mensualidad (src/features/avisoPago): una franja entre la barra superior y el contenido. Todo con las variables
+   del tema (claro y oscuro). El texto va en --text sobre el fondo suave de cada tono: --warning sobre --warning-soft no llega a
+   4.5:1 en el tema claro, así que el tono se ve en el fondo, el borde y la forma del icono, no en el color del texto
+   (scripts/test-aviso-pago.ts mide el contraste de los dos temas). */
+.avp {
+  flex-shrink: 0; display: flex; align-items: flex-start; gap: 10px;
+  margin: 0 20px 10px; padding: 9px 12px 9px 14px;
+  border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--r-md);
+  background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.45;
+}
+.avp .lucide { flex-shrink: 0; margin-top: 2px; }
+/* El texto manda el ancho: en un teléfono parte líneas y un texto sin espacios no desborda la franja. */
+.avp-texto { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* El botón de cerrar (solo el aviso previo lo lleva): al final de la línea y sin agrandar la franja. */
+.avp .btn { flex-shrink: 0; margin: -4px -4px -4px auto; }
+
+.avp-info { background: var(--info-soft); border-color: var(--info); }
+.avp-warning { background: var(--warning-soft); border-color: var(--warning); }
+
+@media (max-width: 860px) { .avp { margin: 0 12px 8px; } }

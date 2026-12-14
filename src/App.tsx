@@ -3,6 +3,7 @@ import { Toaster } from 'sonner'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Navbar } from '@/components/layout/Navbar'
 import { SearchPalette } from '@/components/layout/SearchPalette'
+import { AvisoPagoBanner } from '@/features/avisoPago/AvisoPagoBanner'
 import { DashboardView } from '@/features/dashboard/DashboardView'
 import { InvoiceListView } from '@/features/invoices/InvoiceListView'
 import { InvoiceDetailView } from '@/features/invoices/InvoiceDetailView'
@@ -327,6 +328,8 @@ function AppShell() {
           onOpenMobileNav={() => setMobileNav(true)}
           confirmarSalida={confirmarSalida}
         />
+        {/* El aviso de la mensualidad por vencer o vencida: bajo la barra y fuera del contenido, así se queda a la vista al desplazarse. */}
+        <AvisoPagoBanner />
         <div className="content">{renderView()}</div>
       </div>
 
