@@ -8,6 +8,8 @@
 //      (un pago, un cobro, los ajustes y las excepciones de Cobros de tenants) lo vuelve a pedir: el banner se quita sin recargar la página.
 //   5. LEGIBILIDAD: el banner va siempre en rojo (pedido del dueño, 2026-12-15): el texto sobre su fondo llega a 4.5:1 (AA) y el icono
 //      rojo a 3:1 (WCAG 1.4.11: no es texto), en el tema claro y en el oscuro.
+//   6. BLOQUEO: la pestaña «Avisos y bloqueo», la confirmación de encenderlo (simulación primero, guardar solo al confirmar) y la excepción
+//      por empresa, leídas como texto (Node no carga los componentes).
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-aviso-pago.ts
@@ -15,6 +17,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { avisoPagoSchema } from '../src/api/schemas/cobros.ts'
 import { CLAVE_AVISO_PAGO } from '../src/features/avisoPago/clave.ts'
 import { cobrosKeys, cobrosTenantsKeys } from '../src/features/cobros/claves.ts'
+import { tonoNivel } from '../src/features/cobros/formatPolitica.ts'
 import { invalidarTrasAccion } from '../src/features/cobros/invalidar.ts'
 
 let fallos = 0
@@ -31,6 +34,8 @@ const fixture = (nombre: string): { data: unknown } =>
 const fuente = (ruta: string) => readFileSync(new URL(`../${ruta}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 /** Sin los comentarios (de TS, de CSS): lo que se prueba es el código, no lo que el comentario cuenta que no hace. */
 const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+/** Un fuente en una sola línea (los saltos y la sangría cuentan como un espacio): así una prueba no depende de cómo se partió el JSX. */
+const plano = (t: string) => t.replace(/\s+/g, ' ')
 
 // ---------------------------------------------------------------------------
 console.log('1. Sin botón de cerrar: el aviso se queda hasta que la empresa pague (pedido del dueño, 2026-12-15)')
@@ -49,11 +54,18 @@ chk('...y nada de la carpeta del banner lee ni guarda lo cerrado: ni la clave fi
 
 // ---------------------------------------------------------------------------
 console.log('\n2. Contrato: los avisos reales del servidor pasan por el esquema')
-for (const [archivo, nivel, mostrar] of [['aviso-pago-por-vencer', 'por_vencer', true], ['aviso-pago-vencido', 'vencido', true], ['aviso-pago-nada', 'al_dia', false]] as const) {
+for (const [archivo, nivel, mostrar] of [
+  ['aviso-pago-por-vencer', 'por_vencer', true], ['aviso-pago-vencido', 'vencido', true], ['aviso-pago-bloqueada', 'bloqueada', true], ['aviso-pago-nada', 'al_dia', false],
+] as const) {
   const r = avisoPagoSchema.safeParse(fixture(archivo).data)
   chk(`${archivo} pasa por avisoPagoSchema: nivel ${nivel}, ${mostrar ? 'se muestra, con su mensaje' : 'no se muestra'}`,
     r.success && r.data.nivel === nivel && r.data.mostrar === mostrar && (r.data.mensaje !== undefined) === mostrar, !r.success && r.error.issues[0])
 }
+const avisoBloqueada = avisoPagoSchema.safeParse(fixture('aviso-pago-bloqueada').data)
+chk('...el de una empresa bloqueada dice que no puede emitir (bloqueada, y desde cuándo) y su mensaje es el texto de bloqueo con la fecha ya puesta, sin marcadores',
+  avisoBloqueada.success && avisoBloqueada.data.bloqueada === true && avisoBloqueada.data.bloqueo_desde === '2026-12-11'
+  && (avisoBloqueada.data.mensaje ?? '').includes('está suspendida porque tu mensualidad venció el 10 de diciembre') && !/[{}]/.test(avisoBloqueada.data.mensaje ?? '{'),
+  !avisoBloqueada.success ? avisoBloqueada.error.issues[0] : avisoBloqueada.data)
 const hostil = avisoPagoSchema.safeParse({ ...(fixture('aviso-pago-por-vencer').data as object), mensaje: '<img src=x onerror=alert(1)> {inventado} "comillas"' })
 chk('un mensaje con HTML o marcadores raros es solo un texto más para el esquema: llega tal cual, sin tocar, y es el banner quien lo pinta como texto',
   hostil.success && hostil.data.mensaje === '<img src=x onerror=alert(1)> {inventado} "comillas"', !hostil.success && hostil.error.issues[0])
@@ -151,6 +163,85 @@ for (const modo of ['claro', 'oscuro'] as const) {
   const cIcono = contraste(rojo, fondo)
   chk(`tema ${modo}: el icono rojo (${rojo}) sobre el fondo rojo suave (${fondo}) llega a 3:1 (no es texto: WCAG 1.4.11)`, cIcono >= 3, Math.round(cIcono * 100) / 100)
 }
+
+// ---------------------------------------------------------------------------
+console.log('\n6. Bloqueo: la pestaña, la confirmación de encenderlo y la excepción por empresa, leídos como texto (Node no carga los componentes)')
+const tonoNivelDeBloqueada = tonoNivel('bloqueada')
+const vista = sinComentarios(fuente('src/features/cobros/CobrosView.tsx'))
+const tab = sinComentarios(fuente('src/features/cobros/components/AvisosBloqueoTab.tsx'))
+const confirmar = sinComentarios(fuente('src/features/cobros/components/ConfirmarBloqueoModal.tsx'))
+const modalExcepcion = sinComentarios(fuente('src/features/cobros/components/ExcepcionPoliticaModal.tsx'))
+const formato = sinComentarios(fuente('src/features/cobros/formatPolitica.ts'))
+chk('RF4: ningún fuente de la pantalla del bloqueo pinta HTML (el nombre de las empresas, el texto de bloqueo y el motivo salen como texto de React)',
+  [vista, tab, confirmar, modalExcepcion, formato].every((s) => !/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write/.test(s)))
+chk("la pestaña se llama «Avisos y bloqueo» y su id sigue siendo 'avisos' (el store y las claves de caché no cambian)", /\{ id: 'avisos', label: 'Avisos y bloqueo' \}/.test(vista))
+
+chk('el bloque «Bloqueo de la emisión»: el interruptor «Bloquear la emisión si no se paga», los «Días de gracia» y el texto del mensaje con el de por defecto de ayuda',
+  /title="Bloqueo de la emisión"/.test(tab) && /label="Bloquear la emisión si no se paga"/.test(tab) && /htmlFor="bloqueo-gracia">Días de gracia</.test(tab)
+  && /placeholder=\{TEXTO_BLOQUEO_POR_DEFECTO\}/.test(tab) && /maxLength=\{MAX_TEXTO_BLOQUEO\}/.test(tab))
+chk('...y la ayuda de los días dice cuándo empieza el bloqueo y que solo es en producción',
+  tab.includes('El bloqueo empieza al día siguiente del último día de gracia. Solo en producción (ecf): las empresas en pruebas o certificación nunca se bloquean'))
+
+const cuerpoEnviar = /const enviar = useAccionUnica\(async \(\) => \{([\s\S]*?)\n {2}\}\)/.exec(tab)?.[1] ?? ''
+const cuerpoGuardar = /const guardarAhora = useAccionUnica\(async \(\) => \{([\s\S]*?)\n {2}\}\)/.exec(tab)?.[1] ?? ''
+chk('Guardar decide con requiereConfirmarBloqueo(lo guardado, lo que se va a guardar): sin nada que guardar no hace nada y, si NO hace falta confirmar, guarda directo (guardarAhora) y termina; los días son los del formulario (graciaDe) y, si no se entienden, los guardados',
+  plano(cuerpoEnviar).startsWith(' if (!estado.puedeGuardar) return const gracia = graciaDe(borrador.gracia) ?? general.bloqueo_dias_gracia ')
+  && plano(cuerpoEnviar).includes('if (!requiereConfirmarBloqueo(general, { bloqueo_activo: borrador.bloqueoActivo, bloqueo_dias_gracia: gracia })) { await guardarAhora() return }'), plano(cuerpoEnviar))
+chk('...si hace falta confirmar, pide la simulación del servidor (useSimularBloqueo) con el bloqueo encendido y esos mismos días, y la confirmación nombra a TODAS las empresas de esa simulación (empresasQueSeBloquean(simulado.empresas))',
+  /useSimularBloqueo\(\)/.test(tab) && plano(cuerpoEnviar).includes('const simulado = await simular.mutateAsync({ bloqueo_activo: true, dias_gracia: gracia })')
+  && plano(cuerpoEnviar).includes('setPorConfirmar(empresasQueSeBloquean(simulado.empresas).map((e) => e.nombre))')
+  && cuerpoEnviar.indexOf('simular.mutateAsync(') < cuerpoEnviar.indexOf('setPorConfirmar('), plano(cuerpoEnviar))
+chk('...no guarda lo que necesita confirmación: el único PUT (guardar.mutateAsync(estado.cambios)) está en guardarAhora, y enviar solo lo llama por el camino SIN confirmación, antes de pedir la simulación',
+  (tab.match(/guardar\.mutateAsync\(/g) ?? []).length === 1 && plano(cuerpoGuardar).includes('await guardar.mutateAsync(estado.cambios)') && !cuerpoEnviar.includes('guardar.mutateAsync')
+  && (cuerpoEnviar.match(/guardarAhora\(\)/g) ?? []).length === 1 && cuerpoEnviar.indexOf('guardarAhora()') < cuerpoEnviar.indexOf('simular.mutateAsync('), cuerpoEnviar)
+chk('...y si la simulación falla no se guarda nada: se muestra el error de la API (o que el bloqueo no se guardó) y no se abre la confirmación',
+  plano(cuerpoEnviar).includes("} catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo comprobar a quién dejaría sin emitir. El bloqueo no se guardó.') }"))
+chk('guardarAhora, el único PUT: avisa con un toast que las empresas ven el cambio en unos minutos, muestra el error de la API y, pase lo que pase, deja de guardar y cierra la confirmación (si falla, el error se ve en el formulario y no detrás del modal)',
+  plano(cuerpoGuardar).includes("toast.success('Ajustes guardados. Las empresas ven el cambio en unos minutos.')")
+  && plano(cuerpoGuardar).includes("} catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudieron guardar los ajustes.') }")
+  && plano(cuerpoGuardar).includes('} finally { setSaving(false) setPorConfirmar(null) }'), plano(cuerpoGuardar))
+chk('...y la pantalla arranca en reposo (sin guardar y sin confirmación abierta), Guardar llama a enviar (que decide si confirmar) y los ajustes vuelven a empezar cuando llega lo guardado',
+  /const \[saving, setSaving\] = useState\(false\)/.test(tab) && /const \[porConfirmar, setPorConfirmar\] = useState<string\[\] \| null>\(null\)/.test(tab)
+  && plano(tab).includes('<Btn variant="primary" icon="save" onClick={() => void enviar()}')
+  && /<AjustesGenerales key=\{JSON\.stringify\(data\.general\)\} general=\{data\.general\} \/>/.test(tab))
+chk('...el PUT espera al modal: <ConfirmarBloqueoModal> recibe los nombres y guardando, solo su onConfirmar llama a guardarAhora, y cerrarlo no guarda (deja la confirmación en null)',
+  /<ConfirmarBloqueoModal\s+nombres=\{porConfirmar\}\s+guardando=\{saving\}\s+onConfirmar=\{\(\) => void guardarAhora\(\)\}\s+onCerrar=\{\(\) => setPorConfirmar\(null\)\}\s*\/>/.test(tab)
+  && !/onCerrar=\{[^}]*guardarAhora/.test(tab))
+chk('...y Guardar se apaga también mientras se comprueba a quién bloquearía (simular.isPending), para no abrir dos confirmaciones',
+  /disabled=\{[^}]*puedeGuardar[^}]*saving[^}]*simular\.isPending|disabled=\{[^}]*simular\.isPending[^}]*puedeGuardar/.test(tab))
+
+const planoTab = plano(tab)
+chk('cada control del bloqueo escribe en SU parte del borrador: el interruptor en bloqueoActivo (con su ayuda cuando está apagado), los días de gracia en gracia (con su error) y el mensaje en textoBloqueo',
+  planoTab.includes('<Switch on={borrador.bloqueoActivo} onChange={(bloqueoActivo) => setBorrador({ ...borrador, bloqueoActivo })} label="Bloquear la emisión si no se paga" />')
+  && planoTab.includes('{!borrador.bloqueoActivo && <div className="hint">')
+  && planoTab.includes("<div className={'field' + (estado.errorGracia ? ' field-error' : '')}> <label className=\"label\" htmlFor=\"bloqueo-gracia\">")
+  && planoTab.includes('id="bloqueo-gracia" className="input" inputMode="numeric" maxLength={2} value={borrador.gracia} onChange={(e) => setBorrador({ ...borrador, gracia: e.target.value })} /> {estado.errorGracia ? <div className="err-msg">{estado.errorGracia}</div> :')
+  && planoTab.includes('<textarea id="bloqueo-texto" className="textarea" rows={3} value={borrador.textoBloqueo} maxLength={MAX_TEXTO_BLOQUEO} placeholder={TEXTO_BLOQUEO_POR_DEFECTO} onChange={(e) => setBorrador({ ...borrador, textoBloqueo: e.target.value })} />'))
+
+const planoConfirmar = plano(confirmar)
+chk('ConfirmarBloqueoModal({ nombres, guardando, onConfirmar, onCerrar }): dice textoConfirmarBloqueo(nombres) como texto, no se puede cerrar mientras guarda, Cancelar y la X cierran, y solo Confirmar confirma (y se apaga mientras guarda)',
+  /export function ConfirmarBloqueoModal\(\{ nombres, guardando, onConfirmar, onCerrar \}: \{ nombres: string\[\]; guardando: boolean; onConfirmar: \(\) => void; onCerrar: \(\) => void \}\)/.test(confirmar)
+  && /\{textoConfirmarBloqueo\(nombres\)\}/.test(confirmar) && /bloqueado=\{guardando\}/.test(confirmar) && /onClick=\{onConfirmar\} disabled=\{guardando\}/.test(confirmar)
+  && planoConfirmar.includes('onClose={onCerrar}') && planoConfirmar.includes('<Btn variant="ghost" onClick={onCerrar} disabled={guardando}>Cancelar</Btn>')
+  && (confirmar.match(/onConfirmar/g) ?? []).length === 3, planoConfirmar)
+
+chk('la tabla trae la columna «Se bloquearía» entre «Nivel» y «Excepción» con textoSeBloquearia(e, data.hoy), y el nivel sigue con su Badge de tono y su etiqueta (el de Bloqueada es rojo: danger)',
+  /<th>Nivel<\/th><th>Se bloquearía<\/th><th>Excepción<\/th>/.test(tab) && planoTab.includes('<td>{textoSeBloquearia(e, data.hoy)}</td>')
+  && planoTab.includes('<Badge tone={tonoNivel(e.nivel)} dot>{etiquetaNivel(e.nivel)}</Badge>') && tonoNivelDeBloqueada === 'danger')
+
+const planoModal = plano(modalExcepcion)
+chk('el modal de excepción se llama «Excepción del aviso y del bloqueo» y pide Bloquear (Lo general / Siempre / Nunca), Días de gracia propios (en blanco: lo general) y Prórroga hasta (una fecha, desde hoy)',
+  planoModal.includes('title="Excepción del aviso y del bloqueo"') && /htmlFor="exc-bloquear">Bloquear</.test(modalExcepcion) && /OPCIONES_BLOQUEAR\.map/.test(modalExcepcion)
+  && /htmlFor="exc-gracia">Días de gracia propios/.test(modalExcepcion) && /htmlFor="exc-prorroga">Prórroga hasta/.test(modalExcepcion) && /type="date"[^>]*min=\{hoy\}|min=\{hoy\}[^>]*type="date"/.test(modalExcepcion))
+chk('...cada una escribe en SU parte del borrador (Bloquear en bloquear, los días en gracia, la prórroga en prorroga) y muestra el error que le toca, con el campo marcado',
+  planoModal.includes('id="exc-bloquear" className="select" value={valorDeBloquear(borrador.bloquear)} onChange={(e) => setBorrador({ ...borrador, bloquear: bloquearDeValor(e.target.value) })}')
+  && planoModal.includes('inputMode="numeric" maxLength={2} value={borrador.gracia}') && planoModal.includes('onChange={(e) => setBorrador({ ...borrador, gracia: e.target.value })}')
+  && planoModal.includes('type="date" min={hoy} value={borrador.prorroga}') && planoModal.includes('onChange={(e) => setBorrador({ ...borrador, prorroga: e.target.value })}')
+  && planoModal.includes('{estado.errorGracia ? <div className="err-msg">{estado.errorGracia}</div> :') && planoModal.includes('{estado.errorProrroga ? <div className="err-msg">{estado.errorProrroga}</div> :')
+  && planoModal.includes("<div className={'field' + (estado.errorGracia ? ' field-error' : '')}> <label className=\"label\" htmlFor=\"exc-gracia\">")
+  && planoModal.includes("<div className={'field' + (estado.errorProrroga ? ' field-error' : '')}> <label className=\"label\" htmlFor=\"exc-prorroga\">"), planoModal)
+chk('...y la prórroga arranca de la guardada solo si todavía vale: el borrador sale de borradorDeExcepcion(empresa.excepcion, hoy), que usa prorrogaInicial(e, hoy)',
+  /useState\(\(\) => borradorDeExcepcion\(empresa\.excepcion, hoy\)\)/.test(modalExcepcion) && /prorroga: prorrogaInicial\(e, hoy\) \?\? ''/.test(formato))
 
 console.log(`\n${total - fallos}/${total} OK`)
 if (fallos > 0) process.exit(1)

@@ -109,7 +109,7 @@ function PantallaCobros({ senalNuevo = null, clienteInicial = null }: PropsPanta
           ...(conDirectorio ? [{ id: 'clientes', label: 'Clientes', count: directorio.data ? clientesDelDirectorio(directorio.data, false).length : undefined }] : []),
           { id: 'cobros', label: 'Cobros' },
           { id: 'recordatorios', label: 'Recordatorios', count: recordatorios.data?.resumen.clientes_por_recordar },
-          ...(conDirectorio ? [{ id: 'avisos', label: 'Avisos' }] : []),
+          ...(conDirectorio ? [{ id: 'avisos', label: 'Avisos y bloqueo' }] : []),
         ]}
         active={tabActiva}
         onChange={(id) => setTab(id as TabCobros)}

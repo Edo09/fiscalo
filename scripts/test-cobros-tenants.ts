@@ -650,8 +650,8 @@ chk('TabCobros incluye avisos', /export type TabCobros =[^\n]*'avisos'/.test(sin
 const srcPantalla = sinCom(vistaCobros('CobrosView.tsx'))
 const listaTabs = /tabs=\{\[([\s\S]*?)\]\}\s*active=/.exec(srcPantalla)?.[1] ?? ''
 const bloquesDirectorio = [...listaTabs.matchAll(/\.\.\.\(conDirectorio \? \[([\s\S]*?)\] : \[\]\)/g)].map((m) => m[1])
-chk('CobrosView lista la pestaña Avisos una sola vez, después de Recordatorios y solo dentro del bloque conDirectorio (las empresas no la tienen)',
-  (listaTabs.match(/id: 'avisos'/g) ?? []).length === 1 && bloquesDirectorio.some((b) => /id: 'avisos', label: 'Avisos'/.test(b))
+chk('CobrosView lista la pestaña «Avisos y bloqueo» (con el id de siempre, avisos) una sola vez, después de Recordatorios y solo dentro del bloque conDirectorio (las empresas no la tienen)',
+  (listaTabs.match(/id: 'avisos'/g) ?? []).length === 1 && bloquesDirectorio.some((b) => /id: 'avisos', label: 'Avisos y bloqueo'/.test(b))
   && listaTabs.indexOf("id: 'recordatorios'") >= 0 && listaTabs.indexOf("id: 'avisos'") > listaTabs.indexOf("id: 'recordatorios'"), listaTabs)
 chk('...la pinta con AvisosBloqueoTab y toma la pestaña de pestanaVisible (sin directorio nunca se queda en Avisos)',
   /tabActiva === 'avisos' \? <AvisosBloqueoTab \/>/.test(srcPantalla) && /pestanaVisible\(tab, conDirectorio\)/.test(srcPantalla))
@@ -670,7 +670,8 @@ chk('la pestaña dice lo que dice la copia: «Mostrar el banner», los días ant
   /label="Mostrar el banner"/.test(srcTab) && /Días antes del vencimiento/.test(srcTab) && /placeholder=\{TEXTO_AVISO_POR_DEFECTO\}/.test(srcTab) && /MARCADORES_AVISO\.map/.test(srcTab)
   && /Empresas \(hoy /.test(srcTab) && /Excepción…/.test(srcTab))
 const columnas = [...(/<thead>([\s\S]*?)<\/thead>/.exec(srcTab)?.[1] ?? '').matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
-igual('...y las columnas de la tabla, en el orden de la pantalla (la última es del botón Excepción…)', columnas, ['Empresa', 'Ambiente', 'Vence', 'Nivel', 'Excepción', ''])
+igual('...y las columnas de la tabla, en el orden de la pantalla (Se bloquearía va entre el nivel y la excepción; la última es del botón Excepción…)',
+  columnas, ['Empresa', 'Ambiente', 'Vence', 'Nivel', 'Se bloquearía', 'Excepción', ''])
 chk('...apaga Guardar sin cambios (puedeGuardar), guarda solo los cambios de estadoDelBorrador y muestra el texto del error que trae la API, no uno genérico',
   /disabled=\{[^}]*puedeGuardar/.test(srcTab) && /guardar\.mutateAsync\(estado\.cambios\)/.test(srcTab) && /e instanceof ApiError \? e\.message/.test(srcTab))
 chk('...y guarda solo el id de la empresa que se edita: el modal recibe la fila de AHORA (con la excepción recién guardada), no una copia vieja',

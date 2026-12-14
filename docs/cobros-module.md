@@ -19,7 +19,7 @@ la *plataforma* le cobra a las empresas que usan Fiscalpoint. Ver "Cobros de ten
 | Datos | `src/features/cobros/hooks.ts`, `claves.ts` | **TanStack Query**: consultas con caché y mutaciones. Leen el servicio y las claves del **ámbito** de la pantalla (`useAmbitoCobros`): las claves cuelgan de una raíz por ámbito (`['cobros']` o `['cobros-tenants']`) y toda mutación invalida la raíz de **su** ámbito **al terminar, salga bien o mal** (`onSettled`; en la plataforma también vuelve a pedir el aviso de pago de la sesión, `invalidar.ts`). También `useRelojServidor`, `useBuscarTenants` y los de la pestaña Avisos (`usePoliticaCobros`, `useGuardarPolitica`, `useGuardarExcepcionPolitica`) |
 | Interfaz | `src/features/cobros/store.ts` | **Zustand, solo estado de interfaz**: pestaña, filtros, página, panel del cliente abierto (y con qué pestaña), ventana de los recordatorios y modal abierto. **Un store por ámbito** (`cobrosUiEmpresa` y `cobrosUiTenants`, de `crearCobrosUi()`); `useCobrosUi(selector)` lee el del ámbito en que se pinta. Los modales guardan ids, nunca copias de un cobro. Los dos se reinician al cambiar de sesión (los ids son de una empresa) |
 | Ámbito | `src/features/cobros/ambito.ts`, `ambitos.ts` | El contexto (`AmbitoCobrosContext`, `useAmbitoCobros`) y los dos ámbitos armados (`AMBITO_EMPRESA`, `AMBITO_TENANTS`): servicio, claves, store de interfaz y los pocos textos que cambian (`TextosAmbito`) |
-| Pantalla | `src/features/cobros/CobrosView.tsx` | `CobrosView` (empresa) y `CobrosTenantsView` (plataforma) ponen su ámbito en el contexto y pintan el mismo cuerpo: dashboard, pestañas (Cobros / Recordatorios; la plataforma suma Clientes y Avisos), panel y modales; al salir de la vista cierra el modal y el panel |
+| Pantalla | `src/features/cobros/CobrosView.tsx` | `CobrosView` (empresa) y `CobrosTenantsView` (plataforma) ponen su ámbito en el contexto y pintan el mismo cuerpo: dashboard, pestañas (Cobros / Recordatorios; la plataforma suma Clientes y Avisos y bloqueo), panel y modales; al salir de la vista cierra el modal y el panel |
 | Componentes | `src/features/cobros/components/` | `DashboardCobros`, `ListadoCobros` (`FiltrosCobros` + `TablaCobros`), `ClientePanel` (`HistorialCobros`, `ConfigClienteForm`), `RecordatoriosSection`, `CobroFormModal`, `PagoFormModal`, `MotivoModals` (cancelar y anular pago), `RecordatorioFormModal`, `ElegirClienteModal`, `DirectorioTenants` (la pestaña Clientes de la plataforma), `QuitarClienteModal` ("No es cliente"), `AvisosBloqueoTab` (la pestaña Avisos de la plataforma) con `ExcepcionPoliticaModal`, `SelectorCliente` y `TenantCombobox` (el buscador del ámbito), `EstadoCobroBadge`, `ModalesCobros` |
 | Utilidades | `format.ts`, `directorio.ts`, `formatPolitica.ts`, `clave.ts`, `reloj.ts` | Textos, tonos y la regla del vencimiento (sin React); los filtros y contadores del directorio de tenants; las etiquetas, el borrador de los ajustes y la excepción de la pestaña Avisos; clave de idempotencia (UUID); la hora de RD a partir de la que manda el servidor |
 | Estilos | `src/styles/cobros.css` | Lo que `styles.css` no trae (barras de antigüedad, listas, método de pago, avisos, capa de los modales sobre el panel) |
@@ -124,7 +124,7 @@ Segunda pantalla con el **mismo cuerpo** que Cobros, para lo que **la plataforma
   web; sin ellas la pantalla muestra el error de la API (y con la API vieja el directorio falla: `excluido` y `motivo_exclusion` son parte
   obligatoria del contrato de cada tenant).
 
-## Aviso de vencimiento (el banner y la pestaña Avisos)
+## Aviso de vencimiento (el banner y la pestaña Avisos y bloqueo)
 
 La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por vencer o vencida con un **banner dentro de la app**
 (`api-gratex/docs/modules/cobros.md`, "Aviso de vencimiento"). No se envía correo ni WhatsApp. Dos piezas del lado web:
@@ -135,19 +135,20 @@ La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por 
   consulta, una respuesta que no encaja) no se pinta nada. Lo que cambia el aviso en Cobros de tenants (un pago, una anulación, un cobro, los
   ajustes, una excepción) lo vuelve a pedir al terminar la acción (`invalidarTrasAccion`; solo en el ámbito de la plataforma, `cambiaElAvisoDePago`):
   soporte que está dentro de la empresa ve quitarse el banner sin recargar, y el resto de sus usuarios lo ven en su siguiente consulta.
-  `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca
-  como HTML). El banner **no se puede cerrar**, en ningún nivel (pedido del dueño, 2026-12-15): no tiene botón ni recuerda nada en el navegador,
-  y solo lo quita un pago (el servidor deja de mandarlo y la web deja de pintarlo en la siguiente consulta). El texto va en `--text` y el tono se
-  ve en el fondo, el borde y el icono (`aviso-pago.css`: `--warning` sobre su fondo suave no llega a 4.5:1 en el tema claro).
-  `scripts/test-aviso-pago.ts` lo prueba sin navegador: que no hay botón de cerrar, que lo que cambia el aviso lo vuelve a pedir, el contrato
-  con los avisos reales, el texto sin HTML, el cableado y el contraste de cada tono en los dos temas.
-- **La pestaña Avisos** de Cobros de tenants (`AvisosBloqueoTab`, solo la plataforma, después de Recordatorios; `pestanaVisible` en `store.ts` la
+  `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca como HTML). El banner **no se puede cerrar**, en ningún
+  nivel (pedido del dueño, 2026-12-15): no tiene botón ni recuerda nada en el navegador, y solo lo quita un pago (el servidor deja de mandarlo y la
+  web deja de pintarlo en la siguiente consulta). **Va siempre en rojo**, sea cual sea el nivel (pedido del dueño, 2026-12-15): el texto va en
+  `--text` y el rojo se ve en el fondo (`--danger-soft`), el borde y el icono de 20 px (`--danger`; en `aviso-pago.css`, `--danger` sobre su fondo
+  suave no llega a 4.5:1 en el tema claro, y al icono solo se le pide 3:1). `scripts/test-aviso-pago.ts` lo prueba sin navegador: que no hay botón de
+  cerrar, que lo que cambia el aviso lo vuelve a pedir, el contrato con los avisos reales, el texto sin HTML, el cableado y el contraste del texto y
+  del icono en los dos temas.
+- **La pestaña Avisos y bloqueo** de Cobros de tenants (`AvisosBloqueoTab`, solo la plataforma, después de Recordatorios; `pestanaVisible` en `store.ts` la
   descarta, como a Clientes, en una pantalla sin directorio). Arriba, los **ajustes generales**: el interruptor «Mostrar el banner», «Días antes del
   vencimiento» (1 a 30), el texto (hasta 500 caracteres; vacío usa el por defecto, que se muestra de ayuda junto a la lista de marcadores `{cuando}`,
   `{vence}`, `{bloqueo}`, `{bloqueo_desde}` y `{gracia}`) y **Guardar**, apagado mientras no haya cambios o los días no valgan. Solo se manda lo que
   cambió (`PUT /api/cobros-tenants/politica`) y un error de la API (422) se muestra con su texto. Abajo, la tabla **Empresas (hoy …)** con cada
   empresa tipo app: ambiente, vencimiento, nivel de pago (Al día / Por vencer / Vencido / Bloqueada, en verde, azul, ámbar y rojo; el banner de la empresa va siempre en rojo) y su
-  **excepción**. **Excepción…** abre `ExcepcionPoliticaModal` (Avisar: lo general / sí / no, y un motivo opcional; **Quitar excepción** manda todo en
+  **excepción**. **Excepción…** abre `ExcepcionPoliticaModal` (Avisar: lo general / sí / no, lo del bloqueo —ver la sección siguiente— y un motivo opcional; **Quitar excepción** manda las cinco claves en
   `null`: `PUT /api/cobros-tenants/clientes/{id}/politica`). La pestaña guarda solo el id de la empresa que se edita: el modal recibe su fila de ahora.
   Las etiquetas, el borrador del formulario y la excepción son funciones puras de `formatPolitica.ts`. El texto por defecto y los topes se copian del
   servidor; `scripts/test-cobros-tenants.ts` (sección 14) compara ese texto con la respuesta real (`politica.json`) para que no se separen.
@@ -155,12 +156,46 @@ La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por 
   no sale (la API responde «no mostrar») y los ajustes de soporte fallan con el error de la API.
 - **Solo la edición completa**: la edición Express es otro front (otra rama) y no monta este banner.
 
+## Bloqueo de la emisión (la pestaña Avisos y bloqueo y el banner del bloqueo)
+
+La plataforma puede **bloquear la emisión de e-CF** a una empresa tipo app que no paga (`api-gratex/docs/modules/cobros.md`, "Bloqueo de la emisión"; el
+candado vive en la API, dentro de `ECFEmissionService::emitir`). **Viene apagado**: hoy no se bloquea a nadie. Solo cuenta en el ambiente `ecf`
+(producción): las empresas en pruebas o certificación nunca se bloquean. Del lado web son cuatro piezas:
+
+- **El bloque «Bloqueo de la emisión»** de la pestaña (`AvisosBloqueoTab`, componente `AjustesGenerales`): el interruptor «Bloquear la emisión si no se
+  paga», los «Días de gracia» (0 a 60; el bloqueo empieza al día siguiente del último día de gracia, contado siempre desde el vencimiento) y el mensaje de
+  bloqueo (hasta 500 caracteres; vacío usa el por defecto, con los mismos marcadores que el texto del aviso). El aviso y el bloqueo comparten **un solo
+  formulario y un solo Guardar**: lo que se escribe en una tarjeta no se pierde al guardar la otra. Solo se manda lo que cambió.
+- **Encender el bloqueo, o acortar sus días de gracia, pide confirmación** (`requiereConfirmarBloqueo`): antes de guardar, `useSimularBloqueo` pide a la API
+  `GET /api/cobros-tenants/politica?bloqueo_activo=1&dias_gracia=N`, que calcula con esos números (y no guarda nada) a quién dejaría sin poder emitir
+  ahora mismo, y `ConfirmarBloqueoModal` lo dice con los nombres (`empresasQueSeBloquean`, `textoConfirmarBloqueo`; si nadie quedaría bloqueado, también lo
+  dice). El `PUT` solo se hace al confirmar: Cancelar, la X o un error de la simulación no guardan nada. Apagar el bloqueo o alargar la gracia se guarda sin
+  preguntar. La simulación es una lectura (`useSimularBloqueo` no invalida la caché).
+- **La tabla y la excepción**: la tabla Empresas suma la columna **Se bloquearía** (desde cuándo se bloquearía a esa empresa con los ajustes de hoy;
+  «No aplica» si no está en producción; `textoSeBloquearia`) y el nivel **Bloqueada** sale en rojo. El modal de la excepción (ahora «Excepción del aviso y
+  del bloqueo») suma **Bloquear** (lo general / siempre / nunca), **Días de gracia propios** (en blanco, los de lo general) y **Prórroga hasta** (una fecha
+  desde hoy: hasta ese día, inclusive, no se la bloquea). El `PUT` de la excepción manda siempre las **cinco** claves (`avisar`, `bloquear`,
+  `dias_gracia`, `prorroga_hasta`, `motivo`): lo que el modal no toca viaja igual que estaba (una prórroga que ya venció no se reenvía) y **Quitar
+  excepción** las manda todas en `null`. Un `PUT` con menos de cinco claves lo rechaza la API con un 422.
+- **El banner del bloqueo**: a una empresa bloqueada, `GET /api/aviso-pago` le dice nivel `bloqueada` y `AvisoPagoBanner` lo pinta igual que cualquier aviso
+  (siempre en rojo), pero con `role="alert"`, ícono de alerta y **sin botón de cerrar** (`puedeCerrarse` solo deja cerrar el aviso previo). El mensaje es el texto de bloqueo que ya trae
+  redactado el servidor, como **texto**. Al intentar emitir, la API responde 502 con ese mismo texto y la pantalla lo muestra como un error normal: el
+  formulario de facturas solo trata un 502 como emisión incierta cuando la respuesta trae `factura_id` (`src/features/invoices/enVuelo.ts`), y un bloqueo
+  no deja ninguna factura (el candado corre antes de reservar el e-NCF) y su respuesta no trae `factura_id`.
+- **Orden de despliegue**: el mismo del aviso (la migración master 027 ya trae las columnas del bloqueo). La API va antes que la web: los esquemas exigen
+  `bloqueo_activo`, `bloqueo_dias_gracia`, `bloqueo_texto`, `texto_bloqueo_efectivo` y, por empresa, `bloquearia_desde`, `bloqueo_desde`, `bloqueada` y
+  `efectivo`; con la web primero la pestaña mostraría «una respuesta que no entendemos». En la API, `CobroBloqueoEmision.php` se sube antes que
+  `ECFEmissionService.php`, `gastoModel.php` y `PosVenta.php`.
+- **Pruebas**: `scripts/test-cobros-tenants.ts` (secciones 13 a 15: contrato con las respuestas reales, simulación, topes y textos copiados del servidor,
+  las funciones de `formatPolitica.ts` y el cableado de la pestaña) y `scripts/test-aviso-pago.ts` (sección 6: la pantalla del bloqueo leída como texto; y el
+  banner, siempre en rojo, en las secciones 1 a 5).
+
 ## Pruebas
 
 ```bash
 node scripts/test-cobros.ts          # contrato, formularios, formato, reloj, store y navegación (sin navegador)
-node scripts/test-cobros-tenants.ts  # el ámbito de tenants: contrato (con el directorio y "No es cliente"), rutas, claves, un store por ámbito, navegación solo para soporte y filtros del directorio; el aviso de vencimiento: contrato, rutas, servicio y la pestaña Avisos
-node scripts/test-aviso-pago.ts       # el banner de la empresa: reglas, contrato con los avisos reales, texto sin HTML, cableado y contraste
+node scripts/test-cobros-tenants.ts  # el ámbito de tenants: contrato (con el directorio y "No es cliente"), rutas, claves, un store por ámbito, navegación solo para soporte y filtros del directorio; el aviso de vencimiento y el bloqueo: contrato, rutas, servicio, la simulación, las funciones puras y la pestaña Avisos y bloqueo
+node scripts/test-aviso-pago.ts       # el banner de la empresa (siempre en rojo, también el del bloqueo): reglas, contrato con los avisos reales, texto sin HTML, cableado y contraste; y la pantalla del bloqueo leída como texto
 node_modules/.bin/tsc --noEmit
 node_modules/.bin/eslint src scripts
 npm run build

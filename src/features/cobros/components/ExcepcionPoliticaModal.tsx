@@ -1,13 +1,15 @@
-// La excepción del aviso de UNA empresa (solo la plataforma): avisarle aunque lo general diga que no, o no avisarle aunque diga que sí, con el
-// motivo (opcional). Reemplaza la excepción entera: "Quitar excepción" la borra y la empresa vuelve a lo general. Si la API rechaza el cambio (una
-// empresa que es parte de un grupo y no su cabeza, por ejemplo), su texto, que dice qué hacer, se muestra aquí.
+// La excepción del aviso y del bloqueo de UNA empresa (solo la plataforma): avisarle aunque lo general diga que no (o no avisarle aunque diga que sí),
+// bloquearle la emisión siempre o nunca, darle otros días de gracia, o una prórroga hasta una fecha; con el motivo (opcional). Reemplaza la excepción
+// entera: "Quitar excepción" la borra y la empresa vuelve a lo general. Si la API rechaza el cambio (una empresa que es parte de un grupo y no su
+// cabeza, por ejemplo), su texto, que dice qué hacer, se muestra aquí.
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Btn, Modal } from '@/components/ui'
 import { ApiError, type EmpresaPolitica, type ExcepcionPoliticaInput } from '@/api'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
 import {
-  EXCEPCION_VACIA, MAX_MOTIVO_EXCEPCION, OPCIONES_AVISAR, avisarDeValor, borradorDeExcepcion, estadoDeExcepcion, valorDeAvisar,
+  EXCEPCION_VACIA, GRACIA_MAX, GRACIA_MIN, MAX_MOTIVO_EXCEPCION, OPCIONES_AVISAR, OPCIONES_BLOQUEAR, avisarDeValor, bloquearDeValor, borradorDeExcepcion,
+  estadoDeExcepcion, valorDeAvisar, valorDeBloquear,
 } from '../formatPolitica'
 import { useGuardarExcepcionPolitica } from '../hooks'
 import { Aviso } from './Aviso'
@@ -39,7 +41,7 @@ export function ExcepcionPoliticaModal({ empresa, hoy, onCerrar }: { empresa: Em
 
   return (
     <Modal
-      title="Excepción del aviso" sub={empresa.nombre} icon="bell" onClose={onCerrar} bloqueado={saving}
+      title="Excepción del aviso y del bloqueo" sub={empresa.nombre} icon="bell" onClose={onCerrar} bloqueado={saving}
       footer={
         <>
           {empresa.excepcion !== null && (
@@ -73,6 +75,39 @@ export function ExcepcionPoliticaModal({ empresa, hoy, onCerrar }: { empresa: Em
         <div className="hint">
           «Lo general» sigue lo que dicen los ajustes; «Sí avisar» le muestra el banner aunque esté apagado en general; «No avisar» no se lo muestra.
         </div>
+      </div>
+      <div className="field">
+        <label className="label" htmlFor="exc-bloquear">Bloquear</label>
+        <select
+          id="exc-bloquear" className="select" value={valorDeBloquear(borrador.bloquear)}
+          onChange={(e) => setBorrador({ ...borrador, bloquear: bloquearDeValor(e.target.value) })}
+        >
+          {OPCIONES_BLOQUEAR.map((o) => <option key={o.valor} value={o.valor}>{o.etiqueta}</option>)}
+        </select>
+        <div className="hint">
+          «Lo general» sigue lo que dicen los ajustes; «Siempre» la bloquea si no paga aunque el bloqueo esté apagado en general; «Nunca» no la bloquea
+          aunque esté encendido. Solo cuenta en producción (ecf).
+        </div>
+      </div>
+      <div className={'field' + (estado.errorGracia ? ' field-error' : '')}>
+        <label className="label" htmlFor="exc-gracia">Días de gracia propios <span className="opt">(opcional)</span></label>
+        <input
+          id="exc-gracia" className="input" inputMode="numeric" maxLength={2} value={borrador.gracia} placeholder="Los de lo general"
+          onChange={(e) => setBorrador({ ...borrador, gracia: e.target.value })}
+        />
+        {estado.errorGracia
+          ? <div className="err-msg">{estado.errorGracia}</div>
+          : <div className="hint">De {GRACIA_MIN} a {GRACIA_MAX}. En blanco usa los días de gracia de lo general.</div>}
+      </div>
+      <div className={'field' + (estado.errorProrroga ? ' field-error' : '')}>
+        <label className="label" htmlFor="exc-prorroga">Prórroga hasta <span className="opt">(opcional)</span></label>
+        <input
+          id="exc-prorroga" className="input" type="date" min={hoy} value={borrador.prorroga}
+          onChange={(e) => setBorrador({ ...borrador, prorroga: e.target.value })}
+        />
+        {estado.errorProrroga
+          ? <div className="err-msg">{estado.errorProrroga}</div>
+          : <div className="hint">No se la bloquea hasta ese día, inclusive, aunque su mensualidad esté vencida. En blanco: sin prórroga.</div>}
       </div>
       <div className="field">
         <label className="label" htmlFor="exc-motivo">Motivo <span className="opt">(opcional)</span></label>
