@@ -8,6 +8,7 @@
 // La decisión (`decidirArchivo`) es pura y la prueba `scripts/test-lectura-factura.ts` en node; el ciclo de
 // `prepararFactura` también, con un reductor falso. Por eso los imports de valor van por ruta relativa con `.ts`.
 import { reducirFoto } from './fotoProducto.ts'
+import type { LecturaGastoData } from '@/api/types'
 
 /** Lo que se envía pesa 1.5 MB o menos: debajo del límite de subida más común del hosting (2 MB) y de lo que acepta el servidor. */
 export const PESO_MAX_ENVIO = 1_572_864
@@ -54,13 +55,28 @@ export function nombreEnvio(tipo: string): string {
 }
 
 /**
- * El cuerpo multipart de POST /api/gastos/leer-factura: un solo campo, `archivo`. Va sin Content-Type propio, para que el
- * navegador agregue el boundary; con uno explícito el API no vería el archivo.
+ * El cuerpo multipart de POST /api/gastos/leer-factura: el campo `archivo` y, solo para «Registrar gasto», el texto `perfil`
+ * («gasto»); sin él es el de siempre, un solo campo, y el API lee con las reglas de la compra. Va sin Content-Type propio, para
+ * que el navegador agregue el boundary; con uno explícito el API no vería el archivo.
  */
-export function formularioLectura(archivo: Blob, nombre?: string): FormData {
+export function formularioLectura(archivo: Blob, nombre?: string, perfil?: 'gasto'): FormData {
   const form = new FormData()
   form.append('archivo', archivo, nombre ?? nombreEnvio(archivo.type))
+  if (perfil !== undefined) form.append('perfil', perfil)
   return form
+}
+
+/** Lo que se le dice a la persona cuando la lectura de un gasto no se puede usar y no hay un texto mejor. */
+export const TEXTO_FALLO_LECTURA_GASTO = 'No se pudo leer la factura. Registra el gasto a mano.'
+
+/**
+ * Comprueba que lo que contestó el API es una lectura de gasto. Una API anterior ignora el campo `perfil` y lee con las reglas de
+ * la compra (con NCF, fecha y tipo de comprobante, y sin concepto): rellenar «Registrar gasto» con eso sería mezclar dos lecturas,
+ * así que se descarta con el texto de fallo de gastos.
+ */
+export function comoLecturaGasto(datos: unknown): LecturaGastoData {
+  if (typeof datos === 'object' && datos !== null && (datos as { perfil?: unknown }).perfil === 'gasto') return datos as LecturaGastoData
+  throw new Error(TEXTO_FALLO_LECTURA_GASTO)
 }
 
 /** Reduce una imagen a un lado y una calidad dados (en el navegador es `reducirFoto`). */

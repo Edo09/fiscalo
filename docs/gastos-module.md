@@ -260,6 +260,66 @@ persona lo revisa contra el papel antes de registrar. Diseño y decisiones: `doc
   `scripts/test-lectura-factura-pantalla.ts` (lector, aplicador, textos del aviso y cableado de los componentes: Node no corre
   JSX, así que los `.tsx` se vigilan por su código fuente) corren sin React ni red.
 
+### Leer un ticket o una factura de una foto en un gasto menor (IA)
+
+En **Registrar gasto** (gasto menor, E43) hay otra tarjeta **Leer de una foto**, hermana de la de la compra: «Subir foto o PDF de
+la factura o ticket». Lee el comprobante y rellena **una línea** del gasto, para no teclear; la persona lo revisa contra el papel
+antes de registrar. Diseño y decisiones: `docs/specs/lectura-factura-gastos.md` del repo del API.
+
+- **Bandera.** La tarjeta sale solo con `lectura_factura_gasto: true` en `GET /api/branding` (`useLecturaGastoActiva()`) y solo
+  en un gasto menor. El API la calcula con la misma regla que `lectura_factura_foto` (proveedor de IA configurado, función no
+  apagada y empresa en el piloto `IA_LECTURA_EMPRESAS`): comparten llaves, piloto y **el mismo cupo del mes**. Sin ella (API sin
+  actualizar, sin llaves o empresa fuera del piloto) el formulario se comporta como antes.
+- **Petición.** La misma ruta, `POST /api/gastos/leer-factura`, con el campo multipart `perfil=gasto` (`leerGastoFoto`,
+  `formularioLectura(archivo, nombre, 'gasto')`): el mismo archivo, la misma reducción de fotos y los mismos errores que la
+  compra. Si el API es anterior y no conoce `perfil`, lee con las reglas de la compra (con NCF y fecha, sin concepto): esa
+  respuesta se descarta (`comoLecturaGasto`) y la persona ve «No se pudo leer la factura. Registra el gasto a mano.» en vez de un
+  formulario a medias.
+- **Qué se rellena** (`aplicarLecturaGasto`, `lecturaGasto.ts`, función pura probada en Node). Un dato cuenta si el servidor lo
+  validó y su confianza es alta o media (con **media** queda «Revísalo»; con **alta**, «leído de la foto»; la marca desaparece si
+  la persona cambia el campo):
+  - **Una sola línea:** concepto, importe, cantidad 1, unidad «Unidad» (43) y servicio o bien. Si el servicio o bien no se leyó
+    con seguridad, se conserva el de la línea (de fábrica, servicio) y queda «Escríbelo tú».
+  - **Importe = el total del papel, ITBIS = 0.** El e-CF de un gasto menor (E43) no lleva ITBIS (su esquema solo trae monto
+    exento y total), así que el ITBIS impreso **no se separa**. Si el papel lo trae, el aviso lo dice: «El papel trae ITBIS
+    (RD$ 744.30). Un gasto menor va sin ITBIS: puse el total completo como importe.»
+  - **Cuándo no se rellena el importe:** si el total no se leyó con seguridad; si el servidor dice que las cifras no cuadran o que
+    una cifra no puede ser (un total en cero, un ITBIS mayor que el posible); o si el documento trae otros cargos (propina legal,
+    ISC…) que el formulario no separa. El aviso dice qué se leyó y por qué no se usó («Total leído: RD$ …») y la persona lo
+    escribe; un total que no se pudo leer sale en «Sin seguridad (escríbelo tú)» con su «Posible: …». Sin subtotal impreso
+    (un ticket simple) el total se rellena igual.
+  - **Proveedor:** como en la compra: con el RNC leído se busca entre los proveedores propios y se elige solo si el RNC es el mismo;
+    si no está, se consulta la DGII y el aviso ofrece **Agregar a mis proveedores** (un clic de la persona, nunca automático). Al
+    elegirlo se enciende «Información del proveedor (opcional)» si estaba apagada. Siempre se muestra «En el papel dice: «…»».
+    Una segunda foto que no elige a ningún proveedor (un ticket sin RNC) no le quita al formulario el que eligió la primera, pero el
+    aviso lo advierte: «El proveedor elegido («…», RNC …) viene de una foto anterior y esta no lo confirma. Revisa que sea el de
+    este comprobante.» (solo mientras el formulario siga mostrándolo; no sale si la lectura lo elige de nuevo, si su RNC es el del
+    proveedor ni si la persona lo cambió o lo quitó). Es solo del gasto: la compra se comporta como antes.
+  - **Nunca:** el e-NCF (lo asigna el sistema), la fecha (la pone el servidor al registrar), el «Tipo de Costos y Gastos» (campo 3
+    del 606: decisión fiscal de la persona) ni el interruptor de emisión a la DGII.
+  - **«Escríbelo tú».** Cada dato que la lectura miró y no rellenó lleva esa marca (junto a su campo, bajo la celda en la línea):
+    la línea se ve vacía o con el valor de fábrica y parecería leída. Sale al escribir en el campo, al deshacer o al cerrar el
+    aviso (`paraEscribir`; `marcaDeCampoGasto` en `aplicadorDeLecturaGasto.ts`).
+- **Cuándo no toca las líneas.** Si la persona ya escribió algo en ellas (un producto, una descripción, un importe o un ITBIS), no
+  se tocan: el aviso lo dice y muestra lo leído como referencia («Ya hay algo escrito en las líneas del gasto, así que no las
+  toqué. Concepto leído: «…» · Total leído: RD$ …»); del formulario solo se aplica el proveedor. Una segunda foto **sí reemplaza**
+  la línea mientras siga siendo exactamente la que escribió la lectura anterior.
+- **Deshacer.** **Deshacer lectura** devuelve las líneas a como estaban justo antes de leer, pero **deja las que la persona
+  agregó después de leer**: quita solo la línea que escribió la lectura (se reconoce por su id, con lo que la persona le haya
+  editado) y, si ya hay otras líneas de la persona, no vuelven las vacías de antes (`lineasAlDeshacer` en `lecturaGasto.ts`); si no
+  agregó nada, vuelven exactamente las de antes. Devuelve también el interruptor «Información del proveedor» si lo encendió la
+  lectura y el proveedor solo si lo eligió la lectura. La **X** del aviso lo cierra y deja lo llenado. Tras deshacer, cerrar el aviso o salir de la pantalla el
+  formulario ya no recuerda qué escribió la lectura: lo que quedó en las líneas se trata como de la persona y una foto nueva no lo
+  reemplaza. «Ver foto» abre el archivo local (`blob:`) en otra pestaña.
+- **Privacidad y cupo.** El mismo texto junto al botón que en la compra (la imagen se envía a un servicio de IA de un tercero;
+  FiscalPoint no la guarda; no nombra al proveedor) y el mismo aviso «Te quedan N lecturas este mes» cuando quedan 10 o menos.
+- **Código.** `lecturaGasto.ts` (reglas y textos), `aplicadorDeLecturaGasto.ts` (el perfil del gasto sobre el núcleo
+  `aplicadorDeLectura.ts`, que la compra comparte sin cambios; avisos y marcas), `useLecturaGasto.ts`, `LecturaGastoPanel.tsx` y
+  `LecturaGastoAviso.tsx`, cableados en `GastoFormView.tsx` junto al bloque de la compra.
+- **Pruebas.** `scripts/test-lectura-gasto.ts` (reglas, sin React ni red) y `scripts/test-lectura-gasto-pantalla.ts` (el núcleo con un
+  perfil de gasto, el aplicador, los textos del aviso y el cableado de los componentes por su código fuente). Los scripts de la
+  compra no cambian.
+
 ### Al salir y al guardar
 
 - Con algo escrito (NCF, proveedor, tipo de costo, líneas o montos), salir (menú, «Cancelar» o «atrás») pregunta antes de perderlo.

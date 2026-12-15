@@ -11,6 +11,11 @@
 //
 // Sin React ni red: el formulario entra como una «superficie» (leer los valores de hoy y ponerlos) y las consultas de
 // proveedores por parámetro, así que `scripts/test-lectura-factura-pantalla.ts` lo prueba en node.
+//
+// El núcleo (`crearAplicador`) sirve a los dos formularios. Lo común es suyo: el orden de lo que pasa, la foto, el proveedor (buscarlo,
+// elegirlo, agregarlo), lo que llega tarde y el aviso. Lo que cambia de un formulario a otro lo pone un PERFIL (`PerfilAplicador`):
+// qué se calcula de la lectura, qué se vuelca y cómo se deshace. Sin perfil es el de la compra, el de siempre; «Registrar gasto» trae
+// el suyo (`aplicadorDeLecturaGasto.ts`).
 import type { GastoTipo } from '@/api/schemas/gasto'
 import type { LecturaFacturaData } from '@/api/types'
 import type { Proveedor } from '@/types/domain'
@@ -53,6 +58,29 @@ export interface SuperficieFormulario {
   poner: PonerEnFormulario
 }
 
+/** Lo mínimo que el núcleo necesita de cualquier formulario: el proveedor de hoy, ponerlo y borrar los errores en línea. */
+export interface SuperficieBase {
+  estado: { proveedor: Proveedor | null }
+  poner: { proveedor(valor: Proveedor | null): void; limpiarErrores(): void }
+}
+
+/**
+ * Lo que cambia de un formulario a otro. `D` es la lectura, `R` su resultado (que trae el RNC leído), `V` los valores del formulario
+ * al leer (para la marca «Escríbelo tú») y `S` la superficie del formulario.
+ */
+export interface PerfilAplicador<D, R extends { rncProveedor: string | null }, V, S extends SuperficieBase> {
+  /**
+   * Decide qué hacer con la lectura, guarda cómo estaba lo que va a tocar y lo vuelca. Devuelve el resultado, los valores de antes y
+   * cómo deshacerlo: `deshacer` devuelve lo que el perfil tocó SIN el proveedor (el núcleo lo restaura después) y recibe la
+   * superficie de ESE momento, no la de `aplicar`: los `set…` de un formulario se rehacen en cada render.
+   */
+  aplicar(lectura: D, superficie: S): { resultado: R; valoresAlLeer: V; deshacer(superficie: S): void }
+  /** Justo después de que el núcleo pone en el formulario un proveedor leído (al encontrarlo entre los propios y al agregarlo). */
+  alElegirProveedor?(superficie: S): void
+  /** Donde el núcleo olvida lo de la lectura: al deshacer, al cerrar el aviso y al salir de la página. */
+  olvidar?(): void
+}
+
 export interface DepsAplicador {
   /** Quién es el proveedor de ese RNC (propio, solo de la DGII o ninguno consultable). Nunca lanza. */
   resolverProveedor(rnc: string): Promise<ProveedorLeido>
@@ -62,12 +90,12 @@ export interface DepsAplicador {
   revocarUrl(url: string): void
 }
 
-/** Lo que el aviso muestra de la lectura vigente. */
-export interface LecturaAplicada {
-  data: LecturaFacturaData
-  resultado: ResultadoLectura
+/** Lo que el aviso muestra de la lectura vigente. Sin argumentos es la de la compra. */
+export interface LecturaAplicada<D = LecturaFacturaData, R = ResultadoLectura, V = CamposLectura> {
+  data: D
+  resultado: R
   /** Los campos del formulario como estaban cuando llegó la lectura: la marca «Escríbelo tú» sale mientras el campo siga así. */
-  valoresAlLeer: CamposLectura
+  valoresAlLeer: V
   /** `blob:` de la foto que se mandó, para «Ver foto». Vive en el navegador hasta que se cierra el aviso o se sale. */
   fotoUrl: string
   /** Lo que se averiguó del RNC leído. Null mientras se busca y si no había un RNC usable. */
@@ -79,8 +107,8 @@ export interface LecturaAplicada {
   errorAgregar: string | null
 }
 
-export interface Aplicador {
-  aplicar(lectura: LecturaFacturaData, archivo: Blob): void
+export interface Aplicador<D = LecturaFacturaData> {
+  aplicar(lectura: D, archivo: Blob): void
   deshacer(): void
   /** Cierra el aviso y deja lo rellenado. Ya no se puede deshacer. */
   descartar(): void
@@ -111,22 +139,59 @@ const textoDeError = (error: unknown, respaldo: string): string => {
   return mensaje === '' ? respaldo : mensaje
 }
 
+/**
+ * El perfil de la compra, el de siempre: `aplicarLectura` decide qué cambia, `volcarCambios` lo pone y la instantánea de lo que se
+ * toca devuelve el formulario a como estaba. Lleva su `antes` en una variable de cierre: un aplicador por formulario.
+ */
+function perfilCompra(): PerfilAplicador<LecturaFacturaData, ResultadoLectura, CamposLectura, SuperficieFormulario> {
+  let antes: CambiosLectura = {}
+  return {
+    aplicar(lectura, { estado, poner }) {
+      const resultado = aplicarLectura({ tipo: estado.tipo, detallar: estado.detallar }, lectura)
+      // Cómo estaba el formulario ANTES de volcar nada: sirve a «Deshacer» y a la marca «Escríbelo tú».
+      const alLeer = camposDe(estado)
+      antes = instantaneaDe(alLeer, resultado.cambios)
+      volcarCambios(resultado.cambios, poner)
+      return { resultado, valoresAlLeer: alLeer, deshacer: (ahora) => volcarCambios(antes, ahora.poner) }
+    },
+    olvidar() {
+      antes = {}
+    },
+  }
+}
+
+/** El de la compra: con tres argumentos es el aplicador de siempre. */
 export function crearAplicador(
   deps: DepsAplicador,
   alCambiar: (lectura: LecturaAplicada | null) => void,
   superficie: () => SuperficieFormulario,
-): Aplicador {
-  let actual: LecturaAplicada | null = null
+): Aplicador
+/** Con un perfil propio (el de «Registrar gasto»): el núcleo es el mismo y solo cambia lo que el perfil decide, vuelca y deshace. */
+export function crearAplicador<D, R extends { rncProveedor: string | null }, V, S extends SuperficieBase>(
+  deps: DepsAplicador,
+  alCambiar: (lectura: LecturaAplicada<D, R, V> | null) => void,
+  superficie: () => S,
+  perfil: PerfilAplicador<D, R, V, S>,
+): Aplicador<D>
+export function crearAplicador<D, R extends { rncProveedor: string | null }, V, S extends SuperficieBase>(
+  deps: DepsAplicador,
+  alCambiar: (lectura: LecturaAplicada<D, R, V> | null) => void,
+  superficie: () => S,
+  perfil?: PerfilAplicador<D, R, V, S>,
+): Aplicador<D> {
+  // Sin perfil es el de la compra (la primera firma lo garantiza: D, R, V y S son los de la compra).
+  const p = perfil ?? (perfilCompra() as unknown as PerfilAplicador<D, R, V, S>)
+  let actual: LecturaAplicada<D, R, V> | null = null
   /** Número de la lectura vigente: lo que se pidió con otro número ya no cuenta. */
   let vuelta = 0
-  /** Cómo estaban los campos que la lectura tocó. */
-  let antes: CambiosLectura = {}
+  /** Cómo deshace el perfil lo que volcó la lectura vigente (sin el proveedor, que es del núcleo). */
+  let deshacerPerfil: ((superficie: S) => void) | null = null
   let proveedorAntes: Proveedor | null = null
   /** La lectura cambió el proveedor del formulario: solo entonces «Deshacer» lo devuelve. */
   let proveedorTocado = false
   let foto: string | null = null
 
-  const publicar = (nueva: LecturaAplicada | null): void => {
+  const publicar = (nueva: LecturaAplicada<D, R, V> | null): void => {
     actual = nueva
     alCambiar(nueva)
   }
@@ -135,9 +200,10 @@ export function crearAplicador(
     foto = null
   }
   const olvidar = (): void => {
-    antes = {}
+    deshacerPerfil = null
     proveedorAntes = null
     proveedorTocado = false
+    p.olvidar?.()
   }
 
   async function buscarProveedor(mia: number, rnc: string, idAlAplicar: string | null): Promise<void> {
@@ -151,11 +217,12 @@ export function crearAplicador(
     let elegido = false
     if (encontrado.tipo === 'propio') {
       // Si la persona eligió a otro proveedor mientras se buscaba, no se le cambia.
-      const { estado, poner } = superficie()
-      if ((estado.proveedor?.id ?? null) === idAlAplicar) {
-        poner.proveedor(encontrado.proveedor)
+      const ahora = superficie()
+      if ((ahora.estado.proveedor?.id ?? null) === idAlAplicar) {
+        ahora.poner.proveedor(encontrado.proveedor)
         proveedorTocado = true
         elegido = true
+        p.alElegirProveedor?.(ahora)
       }
     }
     publicar({ ...actual, proveedor: encontrado, buscando: false, proveedorElegido: elegido })
@@ -163,33 +230,32 @@ export function crearAplicador(
 
   return {
     aplicar(lectura, archivo) {
-      const { estado, poner } = superficie()
-      const resultado = aplicarLectura({ tipo: estado.tipo, detallar: estado.detallar }, lectura)
+      const sup = superficie()
       soltarFoto()
       vuelta += 1
       const mia = vuelta
-      // Cómo estaba el formulario ANTES de volcar nada: sirve a «Deshacer» y a la marca «Escríbelo tú».
-      const alLeer = camposDe(estado)
-      antes = instantaneaDe(alLeer, resultado.cambios)
-      proveedorAntes = estado.proveedor
+      proveedorAntes = sup.estado.proveedor
       proveedorTocado = false
-      volcarCambios(resultado.cambios, poner)
-      poner.limpiarErrores()
+      // El perfil decide, guarda cómo estaba lo que toca y lo vuelca; después, lo común.
+      const hecho = p.aplicar(lectura, sup)
+      deshacerPerfil = hecho.deshacer
+      sup.poner.limpiarErrores()
       foto = deps.crearUrl(archivo)
-      const rnc = resultado.rncProveedor
+      const rnc = hecho.resultado.rncProveedor
       publicar({
-        data: lectura, resultado, valoresAlLeer: alLeer, fotoUrl: foto, proveedor: null, buscando: rnc !== null,
-        proveedorElegido: false, agregando: false, errorAgregar: null,
+        data: lectura, resultado: hecho.resultado, valoresAlLeer: hecho.valoresAlLeer, fotoUrl: foto, proveedor: null,
+        buscando: rnc !== null, proveedorElegido: false, agregando: false, errorAgregar: null,
       })
-      if (rnc !== null) void buscarProveedor(mia, rnc, estado.proveedor?.id ?? null)
+      if (rnc !== null) void buscarProveedor(mia, rnc, sup.estado.proveedor?.id ?? null)
     },
 
     deshacer() {
       if (actual === null) return
-      const { poner } = superficie()
+      const sup = superficie()
       vuelta += 1
-      volcarCambios(antes, poner)
-      if (proveedorTocado) poner.proveedor(proveedorAntes)
+      // Primero lo del perfil, después el proveedor (como siempre).
+      deshacerPerfil?.(sup)
+      if (proveedorTocado) sup.poner.proveedor(proveedorAntes)
       soltarFoto()
       olvidar()
       publicar(null)
@@ -225,8 +291,10 @@ export function crearAplicador(
         return
       }
       if (mia !== vuelta || actual === null) return
-      superficie().poner.proveedor(nuevo)
+      const ahora = superficie()
+      ahora.poner.proveedor(nuevo)
       proveedorTocado = true
+      p.alElegirProveedor?.(ahora)
       publicar({
         ...actual, proveedor: { tipo: 'propio', proveedor: nuevo }, proveedorElegido: true, agregando: false, errorAgregar: null,
       })
@@ -259,7 +327,7 @@ export interface ContenidoAviso {
   fotoUrl: string
 }
 
-function bloqueProveedor(l: LecturaAplicada): ProveedorEnAviso | null {
+export function bloqueProveedor<R extends { rncProveedor: string | null }>(l: LecturaAplicada<unknown, R, unknown>): ProveedorEnAviso | null {
   const rnc = l.resultado.rncProveedor
   if (l.buscando && rnc !== null) return { tipo: 'buscando', linea: `Buscando el proveedor (RNC ${rnc})…`, puedeAgregar: false }
   const p = l.proveedor
@@ -286,7 +354,7 @@ function bloqueProveedor(l: LecturaAplicada): ProveedorEnAviso | null {
  * Se calcula con el proveedor de ahora, no con el de cuando se leyó: si la persona lo corrige, la advertencia desaparece.
  * Sin RNC leído, sin proveedor, o con un proveedor sin RNC guardado, no hay con qué comparar y no se advierte.
  */
-function advertenciaProveedor(l: LecturaAplicada, actual: Proveedor | null): string | null {
+export function advertenciaProveedor<R extends { rncProveedor: string | null }>(l: LecturaAplicada<unknown, R, unknown>, actual: Proveedor | null): string | null {
   const rnc = l.resultado.rncProveedor
   const tipo = l.proveedor?.tipo
   if (rnc === null || actual === null || (tipo !== 'dgii' && tipo !== 'sin-consulta')) return null
@@ -296,7 +364,7 @@ function advertenciaProveedor(l: LecturaAplicada, actual: Proveedor | null): str
 }
 
 /** «Te quedan N lecturas este mes» solo cuando quedan pocas (10 o menos); cualquier otra cosa no se menciona. */
-function textoCupo(restantes: unknown): string | null {
+export function textoCupo(restantes: unknown): string | null {
   if (typeof restantes !== 'number' || !Number.isInteger(restantes) || restantes < 0 || restantes > 10) return null
   if (restantes === 0) return 'Esta fue tu última lectura de este mes.'
   return restantes === 1 ? 'Te queda 1 lectura este mes.' : `Te quedan ${restantes} lecturas este mes.`

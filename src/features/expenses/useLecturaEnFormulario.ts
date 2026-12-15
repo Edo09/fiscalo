@@ -21,7 +21,7 @@ async function buscarPropio(rnc: string): Promise<Proveedor | null> {
 }
 
 /** Las consultas reales: los proveedores propios, la DGII, el alta de un proveedor y la foto local (`blob:`). */
-function depsReales(queryClient: QueryClient): DepsAplicador {
+export function depsReales(queryClient: QueryClient): DepsAplicador {
   return {
     resolverProveedor: (rnc) => resolverProveedor(rnc, { buscar: buscarPropio, consultar: consultarRnc }),
     // Igual que crear un proveedor desde el selector: refresca la lista, avisa y devuelve el proveedor ya con la forma del formulario.

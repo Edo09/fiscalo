@@ -28,8 +28,11 @@ import { baseSoloTotal, lineaDeSoloTotal, modoDeMonto, validarSoloTotal, type Mo
 import { useEnvioDiferido } from './useEnvioDiferido'
 import { LecturaFacturaAviso, MarcaLectura } from './LecturaFacturaAviso'
 import { LecturaFacturaPanel } from './LecturaFacturaPanel'
+import { LecturaGastoAviso, MarcaLecturaGasto } from './LecturaGastoAviso'
+import { LecturaGastoPanel } from './LecturaGastoPanel'
 import { useLecturaEnFormulario } from './useLecturaEnFormulario'
 import { useLecturaFactura } from './useLecturaFactura'
+import { useLecturaGastoActiva, useLecturaGastoEnFormulario } from './useLecturaGasto'
 
 interface Linea {
   id: number
@@ -124,6 +127,25 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
       totalTxt: setTotalTxt,
       itbisTxt: setItbisTxt,
       bienServicio: setBienServicio,
+      proveedor: setProveedor,
+      limpiarErrores: () => { setErrors(emptyGastoErrors()); setErroresMonto({}) },
+    },
+  })
+
+  // Lectura de un ticket o recibo por foto (solo en un gasto menor y con la bandera de branding): escribe UNA línea y, si el proveedor
+  // es uno propio, lo elige y enciende «Información del proveedor». Nunca toca el tipo de costos y gastos ni «Emitir a la DGII»;
+  // «Deshacer lectura» devuelve las líneas, el proveedor y esa casilla a como estaban.
+  const lecturaGastoDisponible = useLecturaGastoActiva() && esGastoMenor
+  const lecturaGasto = useLecturaGastoEnFormulario({
+    estado: { lineas, conProveedor, proveedor },
+    poner: {
+      escribirLinea: (l) => {
+        const id = Date.now()
+        setLineas([{ ...l, id, prodId: '', sku: '' }])
+        return id
+      },
+      restaurarLineas: setLineas,
+      conProveedor: setConProveedor,
       proveedor: setProveedor,
       limpiarErrores: () => { setErrors(emptyGastoErrors()); setErroresMonto({}) },
     },
@@ -425,6 +447,19 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
         </div>
       )}
 
+      {lecturaGastoDisponible && (
+        <div className="mb-md">
+          <LecturaGastoPanel onLeida={lecturaGasto.aplicar} />
+          <LecturaGastoAviso
+            leida={lecturaGasto.leida}
+            proveedorActual={proveedor}
+            onDeshacer={lecturaGasto.deshacer}
+            onAgregar={() => void lecturaGasto.agregarProveedor()}
+            onCerrar={lecturaGasto.descartar}
+          />
+        </div>
+      )}
+
       <Card title="Comprobante">
         <div className="form-grid">
           <div className="field">
@@ -537,7 +572,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
               </div>
               {conProveedor && (
                 <div className="field full">
-                  <label>Proveedor <span className="opt">(busca o crea uno)</span></label>
+                  <label>Proveedor <span className="opt">(busca o crea uno)</span><MarcaLecturaGasto leida={lecturaGasto.leida} campo="proveedor" actual={proveedor?.id ?? null} /></label>
                   <ProveedorCombobox value={proveedor} onChange={setProveedor} />
                 </div>
               )}
@@ -657,6 +692,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                       <tr key={l.id} style={{ cursor: 'default' }}>
                         <td className={le?.description ? 'field-error' : undefined}>
                           <input className="input" style={{ padding: '5px 8px' }} value={l.description} onChange={(e) => updLinea(l.id, 'description', e.target.value)} placeholder="Concepto…" />
+                          {l.id === lineas[0]?.id && <MarcaLecturaGasto leida={lecturaGasto.leida} campo="concepto" actual={l.description} enCelda />}
                           {l.prodId && (
                             <div className="cell-sub row gap-sm" style={{ alignItems: 'center', marginTop: 3 }}>
                               <Icon name="package" size={12} />
@@ -705,9 +741,11 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                             <option value={1}>Bien</option>
                             <option value={2}>Servicio</option>
                           </select>
+                          {l.id === lineas[0]?.id && <MarcaLecturaGasto leida={lecturaGasto.leida} campo="servicio o bien" actual={l.bien_servicio} enCelda />}
                         </td>
                         <td className={le?.amount ? 'field-error' : undefined}>
                           <input className="input num" style={{ padding: '5px 8px', textAlign: 'right' }} type="number" min={0} step="any" inputMode="decimal" value={l.amount} onChange={(e) => updLinea(l.id, 'amount', +e.target.value || 0)} />
+                          {l.id === lineas[0]?.id && <MarcaLecturaGasto leida={lecturaGasto.leida} campo="importe" actual={l.amount} enCelda />}
                           {le?.amount && <div className="err-msg">{le.amount}</div>}
                         </td>
                         <td className={le?.itbis_amount ? 'field-error' : undefined}>

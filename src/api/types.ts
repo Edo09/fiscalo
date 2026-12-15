@@ -1268,6 +1268,33 @@ export interface LecturaFacturaData {
   uso: { limite: number; restantes: number }
 }
 
+/**
+ * Lo leído de un ticket, recibo o factura para «Registrar gasto» (POST /api/gastos/leer-factura con `perfil=gasto`; spec
+ * api-gratex docs/specs/lectura-factura-gastos.md). Sin NCF, fecha ni tipo de comprobante: el e-NCF lo asigna el sistema y la
+ * fecha la pone el servidor al registrar. Una API anterior ignora el campo `perfil` y contesta con la lectura de la compra: sin
+ * `perfil: 'gasto'` la respuesta no se usa (lib/fotoFactura.ts, comoLecturaGasto).
+ */
+export interface LecturaGastoData {
+  perfil: 'gasto'
+  moneda: string | null
+  /** El del emisor, como está impreso. Solo referencia: lo que identifica al proveedor es su RNC. */
+  nombre_proveedor: string | null
+  /** Una línea corta de lo que se compró (hasta 80 caracteres); null si no se entiende. */
+  concepto: string | null
+  /** ¿El papel imprime ITBIS? Un peaje o un parqueo no. Con false, `campos.itbis` es un dato no leído y no una falta. */
+  itbis_impreso: boolean
+  campos: {
+    rnc_proveedor: CampoLeido<string>
+    total: CampoLeido<number>
+    itbis: CampoLeido<number>
+    /** 1 = Bien, 2 = Servicio. */
+    bien_servicio: CampoLeido<1 | 2>
+  }
+  cuadre: LecturaFacturaData['cuadre']
+  avisos: string[]
+  uso: LecturaFacturaData['uso']
+}
+
 // Estadísticas de gastos — GET /api/gastos/stats
 export interface GastoStatsResumen {
   total_gastos: number
@@ -1511,6 +1538,12 @@ export interface BrandingData {
    * «Leer factura». Se lee al cargar la página: un cambio de llaves, de piloto o de tope se ve al recargar.
    */
   lectura_factura_foto?: boolean
+  /**
+   * Lo mismo para el formulario «Registrar gasto» (POST /api/gastos/leer-factura con `perfil=gasto`): el API la calcula con la
+   * misma función y por lo tanto con el mismo valor que `lectura_factura_foto` (mismas llaves, piloto y tope). Ausente si el API
+   * es anterior: no se ofrece «Leer factura» en gastos, porque ese API ignoraría el perfil y leería con las reglas de la compra.
+   */
+  lectura_factura_gasto?: boolean
 }
 
 // ---------------------------------------------------------------------------

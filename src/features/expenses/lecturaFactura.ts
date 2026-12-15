@@ -81,14 +81,14 @@ type TipoRecibido = (typeof RECIBIDOS)[number]
 const esRecibido = (t: string): boolean => (RECIBIDOS as readonly string[]).includes(t)
 
 // Lo que el servidor ya validó se vuelve a comprobar aquí: una lectura mal formada nunca llega al formulario.
-const esTexto = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+export const esTexto = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
 const esFecha = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
-const esNumero = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-const esTotal = (v: unknown): v is number => esNumero(v) && v > 0
-const esItbis = (v: unknown): v is number => esNumero(v) && v >= 0
-const esBienServicio = (v: unknown): v is 1 | 2 => v === 1 || v === 2
+export const esNumero = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+export const esTotal = (v: unknown): v is number => esNumero(v) && v > 0
+export const esItbis = (v: unknown): v is number => esNumero(v) && v >= 0
+export const esBienServicio = (v: unknown): v is 1 | 2 => v === 1 || v === 2
 
-type Evaluado<T> =
+export type Evaluado<T> =
   | { ok: true; valor: T; revisar: boolean }
   | { ok: false; posible: string | null; motivo?: string }
 
@@ -98,7 +98,7 @@ type Evaluado<T> =
  * (el servidor lo manda así; si algún día mandara el valor mismo con esa confianza, también se muestra solo como posible)
  * y el motivo por el que el servidor no lo aceptó.
  */
-function evaluar<T>(c: CampoLeido<T> | null | undefined, valeComo: (v: unknown) => v is T, mostrar: (v: T) => string): Evaluado<T> {
+export function evaluar<T>(c: CampoLeido<T> | null | undefined, valeComo: (v: unknown) => v is T, mostrar: (v: T) => string): Evaluado<T> {
   const confianza = c?.confianza
   if (c && c.valido === true && valeComo(c.valor) && (confianza === 'alta' || confianza === 'media')) {
     return { ok: true, valor: c.valor, revisar: confianza === 'media' }
@@ -118,12 +118,12 @@ function tipoDeNcf(ncf: string): TipoRecibido | null {
   return m ? (`E${m[1]}` as TipoRecibido) : null
 }
 
-const dos = (n: number): string => n.toFixed(2)
+export const dos = (n: number): string => n.toFixed(2)
 /** RD$ 1,180.00 (miles con coma y dos decimales, a mano: `Intl` cambia de un navegador a otro). */
-const rd = (n: number): string => `RD$ ${dos(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
+export const rd = (n: number): string => `RD$ ${dos(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`
 
 /** La línea de «sin seguridad» de un dato. Si resultara usable (quien llama ya lo descartó), no lleva pista. */
-const sinSeg = (campo: string, e: Evaluado<unknown>): CampoSinSeguridad => {
+export const sinSeg = (campo: string, e: Evaluado<unknown>): CampoSinSeguridad => {
   if (e.ok) return { campo, posible: null }
   return e.motivo === undefined ? { campo, posible: e.posible } : { campo, posible: e.posible, motivo: e.motivo }
 }
@@ -259,7 +259,7 @@ export function resumenRellenado(r: ResultadoLectura, proveedor: boolean): strin
 }
 
 /** Una por dato que la persona tiene que escribir: «fecha. Posible: 2026-12-10», «ITBIS. La fecha es futura.» o «ITBIS». */
-export function lineasSinSeguridad(r: ResultadoLectura): string[] {
+export function lineasSinSeguridad(r: Pick<ResultadoLectura, 'sinSeguridad'>): string[] {
   return r.sinSeguridad.map((s) => {
     if (s.posible !== null) return `${s.campo}. Posible: ${s.posible}`
     return s.motivo === undefined ? s.campo : `${s.campo}. ${s.motivo}`

@@ -10,6 +10,9 @@
 //
 // Sin React ni red: las dos piezas (preparar el archivo y leerlo) entran por parámetro y el estado sale por callbacks, así que
 // `scripts/test-lectura-factura-pantalla.ts` lo prueba en node con piezas falsas.
+//
+// Sirve a los dos formularios: el de la compra (lo de arriba, `LecturaFacturaData`) y «Registrar gasto» (`crearLector<LecturaGastoData>`
+// con su propio `textoFallo`, que dice «el gasto» donde el de la compra dice «la compra»). El orden de lo que pasa es el mismo.
 import type { LecturaFacturaData } from '@/api/types'
 
 export type EstadoLector = 'reposo' | 'preparando' | 'leyendo'
@@ -17,16 +20,18 @@ export type EstadoLector = 'reposo' | 'preparando' | 'leyendo'
 /** Cuando el error no trae un texto que decirle a la persona (no debería pasar: el servidor y la preparación traen el suyo). */
 export const TEXTO_FALLO_LECTURA = 'No se pudo leer la factura. Registra la compra a mano.'
 
-export interface DepsLector {
+export interface DepsLector<D = LecturaFacturaData> {
   /** Deja el archivo listo para mandar (foto reducida o PDF tal cual). Lanza con un texto para la persona si no se puede. */
   preparar(archivo: File): Promise<Blob>
   /** Manda lo preparado al servidor. `signal` se cancela con «Cancelar». */
-  leer(archivo: Blob, signal: AbortSignal): Promise<LecturaFacturaData>
+  leer(archivo: Blob, signal: AbortSignal): Promise<D>
   alCambiar(estado: EstadoLector): void
   /** La lectura y el archivo que se mandó a leer (el que «Ver foto» muestra). */
-  alLeer(lectura: LecturaFacturaData, archivo: Blob): void
+  alLeer(lectura: D, archivo: Blob): void
   /** Un texto de error, o null al empezar una lectura nueva (borra el de la anterior). */
   alFallar(texto: string | null): void
+  /** Lo que se muestra cuando el error no trae un texto. Por defecto `TEXTO_FALLO_LECTURA` (el de la compra). */
+  textoFallo?: string
 }
 
 export interface Lector {
@@ -35,12 +40,12 @@ export interface Lector {
   cancelar(): void
 }
 
-const textoDe = (error: unknown): string => {
+const textoDe = (error: unknown, respaldo: string): string => {
   const mensaje = error instanceof Error ? error.message.trim() : ''
-  return mensaje === '' ? TEXTO_FALLO_LECTURA : mensaje
+  return mensaje === '' ? respaldo : mensaje
 }
 
-export function crearLector(deps: DepsLector): Lector {
+export function crearLector<D = LecturaFacturaData>(deps: DepsLector<D>): Lector {
   let estado: EstadoLector = 'reposo'
   /** Número de la lectura en curso. Cancelar o empezar otra lo cambia: la anterior queda sin vigencia. */
   let vuelta = 0
@@ -67,7 +72,7 @@ export function crearLector(deps: DepsLector): Lector {
       poner('preparando')
 
       let preparado: Blob
-      let lectura: LecturaFacturaData
+      let lectura: D
       try {
         preparado = await deps.preparar(archivo)
         if (!vigente()) return
@@ -77,7 +82,7 @@ export function crearLector(deps: DepsLector): Lector {
         if (!vigente()) return
         control = null
         poner('reposo')
-        deps.alFallar(textoDe(error))
+        deps.alFallar(textoDe(error, deps.textoFallo ?? TEXTO_FALLO_LECTURA))
         return
       }
       if (!vigente()) return

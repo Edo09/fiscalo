@@ -94,6 +94,7 @@ export {
   createGasto,
   emitirGasto,
   leerFacturaFoto,
+  leerGastoFoto,
   type OpcionesLectura,
 } from './gastos'
 export {

@@ -1,7 +1,7 @@
 // Servicio: gastos (módulo de egresos / e-CF de compras).
 import { errorDeValidacion, esTecnico, type TextosCampos } from './errores'
 import { getJson, postJson, getBlob, getList, qs, request } from './http'
-import { formularioLectura } from '@/lib/fotoFactura'
+import { comoLecturaGasto, formularioLectura } from '@/lib/fotoFactura'
 import { senalConLimite } from '@/lib/senalConLimite'
 import { createGastoSchema } from './schemas/gasto'
 import type {
@@ -10,6 +10,7 @@ import type {
   GastoRow,
   GastoStatsData,
   LecturaFacturaData,
+  LecturaGastoData,
   ListResult,
 } from './types'
 
@@ -106,6 +107,20 @@ export function leerFacturaFoto(archivo: Blob, opciones: OpcionesLectura = {}): 
     body: formularioLectura(archivo, opciones.nombre),
     signal: senalConLimite(opciones.signal, TIEMPO_LECTURA_MS),
   })
+}
+
+/**
+ * Lee un ticket, recibo o factura para «Registrar gasto»: el mismo POST /api/gastos/leer-factura con el campo `perfil` = «gasto».
+ * Devuelve proveedor, concepto, total, ITBIS y tipo (bien o servicio), cada uno con su confianza. Es la misma función del
+ * servidor: un solo cupo del mes para compras y gastos. Una API anterior ignora el campo `perfil` y lee con las reglas de la
+ * compra: esa respuesta se descarta (`comoLecturaGasto`). No guarda nada; los errores traen texto en llano, como en la compra.
+ */
+export async function leerGastoFoto(archivo: Blob, opciones: OpcionesLectura = {}): Promise<LecturaGastoData> {
+  return comoLecturaGasto(await request<unknown>('/api/gastos/leer-factura', {
+    method: 'POST',
+    body: formularioLectura(archivo, opciones.nombre, 'gasto'),
+    signal: senalConLimite(opciones.signal, TIEMPO_LECTURA_MS),
+  }))
 }
 
 export async function createGasto(input: CreateGastoInput): Promise<GastoRow> {
