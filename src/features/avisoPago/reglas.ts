@@ -6,15 +6,6 @@ import type { AvisoPago, NivelPago } from '@/api'
 /** La clave de sessionStorage donde se recuerda el último aviso que la persona cerró. */
 export const CLAVE_CERRADO = 'fiscalo.avisoPago.cerrado'
 
-/** El tono visual de cada nivel. `danger` (la emisión ya está bloqueada) es de la Entrega 2: hoy el servidor no manda `bloqueada`. */
-export function tonoDe(nivel: NivelPago): 'info' | 'warning' | 'danger' {
-  switch (nivel) {
-    case 'bloqueada': return 'danger'
-    case 'vencido': return 'warning'
-    default: return 'info'
-  }
-}
-
 /** Solo el aviso previo se puede cerrar: uno vencido o un bloqueo se quedan hasta que se pague. */
 export function puedeCerrarse(nivel: NivelPago): boolean {
   return nivel === 'por_vencer'

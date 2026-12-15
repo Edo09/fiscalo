@@ -1,10 +1,11 @@
 // La franja que avisa a la empresa que su mensualidad está por vencer o ya venció (api-gratex GET /api/aviso-pago).
 // El texto sale ya redactado del servidor y se pinta SIEMPRE como texto, nunca como HTML. No lleva montos.
+// Va siempre en rojo, sea cual sea el nivel (pedido del dueño, 2026-12-15): el texto, el icono y el botón de cerrar distinguen un aviso de otro.
 import { useState } from 'react'
 import { Btn, Icon } from '@/components/ui'
 import { getToken } from '@/stores/auth'
 import '@/styles/aviso-pago.css'
-import { claveDeCierre, guardarCerrado, leerCerrado, puedeCerrarse, tonoDe } from './reglas'
+import { claveDeCierre, guardarCerrado, leerCerrado, puedeCerrarse } from './reglas'
 import { useAvisoPago } from './useAvisoPago'
 
 /** sessionStorage, o null si el navegador no deja tocarlo (modo privado, un iframe sin permiso). */
@@ -28,7 +29,6 @@ export function AvisoPagoBanner() {
   const clave = claveDeCierre(getToken(), aviso)
   if (cerrado === clave) return null
 
-  const tono = tonoDe(aviso.nivel)
   const cerrar = () => {
     const almacen = almacenDeSesion()
     if (almacen !== null) guardarCerrado(almacen, clave)
@@ -36,8 +36,8 @@ export function AvisoPagoBanner() {
   }
 
   return (
-    <div className={`avp avp-${tono}`} role={tono === 'danger' ? 'alert' : 'status'}>
-      <Icon name={aviso.nivel === 'por_vencer' ? 'info' : 'alert-triangle'} size={16} />
+    <div className="avp" role={aviso.nivel === 'bloqueada' ? 'alert' : 'status'}>
+      <Icon name={aviso.nivel === 'por_vencer' ? 'info' : 'alert-triangle'} size={20} />
       <span className="avp-texto">{aviso.mensaje}</span>
       {puedeCerrarse(aviso.nivel) && (
         <Btn type="button" variant="ghost" size="sm" icon="x" aria-label="Cerrar el aviso" title="Cerrar" onClick={cerrar} />

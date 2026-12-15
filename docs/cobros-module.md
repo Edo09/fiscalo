@@ -142,7 +142,7 @@ La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por 
   vencimiento» (1 a 30), el texto (hasta 500 caracteres; vacío usa el por defecto, que se muestra de ayuda junto a la lista de marcadores `{cuando}`,
   `{vence}`, `{bloqueo}`, `{bloqueo_desde}` y `{gracia}`) y **Guardar**, apagado mientras no haya cambios o los días no valgan. Solo se manda lo que
   cambió (`PUT /api/cobros-tenants/politica`) y un error de la API (422) se muestra con su texto. Abajo, la tabla **Empresas (hoy …)** con cada
-  empresa tipo app: ambiente, vencimiento, nivel de pago (Al día / Por vencer / Vencido / Bloqueada, con el tono que ve la empresa en su banner) y su
+  empresa tipo app: ambiente, vencimiento, nivel de pago (Al día / Por vencer / Vencido / Bloqueada, en verde, azul, ámbar y rojo; el banner de la empresa va siempre en rojo) y su
   **excepción**. **Excepción…** abre `ExcepcionPoliticaModal` (Avisar: lo general / sí / no, y un motivo opcional; **Quitar excepción** manda todo en
   `null`: `PUT /api/cobros-tenants/clientes/{id}/politica`). La pestaña guarda solo el id de la empresa que se edita: el modal recibe su fila de ahora.
   Las etiquetas, el borrador del formulario y la excepción son funciones puras de `formatPolitica.ts`. El texto por defecto y los topes se copian del

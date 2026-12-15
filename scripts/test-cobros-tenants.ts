@@ -45,7 +45,6 @@ import {
   avisarDeValor, borradorDeGeneral, detalleNivel, diasAntesDe, estadoDelBorrador, etiquetaAvisar, etiquetaNivel, excepcionDeBorrador,
   fechaCorta as fechaCortaPolitica, resumenExcepcion, sinCambiosExcepcion, tonoNivel, valorDeAvisar,
 } from '../src/features/cobros/formatPolitica.ts'
-import { tonoDe } from '../src/features/avisoPago/reglas.ts'
 import {
   NAV, TITLES, debeSalirDeVista, navModuleFor, navSoloAccesoGlobal, navSoloAdmin, navTopFor, puedeVerItem, puedeVerVista,
 } from '../src/config/navigation.ts'
@@ -528,9 +527,8 @@ chk('src/api/index.ts exporta el servicio del banner y los tipos nuevos',
 console.log('\n14. Pestaña Avisos (solo la plataforma): etiquetas, borrador de los ajustes, excepción de una empresa y su cableado')
 igual('etiquetaNivel: los cuatro niveles del servidor, con su texto', NIVELES_PAGO.map(etiquetaNivel), ['Al día', 'Por vencer', 'Vencido', 'Bloqueada'])
 igual('etiquetaAvisar: lo general, sí avisar y no avisar', [null, true, false].map(etiquetaAvisar), ['Lo general', 'Sí avisar', 'No avisar'])
-igual('el tono de cada nivel: al día en verde, por vencer informa, vencido avisa y bloqueada es de peligro', NIVELES_PAGO.map(tonoNivel), ['success', 'info', 'warning', 'danger'])
-chk('...y es el mismo que ve la empresa en su banner (tonoDe): soporte ve el color que ve el tenant',
-  (['por_vencer', 'vencido', 'bloqueada'] as const).every((n) => tonoNivel(n) === tonoDe(n)))
+igual('el tono de cada nivel (la escala de soporte): al día en verde, por vencer informa, vencido avisa y bloqueada es de peligro; el banner de la empresa, en cambio, va siempre en rojo',
+  NIVELES_PAGO.map(tonoNivel), ['success', 'info', 'warning', 'danger'])
 const empPol = (id: number) => pol?.empresas.find((e) => e.id === id)
 const excUno = empPol(1)?.excepcion ?? null
 igual('resumenExcepcion: Ninguna sin excepción; con una, lo que cambia (no avisar, sí avisar); y una que solo trae una nota queda en lo general',

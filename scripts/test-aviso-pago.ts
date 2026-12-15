@@ -1,16 +1,17 @@
 // El banner de la mensualidad (src/features/avisoPago y GET /api/aviso-pago de api-gratex), sin navegador ni servidor:
-//   1. REGLAS: el tono de cada nivel, qué aviso se puede cerrar, la clave de lo cerrado (por aviso y por sesión) y su almacén.
+//   1. REGLAS: qué aviso se puede cerrar, la clave de lo cerrado (por aviso y por sesión) y su almacén.
 //   2. CONTRATO: las respuestas REALES del API (scripts/fixtures/cobros-tenants/aviso-pago-*.json, volcadas por
 //      `php tools/test_cobros_politica.php --fixtures=<carpeta>` en api-gratex) pasan por el esquema de la web.
 //   3. TEXTO, NUNCA HTML (RF4): el mensaje del servidor se pinta como texto de un nodo de React, sin HTML.
 //   4. CABLEADO: lo que Node no carga (el hook, el componente, App.tsx y la hoja de estilos) se lee como texto.
-//   5. LEGIBILIDAD: el texto del banner sobre el fondo de cada tono llega a 4.5:1 (AA) en el tema claro y en el oscuro.
+//   5. LEGIBILIDAD: el banner va siempre en rojo (pedido del dueño, 2026-12-15): el texto sobre su fondo llega a 4.5:1 (AA) y el icono
+//      rojo a 3:1 (WCAG 1.4.11: no es texto), en el tema claro y en el oscuro.
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-aviso-pago.ts
 import { readFileSync } from 'node:fs'
 import { NIVELES_PAGO, avisoPagoSchema } from '../src/api/schemas/cobros.ts'
-import { CLAVE_CERRADO, claveAviso, claveDeCierre, guardarCerrado, huella, leerCerrado, puedeCerrarse, tonoDe } from '../src/features/avisoPago/reglas.ts'
+import { CLAVE_CERRADO, claveAviso, claveDeCierre, guardarCerrado, huella, leerCerrado, puedeCerrarse } from '../src/features/avisoPago/reglas.ts'
 
 let fallos = 0
 let total = 0
@@ -30,9 +31,7 @@ const fuente = (ruta: string) => readFileSync(new URL(`../${ruta}`, import.meta.
 const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
 // ---------------------------------------------------------------------------
-console.log('1. Reglas: el tono, lo que se puede cerrar y la clave de lo cerrado')
-igual('el tono de cada nivel: por vencer y al día informan, vencido avisa con cuidado y bloqueada es de peligro',
-  NIVELES_PAGO.map((n) => [n, tonoDe(n)]), [['al_dia', 'info'], ['por_vencer', 'info'], ['vencido', 'warning'], ['bloqueada', 'danger']])
+console.log('1. Reglas: lo que se puede cerrar y la clave de lo cerrado')
 igual('solo el aviso previo (por vencer) se puede cerrar: uno vencido o un bloqueo se quedan hasta que se pague',
   NIVELES_PAGO.map((n) => [n, puedeCerrarse(n)]), [['al_dia', false], ['por_vencer', true], ['vencido', false], ['bloqueada', false]])
 
@@ -93,10 +92,13 @@ chk('el componente no pinta HTML: ni dangerouslySetInnerHTML, ni innerHTML, ni i
   !/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write/.test(banner))
 chk('...el mensaje va como hijo de un <span> ({aviso.mensaje}): React lo escapa', /<span className="avp-texto">\{aviso\.mensaje\}<\/span>/.test(banner))
 chk('...el icono es info (por vencer) o alert-triangle (el resto), de los que ya existen en el Icon', /'info'/.test(banner) && /'alert-triangle'/.test(banner))
+chk('...y mide 20 px (un poco más que los 16 de antes: pedido del dueño, 2026-12-15)',
+  /<Icon name=\{aviso\.nivel === 'por_vencer' \? 'info' : 'alert-triangle'\} size=\{20\} \/>/.test(banner))
 chk('...solo se cierra lo que puedeCerrarse(nivel), con un botón con nombre accesible, y lo cerrado se guarda con guardarCerrado',
   /puedeCerrarse\(aviso\.nivel\)/.test(banner) && /aria-label="Cerrar el aviso"/.test(banner) && /guardarCerrado\(/.test(banner) && /leerCerrado\(/.test(banner))
 chk('...lo cerrado se ata a la sesión: la clave sale de claveDeCierre(getToken(), aviso)', /claveDeCierre\(getToken\(\), aviso\)/.test(banner))
-chk('...avisa a quien lee la pantalla: role="status" en info y warning, y "alert" en danger', /role=\{tono === 'danger' \? 'alert' : 'status'\}/.test(banner))
+chk('...avisa a quien lee la pantalla: role="status" para el aviso y el vencido, y "alert" solo para el bloqueo', /role=\{aviso\.nivel === 'bloqueada' \? 'alert' : 'status'\}/.test(banner))
+chk('...y va siempre en rojo: una sola clase (avp), sin un tono según el nivel (ni tonoDe ni avp-${tono})', /className="avp"/.test(banner) && !/tonoDe|avp-\$\{/.test(banner))
 
 // ---------------------------------------------------------------------------
 console.log('\n4. Cableado: el hook, App.tsx y la hoja de estilos, leídos como texto (Node no los carga)')
@@ -113,13 +115,15 @@ chk('App.tsx monta <AvisoPagoBanner /> después de <Navbar y antes del contenido
 chk('...y lo importa de @/features/avisoPago/AvisoPagoBanner', /import \{ AvisoPagoBanner \} from '@\/features\/avisoPago\/AvisoPagoBanner'/.test(app))
 chk('el componente importa su hoja de estilos', /import '@\/styles\/aviso-pago\.css'/.test(banner))
 const css = sinComentarios(fuente('src/styles/aviso-pago.css'))
-chk('la hoja define .avp, .avp-info y .avp-warning', ['.avp', '.avp-info', '.avp-warning'].every((c) => new RegExp(`${c.replace('.', '\\.')}\\s*[,{]`).test(css)))
+chk('la hoja define .avp (la franja, en rojo) y .avp > .lucide (el icono), y ya no hay un tono por nivel (.avp-info, .avp-warning, .avp-danger)',
+  /\.avp\s*\{/.test(css) && /\.avp\s*>\s*\.lucide\s*\{/.test(css) && !/\.avp-(info|warning|danger)\b/.test(css))
 chk('...y usa solo las variables del tema: ningún color escrito a mano (#abc, rgb(), hsl())', !/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/.test(css), css.match(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/g))
-chk('...y el color del texto lo pone solo .avp (un tono no cambia el color del texto: la legibilidad de la sección 5 vale para todos)',
-  (css.match(/(?:^|[;{\s])color\s*:/g) ?? []).length === 1, css.match(/[^\n{]*\{[^}]*(?:^|[;{\s])color\s*:[^}]*\}/g))
+chk('...y solo hay dos colores de texto o de trazo: el del texto (.avp, --text) y el del icono (.avp > .lucide, --danger); la legibilidad de la sección 5 mide los dos',
+  (css.match(/(?:^|[;{\s])color\s*:/g) ?? []).length === 2 && /\.avp\s*\{[^}]*\bcolor:\s*var\(--text\)/.test(css) && /\.avp\s*>\s*\.lucide\s*\{[^}]*\bcolor:\s*var\(--danger\)/.test(css),
+  css.match(/[^\n{]*\{[^}]*(?:^|[;{\s])color\s*:[^}]*\}/g))
 
 // ---------------------------------------------------------------------------
-console.log('\n5. Legibilidad: el texto del banner sobre el fondo de cada tono, en los dos temas')
+console.log('\n5. Legibilidad: el texto y el icono del banner sobre su fondo rojo, en los dos temas')
 /** Las variables de tema de cada modo, con la cascada de main.tsx: `:root` (los dos modos) y `[data-theme="dark"]` (solo el oscuro), de cada hoja y en su orden; gana el último. */
 const variablesDeTema = (modo: 'claro' | 'oscuro') => {
   const v = new Map<string, string>()
@@ -141,17 +145,17 @@ const contraste = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05)
 }
 const esHex = (s: string | undefined): s is string => s !== undefined && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s)
-chk('la hoja pinta el texto con --text y el fondo de cada tono con su variable suave (--info-soft, --warning-soft)',
-  /\.avp\s*\{[^}]*\bcolor:\s*var\(--text\)/.test(css) && /\.avp-info\s*\{[^}]*background:\s*var\(--info-soft\)/.test(css) && /\.avp-warning\s*\{[^}]*background:\s*var\(--warning-soft\)/.test(css))
+chk('la hoja pinta el texto con --text, el fondo con --danger-soft y el borde con --danger (el rojo del tema)',
+  /\.avp\s*\{[^}]*\bcolor:\s*var\(--text\)/.test(css) && /\.avp\s*\{[^}]*\bbackground:\s*var\(--danger-soft\)/.test(css) && /\.avp\s*\{[^}]*\bborder:\s*1px solid var\(--danger\)/.test(css))
 for (const modo of ['claro', 'oscuro'] as const) {
   const v = variablesDeTema(modo)
-  const pares = (['info', 'warning'] as const).map((t) => [t, v.get('--text'), v.get(`--${t}-soft`)] as const)
-  chk(`tema ${modo}: --text y los fondos suaves son colores hexadecimales que se pueden medir`, pares.every(([, t, f]) => esHex(t) && esHex(f)), pares)
-  for (const [tono, texto, fondo] of pares) {
-    if (!esHex(texto) || !esHex(fondo)) continue
-    const c = contraste(texto, fondo)
-    chk(`tema ${modo}, tono ${tono}: el texto (${texto}) sobre el fondo (${fondo}) llega a 4.5:1 (AA)`, c >= 4.5, Math.round(c * 100) / 100)
-  }
+  const [texto, fondo, rojo] = [v.get('--text'), v.get('--danger-soft'), v.get('--danger')]
+  chk(`tema ${modo}: --text, --danger-soft y --danger son colores hexadecimales que se pueden medir`, esHex(texto) && esHex(fondo) && esHex(rojo), [texto, fondo, rojo])
+  if (!esHex(texto) || !esHex(fondo) || !esHex(rojo)) continue
+  const cTexto = contraste(texto, fondo)
+  chk(`tema ${modo}: el texto (${texto}) sobre el fondo rojo suave (${fondo}) llega a 4.5:1 (AA)`, cTexto >= 4.5, Math.round(cTexto * 100) / 100)
+  const cIcono = contraste(rojo, fondo)
+  chk(`tema ${modo}: el icono rojo (${rojo}) sobre el fondo rojo suave (${fondo}) llega a 3:1 (no es texto: WCAG 1.4.11)`, cIcono >= 3, Math.round(cIcono * 100) / 100)
 }
 
 console.log(`\n${total - fallos}/${total} OK`)

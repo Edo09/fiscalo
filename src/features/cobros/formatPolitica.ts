@@ -44,7 +44,10 @@ export type TonoNivel = 'success' | 'info' | 'warning' | 'danger'
 
 const TONO_NIVEL: Record<NivelPago, TonoNivel> = { al_dia: 'success', por_vencer: 'info', vencido: 'warning', bloqueada: 'danger' }
 
-/** El tono de la etiqueta de cada nivel: el mismo que ve la empresa en su banner (avisoPago/reglas.ts), con el verde para quien está al día. */
+/**
+ * El tono de la etiqueta de cada nivel en la pestaña de soporte: verde al día, azul por vencer, ámbar vencido y rojo bloqueada. Es la escala de
+ * soporte para ver de un vistazo quién está peor: el banner de la empresa (avisoPago) va siempre en rojo, sea cual sea el nivel.
+ */
 export function tonoNivel(n: NivelPago): TonoNivel {
   return TONO_NIVEL[n]
 }
