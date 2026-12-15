@@ -178,7 +178,7 @@ candado vive en la API, dentro de `ECFEmissionService::emitir`). **Viene apagado
   `dias_gracia`, `prorroga_hasta`, `motivo`): lo que el modal no toca viaja igual que estaba (una prórroga que ya venció no se reenvía) y **Quitar
   excepción** las manda todas en `null`. Un `PUT` con menos de cinco claves lo rechaza la API con un 422.
 - **El banner del bloqueo**: a una empresa bloqueada, `GET /api/aviso-pago` le dice nivel `bloqueada` y `AvisoPagoBanner` lo pinta igual que cualquier aviso
-  (siempre en rojo), pero con `role="alert"`, ícono de alerta y **sin botón de cerrar** (`puedeCerrarse` solo deja cerrar el aviso previo). El mensaje es el texto de bloqueo que ya trae
+  (siempre en rojo y, como todos, sin botón de cerrar), pero con `role="alert"` e ícono de alerta. El mensaje es el texto de bloqueo que ya trae
   redactado el servidor, como **texto**. Al intentar emitir, la API responde 502 con ese mismo texto y la pantalla lo muestra como un error normal: el
   formulario de facturas solo trata un 502 como emisión incierta cuando la respuesta trae `factura_id` (`src/features/invoices/enVuelo.ts`), y un bloqueo
   no deja ninguna factura (el candado corre antes de reservar el e-NCF) y su respuesta no trae `factura_id`.
