@@ -126,7 +126,7 @@ Segunda pantalla con el **mismo cuerpo** que Cobros, para lo que **la plataforma
 
 ## Aviso de vencimiento (el banner y la pestaña Avisos y bloqueo)
 
-La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por vencer o vencida con un **banner dentro de la app**
+La plataforma le avisa a cada empresa **tipo app** que su suscripción está por vencer o vencida con un **banner dentro de la app**
 (`api-gratex/docs/modules/cobros.md`, "Aviso de vencimiento"). No se envía correo ni WhatsApp. Dos piezas del lado web:
 
 - **El banner de la empresa** (`src/features/avisoPago/`, montado en `App.tsx` entre la barra superior y el contenido; lo ve cualquier empresa, no
@@ -200,6 +200,7 @@ candado vive en la API, dentro de `ECFEmissionService::emitir`). **Viene apagado
 ```bash
 node scripts/test-cobros.ts          # contrato, formularios, formato, reloj, store y navegación (sin navegador)
 node scripts/test-cobros-tenants.ts  # el ámbito de tenants: contrato (con el directorio y "No es cliente"), rutas, claves, un store por ámbito, navegación solo para soporte y filtros del directorio; el aviso de vencimiento y el bloqueo: contrato, rutas, servicio, la simulación, las funciones puras y la pestaña Avisos y bloqueo
+node scripts/test-vocabulario.ts      # el vocabulario: lo que se lee en pantalla dice «suscripción», nunca «mensualidad» (mira los textos con el compilador de TypeScript, no los comentarios)
 node scripts/test-aviso-pago.ts       # el banner de la empresa (siempre en rojo, también el del bloqueo): reglas, contrato con los avisos reales, texto sin HTML, cableado y contraste; y la pantalla del bloqueo leída como texto
 node_modules/.bin/tsc --noEmit
 node_modules/.bin/eslint src scripts

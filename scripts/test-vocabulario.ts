@@ -69,17 +69,8 @@ const conocidos = ['src/features/cobros/components/SinPagoModal.tsx', 'src/featu
 chk(`el barrido ve los archivos de los cobros, del aviso y de los servicios (${archivos.length}) y entre ellos los de soporte`,
   archivos.length > 30 && conocidos.every((a) => archivos.includes(a)), { archivos: archivos.length, faltan: conocidos.filter((a) => !archivos.includes(a)) })
 const textosPorArchivo = new Map(archivos.map((a) => [a, textosDe(a, readFileSync(join(raiz, a), 'utf8'))]))
-// Lo que todavía dice «mensualidad» porque espera al servidor: el texto de fábrica del aviso lo guarda el API (CobroPolitica::TEXTO_AVISO) y la web lo copia
-// tal cual para mostrarle a soporte lo que ven las empresas cuando no hay un texto propio. En producción el API aún dice «mensualidad» (el cambio sube con la
-// Entrega 2), y la copia no puede adelantarse: sería mostrar una frase que ninguna empresa lee. Esta lista se vacía cuando sube el servidor.
-const PENDIENTES: Record<string, string> = {
-  'src/features/cobros/formatPolitica.ts': 'el texto de fábrica del aviso en producción todavía dice «mensualidad»',
-}
 const infractores = [...textosPorArchivo].flatMap(([archivo, textos]) => textos.filter((t) => MALA.test(t)).map((t) => `${archivo}: ${t.trim().slice(0, 100)}`))
-const propios = infractores.filter((i) => !Object.keys(PENDIENTES).some((p) => i.startsWith(`${p}: `)))
-chk('ningún texto de pantalla dice «mensualidad» (banner, pestaña Avisos, modales, ayudas, avisos emergentes y rótulos de ejemplo), salvo lo que espera al servidor', propios.length === 0, propios)
-chk('...y lo que espera al servidor sigue esperándolo: si ya dice «suscripción», se quita de PENDIENTES',
-  Object.keys(PENDIENTES).every((p) => infractores.some((i) => i.startsWith(`${p}: `))), Object.keys(PENDIENTES))
+chk('ningún texto de pantalla dice «mensualidad» (banner, pestaña Avisos, modales, ayudas, avisos emergentes, textos de fábrica y rótulos de ejemplo)', infractores.length === 0, infractores)
 
 // ---------------------------------------------------------------------------
 console.log('\n3. Lo que dice ahora: las frases de soporte que antes nombraban la mensualidad')
@@ -95,6 +86,12 @@ chk('el directorio avisa que la empresa vuelve a contar como la que paga la susc
 const avisos = frases('src/features/cobros/components/AvisosBloqueoTab.tsx')
 chk('la pestaña Avisos habla de la suscripción por vencer o vencida, y su ayuda de los días de antelación dice que una suscripción vencida se sigue mostrando',
   avisos.some((t) => t.includes('mientras su suscripción esté por vencer o vencida')) && avisos.some((t) => t.includes('una suscripción vencida se sigue mostrando hasta que se pague')), avisos)
+const excepcion = frases('src/features/cobros/components/ExcepcionPoliticaModal.tsx')
+chk('el modal de la excepción dice que no se bloquea a la empresa hasta la prórroga aunque su suscripción esté vencida',
+  excepcion.some((t) => t.includes('aunque su suscripción esté vencida')), excepcion)
+const politica = frases('src/features/cobros/formatPolitica.ts')
+chk('los textos de fábrica del aviso y del bloqueo, que la web copia del servidor, también dicen suscripción',
+  politica.includes('Tu suscripción {cuando}. {bloqueo}') && politica.some((t) => t.includes('porque tu suscripción venció el {vence}')), politica)
 chk('los rótulos de ejemplo de la descripción de un cobro también: «Suscripción, servicio…» y «Suscripción de soporte, plan Pro…»',
   frases('src/features/cobros/components/CobroFormModal.tsx').includes('Suscripción, servicio…')
   && frases('src/features/cobros/components/ConfigClienteForm.tsx').includes('Suscripción de soporte, plan Pro…'),

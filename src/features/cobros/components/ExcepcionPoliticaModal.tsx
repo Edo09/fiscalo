@@ -107,7 +107,7 @@ export function ExcepcionPoliticaModal({ empresa, hoy, onCerrar }: { empresa: Em
         />
         {estado.errorProrroga
           ? <div className="err-msg">{estado.errorProrroga}</div>
-          : <div className="hint">No se la bloquea hasta ese día, inclusive, aunque su mensualidad esté vencida. En blanco: sin prórroga.</div>}
+          : <div className="hint">No se la bloquea hasta ese día, inclusive, aunque su suscripción esté vencida. En blanco: sin prórroga.</div>}
       </div>
       <div className="field">
         <label className="label" htmlFor="exc-motivo">Motivo <span className="opt">(opcional)</span></label>
