@@ -1,5 +1,6 @@
 // El banner de la mensualidad (src/features/avisoPago y GET /api/aviso-pago de api-gratex), sin navegador ni servidor:
-//   1. REGLAS: qué aviso se puede cerrar, la clave de lo cerrado (por aviso y por sesión) y su almacén.
+//   1. SIN BOTÓN DE CERRAR: el aviso se queda hasta que la empresa pague (pedido del dueño, 2026-12-15): ningún nivel se cierra y no queda
+//      nada que recuerde lo cerrado.
 //   2. CONTRATO: las respuestas REALES del API (scripts/fixtures/cobros-tenants/aviso-pago-*.json, volcadas por
 //      `php tools/test_cobros_politica.php --fixtures=<carpeta>` en api-gratex) pasan por el esquema de la web.
 //   3. TEXTO, NUNCA HTML (RF4): el mensaje del servidor se pinta como texto de un nodo de React, sin HTML.
@@ -9,9 +10,8 @@
 //
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-aviso-pago.ts
-import { readFileSync } from 'node:fs'
-import { NIVELES_PAGO, avisoPagoSchema } from '../src/api/schemas/cobros.ts'
-import { CLAVE_CERRADO, claveAviso, claveDeCierre, guardarCerrado, huella, leerCerrado, puedeCerrarse } from '../src/features/avisoPago/reglas.ts'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { avisoPagoSchema } from '../src/api/schemas/cobros.ts'
 
 let fallos = 0
 let total = 0
@@ -20,8 +20,6 @@ const chk = (desc: string, ok: boolean, obtenido?: unknown) => {
   if (!ok) fallos++
   console.log(`  [${ok ? 'OK  ' : 'FALLA'}] ${desc}${ok || obtenido === undefined ? '' : ` → ${JSON.stringify(obtenido).slice(0, 400)}`}`)
 }
-const igual = (desc: string, obtenido: unknown, esperado: unknown) =>
-  chk(desc, JSON.stringify(obtenido) === JSON.stringify(esperado), obtenido)
 
 const fixture = (nombre: string): { data: unknown } =>
   JSON.parse(readFileSync(new URL(`./fixtures/cobros-tenants/${nombre}.json`, import.meta.url), 'utf8'))
@@ -31,48 +29,19 @@ const fuente = (ruta: string) => readFileSync(new URL(`../${ruta}`, import.meta.
 const sinComentarios = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 
 // ---------------------------------------------------------------------------
-console.log('1. Reglas: lo que se puede cerrar y la clave de lo cerrado')
-igual('solo el aviso previo (por vencer) se puede cerrar: uno vencido o un bloqueo se quedan hasta que se pague',
-  NIVELES_PAGO.map((n) => [n, puedeCerrarse(n)]), [['al_dia', false], ['por_vencer', true], ['vencido', false], ['bloqueada', false]])
-
-const base = { nivel: 'por_vencer', vence: '2026-12-15' } as const
-igual('claveAviso: el nivel y el vencimiento', claveAviso(base), 'por_vencer|2026-12-15')
-chk('...cambia si cambia el nivel o el vencimiento: es otro aviso y vuelve a salir',
-  claveAviso({ ...base, nivel: 'vencido' }) !== claveAviso(base) && claveAviso({ ...base, vence: '2027-01-15' }) !== claveAviso(base))
-const mismoAvisoOtroTexto = { ...base, mensaje: 'Paga antes del 15', dias_para_vencer: 0, hoy: '2026-12-15' }
-chk('...y no cambia si cambia el mensaje ni los días: el mismo aviso redactado otra vez sigue cerrado', claveAviso(mismoAvisoOtroTexto) === claveAviso(base))
-igual('...sin vencimiento (null o ausente) queda "nivel|" y no rompe', [claveAviso({ nivel: 'bloqueada', vence: null }), claveAviso({ nivel: 'bloqueada' })], ['bloqueada|', 'bloqueada|'])
-
-/** Un almacén falso con la forma de sessionStorage que usan las reglas. */
-const almacenFalso = () => {
-  const m = new Map<string, string>()
-  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
-}
-const almacen = almacenFalso()
-chk('leerCerrado sin nada guardado es null', leerCerrado(almacen) === null)
-guardarCerrado(almacen, 'por_vencer|2026-12-15')
-igual('guardarCerrado y leerCerrado: ida y vuelta, en la clave fiscalo.avisoPago.cerrado', [leerCerrado(almacen), [...almacen.m.keys()]], ['por_vencer|2026-12-15', ['fiscalo.avisoPago.cerrado']])
-guardarCerrado(almacen, 'vencido|2026-12-10')
-igual('...y lo último que se cierra reemplaza a lo anterior (se recuerda un solo aviso)', [leerCerrado(almacen), almacen.m.size], ['vencido|2026-12-10', 1])
-chk('CLAVE_CERRADO es la de la sesión del navegador: fiscalo.avisoPago.cerrado', CLAVE_CERRADO === 'fiscalo.avisoPago.cerrado')
-const roto = { getItem: (): string | null => { throw new Error('SecurityError') }, setItem: (): void => { throw new Error('QuotaExceededError') } }
-let sinExcepcion = true
-let leidoDelRoto: string | null = 'x'
-try { leidoDelRoto = leerCerrado(roto); guardarCerrado(roto, 'x') } catch { sinExcepcion = false }
-chk('un almacén que falla (modo privado, lleno) no rompe la pantalla: leer da null y guardar no hace nada', sinExcepcion && leidoDelRoto === null)
-
-const tokenA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90'
-const tokenB = '0f9e8d7c6b5a49382716f5e4d3c2b1a00f9e8d7c6b5a49382716f5e4d3c2b1a0'
-const claveA = claveDeCierre(tokenA, base)
-chk('claveDeCierre: la clave de lo cerrado es de ESTA sesión: la misma sesión y el mismo aviso dan siempre la misma',
-  claveA === claveDeCierre(tokenA, base) && claveA === claveDeCierre(tokenA, mismoAvisoOtroTexto))
-chk('...otro inicio de sesión (otro token: otro usuario u otra empresa en la misma pestaña) no hereda lo cerrado', claveDeCierre(tokenB, base) !== claveA)
-chk('...y otro aviso en la misma sesión tampoco (el nivel o el vencimiento cambian la clave)',
-  claveDeCierre(tokenA, { ...base, nivel: 'vencido' }) !== claveA && claveDeCierre(tokenA, { ...base, vence: '2027-01-15' }) !== claveA)
-chk('...la clave lleva el aviso y una huella corta de la sesión, nunca el token ni un trozo de él',
-  claveA.endsWith(`|${claveAviso(base)}`) && /^[0-9a-f]{8}\|/.test(claveA) && !claveA.includes(tokenA.slice(0, 8)) && !claveA.includes(tokenA.slice(-8)))
-igual('huella: 8 hexadecimales, estable, y distinta para textos distintos', [huella(tokenA) === huella(tokenA), huella(tokenA) !== huella(tokenB), /^[0-9a-f]{8}$/.test(huella(tokenA)), /^[0-9a-f]{8}$/.test(huella(''))], [true, true, true, true])
-chk('...sin sesión (token null) da una clave y no rompe', claveDeCierre(null, base).endsWith(`|${claveAviso(base)}`))
+console.log('1. Sin botón de cerrar: el aviso se queda hasta que la empresa pague (pedido del dueño, 2026-12-15)')
+const carpetaAviso = new URL('../src/features/avisoPago/', import.meta.url)
+const bannerSinCerrar = sinComentarios(fuente('src/features/avisoPago/AvisoPagoBanner.tsx'))
+chk('el banner no tiene ningún control: ni <Btn ni <button ni onClick, y nada que diga «Cerrar» (ningún nivel se puede quitar)',
+  !/\bBtn\b|<button|onClick|Cerrar/i.test(bannerSinCerrar), bannerSinCerrar.match(/\bBtn\b|<button|onClick|Cerrar/i))
+chk('...ni estado ni almacén: sin useState, sessionStorage ni localStorage, así que nada recuerda lo cerrado y el aviso sale aunque este navegador ya hubiera cerrado uno',
+  !/useState|sessionStorage|localStorage/.test(bannerSinCerrar), bannerSinCerrar.match(/useState|sessionStorage|localStorage/))
+chk('...lo único que lo esconde es que el servidor no mande aviso (al día, cargando o sin acceso): un solo return null',
+  (bannerSinCerrar.match(/return null/g) ?? []).length === 1 && /if \(aviso === null\) return null/.test(bannerSinCerrar), bannerSinCerrar.match(/return null/g))
+chk('no queda reglas.ts, que solo servía para cerrar el aviso (qué nivel se cerraba, la clave de lo cerrado y su almacén)', !existsSync(new URL('reglas.ts', carpetaAviso)))
+const archivosAviso = readdirSync(carpetaAviso).filter((f) => /\.tsx?$/.test(f))
+chk('...y nada de la carpeta del banner lee ni guarda lo cerrado: ni la clave fiscalo.avisoPago.cerrado ni sessionStorage ni localStorage',
+  archivosAviso.every((f) => !/avisoPago\.cerrado|sessionStorage|localStorage/.test(sinComentarios(fuente('src/features/avisoPago/' + f)))), archivosAviso)
 
 // ---------------------------------------------------------------------------
 console.log('\n2. Contrato: los avisos reales del servidor pasan por el esquema')
@@ -94,9 +63,6 @@ chk('...el mensaje va como hijo de un <span> ({aviso.mensaje}): React lo escapa'
 chk('...el icono es info (por vencer) o alert-triangle (el resto), de los que ya existen en el Icon', /'info'/.test(banner) && /'alert-triangle'/.test(banner))
 chk('...y mide 20 px (un poco más que los 16 de antes: pedido del dueño, 2026-12-15)',
   /<Icon name=\{aviso\.nivel === 'por_vencer' \? 'info' : 'alert-triangle'\} size=\{20\} \/>/.test(banner))
-chk('...solo se cierra lo que puedeCerrarse(nivel), con un botón con nombre accesible, y lo cerrado se guarda con guardarCerrado',
-  /puedeCerrarse\(aviso\.nivel\)/.test(banner) && /aria-label="Cerrar el aviso"/.test(banner) && /guardarCerrado\(/.test(banner) && /leerCerrado\(/.test(banner))
-chk('...lo cerrado se ata a la sesión: la clave sale de claveDeCierre(getToken(), aviso)', /claveDeCierre\(getToken\(\), aviso\)/.test(banner))
 chk('...avisa a quien lee la pantalla: role="status" para el aviso y el vencido, y "alert" solo para el bloqueo', /role=\{aviso\.nivel === 'bloqueada' \? 'alert' : 'status'\}/.test(banner))
 chk('...y va siempre en rojo: una sola clase (avp), sin un tono según el nivel (ni tonoDe ni avp-${tono})', /className="avp"/.test(banner) && !/tonoDe|avp-\$\{/.test(banner))
 
@@ -115,6 +81,7 @@ chk('App.tsx monta <AvisoPagoBanner /> después de <Navbar y antes del contenido
 chk('...y lo importa de @/features/avisoPago/AvisoPagoBanner', /import \{ AvisoPagoBanner \} from '@\/features\/avisoPago\/AvisoPagoBanner'/.test(app))
 chk('el componente importa su hoja de estilos', /import '@\/styles\/aviso-pago\.css'/.test(banner))
 const css = sinComentarios(fuente('src/styles/aviso-pago.css'))
+chk('la hoja ya no tiene la regla del botón de cerrar (.avp .btn): el banner no lleva botones', !/\.avp\s+\.btn/.test(css), css.match(/[^\n{]*\.avp\s+\.btn[^\n{]*/))
 chk('la hoja define .avp (la franja, en rojo) y .avp > .lucide (el icono), y ya no hay un tono por nivel (.avp-info, .avp-warning, .avp-danger)',
   /\.avp\s*\{/.test(css) && /\.avp\s*>\s*\.lucide\s*\{/.test(css) && !/\.avp-(info|warning|danger)\b/.test(css))
 chk('...y usa solo las variables del tema: ningún color escrito a mano (#abc, rgb(), hsl())', !/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/.test(css), css.match(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/g))

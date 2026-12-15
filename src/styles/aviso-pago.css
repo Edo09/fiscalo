@@ -1,5 +1,6 @@
 /* Banner de la mensualidad (src/features/avisoPago): una franja entre la barra superior y el contenido. Va SIEMPRE en rojo, sea cual
-   sea el nivel (pedido del dueño, 2026-12-15): lo que distingue un aviso de otro es el texto, la forma del icono y si se puede cerrar.
+   sea el nivel (pedido del dueño, 2026-12-15): lo que distingue un aviso de otro es el texto y la forma del icono. No tiene botón de
+   cerrar: se queda hasta que la empresa pague.
    Todo con las variables del tema (claro y oscuro): el rojo es --danger-soft de fondo y --danger en el borde y en el icono. El texto va
    en --text: --danger sobre --danger-soft no llega a 4.5:1 en el tema claro, así que el rojo se ve en el fondo, el borde y el icono, no
    en el color del texto (scripts/test-aviso-pago.ts mide el contraste de los dos temas). */
@@ -11,11 +12,9 @@
 }
 .avp .lucide { flex-shrink: 0; margin-top: 2px; }
 /* El icono del aviso (Icon size={20}, un poco más grande que los 16 de antes): rojo, y centrado con la primera línea del texto (18.85 px
-   de alto: 13 px x 1.45), de ahí -1 px de margen en vez de los 2 px del pequeño. La X del botón de cerrar no es hija directa: no se toca. */
+   de alto: 13 px x 1.45), de ahí -1 px de margen en vez de los 2 px del pequeño. */
 .avp > .lucide { margin-top: -1px; color: var(--danger); }
 /* El texto manda el ancho: en un teléfono parte líneas y un texto sin espacios no desborda la franja. */
 .avp-texto { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-/* El botón de cerrar (solo el aviso previo lo lleva): al final de la línea y sin agrandar la franja. */
-.avp .btn { flex-shrink: 0; margin: -4px -4px -4px auto; }
 
 @media (max-width: 860px) { .avp { margin: 0 12px 8px; } }

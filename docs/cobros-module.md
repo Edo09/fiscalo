@@ -133,10 +133,11 @@ La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por 
   solo soporte). `useAvisoPago` consulta `GET /api/aviso-pago` (`src/api/avisoPago.ts`, validado con `avisoPagoSchema`) al entrar, cada 5 minutos y al
   volver a la ventana, sin reintentos. Si una consulta de fondo falla se conserva el último aviso bueno; sin dato (cargando, un error en la primera
   consulta, una respuesta que no encaja) no se pinta nada. `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca
-  como HTML). El aviso previo (por vencer) se puede cerrar y se recuerda en `sessionStorage` por aviso (nivel y vencimiento) y por sesión (una huella del
-  token, nunca el token); uno vencido se queda hasta que se pague. El texto va en `--text` y el tono se ve en el fondo, el borde y el icono
-  (`aviso-pago.css`: `--warning` sobre su fondo suave no llega a 4.5:1 en el tema claro). `scripts/test-aviso-pago.ts` lo prueba sin navegador: las
-  reglas, el contrato con los avisos reales, el texto sin HTML, el cableado y el contraste de cada tono en los dos temas.
+  como HTML). El banner **no se puede cerrar**, en ningún nivel (pedido del dueño, 2026-12-15): no tiene botón ni recuerda nada en el navegador,
+  y solo lo quita un pago (el servidor deja de mandarlo y la web deja de pintarlo en la siguiente consulta). El texto va en `--text` y el tono se
+  ve en el fondo, el borde y el icono (`aviso-pago.css`: `--warning` sobre su fondo suave no llega a 4.5:1 en el tema claro).
+  `scripts/test-aviso-pago.ts` lo prueba sin navegador: que no hay botón de cerrar, el contrato con los avisos reales, el texto sin HTML, el
+  cableado y el contraste de cada tono en los dos temas.
 - **La pestaña Avisos** de Cobros de tenants (`AvisosBloqueoTab`, solo la plataforma, después de Recordatorios; `pestanaVisible` en `store.ts` la
   descarta, como a Clientes, en una pantalla sin directorio). Arriba, los **ajustes generales**: el interruptor «Mostrar el banner», «Días antes del
   vencimiento» (1 a 30), el texto (hasta 500 caracteres; vacío usa el por defecto, que se muestra de ayuda junto a la lista de marcadores `{cuando}`,
