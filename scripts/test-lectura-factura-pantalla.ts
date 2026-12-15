@@ -749,7 +749,8 @@ chk('es una tarjeta «Leer de una foto»', /<Card title="Leer de una foto"/.test
 chk('el botón dice «Subir foto o PDF de la factura»', /Subir foto o PDF de la factura/.test(panel))
 chk('el input es de tipo archivo, oculto, con los tipos que se leen y SIN capture (en el teléfono se elige cámara o galería)',
   /<input[^>]*type="file"/.test(panel) && /accept=\{TIPOS_FACTURA\.join\(','\)\}/.test(panel) && /\bhidden\b/.test(panel) && !/\bcapture\b/.test(panel))
-chk('el aviso de privacidad, tal cual', panel.includes('Para leerla, la imagen se envía a un servicio de inteligencia artificial (Anthropic). FiscalPoint no la guarda.'))
+chk('el aviso de privacidad, tal cual', panel.includes('Para leerla, la imagen se envía a un servicio de inteligencia artificial de un tercero. FiscalPoint no la guarda.'))
+chk('el panel no nombra a ningún proveedor de IA (el servidor puede leer con varios y cambiarlos sin tocar la pantalla)', !/Anthropic|Claude|OpenAI|Gemini|Google|NVIDIA/i.test(panel))
 chk('leyendo: «Leyendo la factura… puede tardar hasta 30 segundos»', panel.includes('Leyendo la factura… puede tardar hasta 30 segundos'))
 chk('«Cancelar» aparece solo mientras lee y cancela la lectura', /\{estado === 'leyendo' && \(\s*<Btn variant="ghost" size="sm" icon="x" onClick=\{\(\) => lector\.cancelar\(\)\}>Cancelar<\/Btn>\s*\)\}/.test(panel))
 chk('preparando: «Preparando la imagen…»', panel.includes('Preparando la imagen…'))

@@ -199,11 +199,12 @@ E34 lo emite el proveedor (o no se emite aquí): no lleva interruptor y se regis
 ### Leer una factura de una foto (IA)
 
 En **Registrar compra** (no en un gasto menor) hay una tarjeta **Leer de una foto**: se sube la foto o el PDF de la factura
-del proveedor y el formulario se rellena con lo que Claude lee. Es una ayuda para no teclear, no un dato confiable: la
+del proveedor y el formulario se rellena con lo que lee la IA. Es una ayuda para no teclear, no un dato confiable: la
 persona lo revisa contra el papel antes de registrar. Diseño y decisiones: `docs/specs/lectura-factura-foto.md` del repo del API.
 
 - **Bandera.** La tarjeta sale solo con `lectura_factura_foto: true` en `GET /api/branding` (`useLecturaFactura()`). El API la
-  pone en `true` si hay llaves de Anthropic, la función no está apagada y la empresa está en el piloto (`IA_LECTURA_EMPRESAS`).
+  pone en `true` si hay un proveedor de IA configurado en el servidor, la función no está apagada y la empresa está en el piloto
+  (`IA_LECTURA_EMPRESAS`).
   Sin ella (API sin actualizar, sin llaves o empresa fuera del piloto) la página se comporta como antes.
 - **Archivo.** JPG, PNG, WebP o PDF (sin `capture`: en el teléfono se elige cámara o galería). Las imágenes se reducen en el
   navegador a 2000 px de lado y se re-codifican en JPEG (calidad de 0.85 hasta 0.5 y, si hace falta, menos píxeles) hasta pesar
@@ -249,10 +250,12 @@ persona lo revisa contra el papel antes de registrar. Diseño y decisiones: `doc
   nada): «Se acabaron las lecturas por foto de este mes (N). Registra la compra a mano.» (429), «La lectura por foto no está
   disponible ahora. Registra la compra a mano.» (503), «Esta función no está activada para tu empresa.» (403), «Elige una foto
   o un PDF de la factura.» (400), «El archivo pesa demasiado (máximo N MB).» (413), «Solo se leen fotos (JPG, PNG o WebP) y
-  PDF.» y «No parece una factura con comprobante fiscal.» (422) y «No pude leer este documento. Prueba con una foto más clara o
-  regístralo a mano.» (502). Un fallo no toca el formulario ni el aviso anterior.
-- **Privacidad.** Junto al botón: «Para leerla, la imagen se envía a un servicio de inteligencia artificial (Anthropic).
-  FiscalPoint no la guarda.» Cuando quedan 10 lecturas del mes o menos, el aviso dice «Te quedan N lecturas este mes».
+  PDF.», «Por ahora solo se leen fotos (JPG, PNG o WebP). Sube una foto de la factura.» (cuando ningún proveedor de IA del
+  servidor lee PDF) y «No parece una factura con comprobante fiscal.» (422) y «No pude leer este documento. Prueba con una
+  foto más clara o regístralo a mano.» (502). Un fallo no toca el formulario ni el aviso anterior.
+- **Privacidad.** Junto al botón: «Para leerla, la imagen se envía a un servicio de inteligencia artificial de un tercero.
+  FiscalPoint no la guarda.» El texto no nombra al proveedor: el servidor puede leer con varios y cambiarlos sin tocar la
+  pantalla. Cuando quedan 10 lecturas del mes o menos, el aviso dice «Te quedan N lecturas este mes».
 - **Pruebas.** `scripts/test-lectura-factura.ts` (reglas, archivo, proveedor, cliente y errores) y
   `scripts/test-lectura-factura-pantalla.ts` (lector, aplicador, textos del aviso y cableado de los componentes: Node no corre
   JSX, así que los `.tsx` se vigilan por su código fuente) corren sin React ni red.

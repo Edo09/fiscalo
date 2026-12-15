@@ -70,7 +70,7 @@ export function LecturaFacturaPanel({ onLeida }: { onLeida: (lectura: LecturaFac
         </div>
       )}
       <div className="text-xs muted-3 mt-sm">
-        Para leerla, la imagen se envía a un servicio de inteligencia artificial (Anthropic). FiscalPoint no la guarda.
+        Para leerla, la imagen se envía a un servicio de inteligencia artificial de un tercero. FiscalPoint no la guarda.
       </div>
     </Card>
   )
