@@ -108,7 +108,7 @@ function AjustesDelAviso({ general }: { general: PoliticaGeneral }) {
   return (
     <Card
       title="Aviso de vencimiento"
-      sub="Un banner dentro de la app de cada empresa tipo app mientras su mensualidad esté por vencer o vencida. No se envía correo ni WhatsApp."
+      sub="Un banner dentro de la app de cada empresa tipo app mientras su suscripción esté por vencer o vencida. No se envía correo ni WhatsApp."
     >
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="form-grid">
@@ -127,7 +127,7 @@ function AjustesDelAviso({ general }: { general: PoliticaGeneral }) {
           />
           {estado.errorDias
             ? <div className="err-msg">{estado.errorDias}</div>
-            : <div className="hint">De {DIAS_ANTES_MIN} a {DIAS_ANTES_MAX}. El banner empieza a verse esos días antes de que venza; una mensualidad vencida se sigue mostrando hasta que se pague.</div>}
+            : <div className="hint">De {DIAS_ANTES_MIN} a {DIAS_ANTES_MAX}. El banner empieza a verse esos días antes de que venza; una suscripción vencida se sigue mostrando hasta que se pague.</div>}
         </div>
         <div className="field full">
           <label className="label" htmlFor="aviso-texto">Texto del aviso <span className="opt">(opcional)</span></label>

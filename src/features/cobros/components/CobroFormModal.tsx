@@ -257,7 +257,7 @@ function FormCobro({ cobro, errorActualizar, clientIdInicial, onClose }: {
         <div className={campo('descripcion')}>
           <label className="label" htmlFor="cobro-desc">Descripción <span className="opt">(opcional)</span></label>
           <input
-            id="cobro-desc" className="input" value={form.descripcion} maxLength={150} placeholder="Mensualidad, servicio…"
+            id="cobro-desc" className="input" value={form.descripcion} maxLength={150} placeholder="Suscripción, servicio…"
             onChange={(e) => cambiar('descripcion', e.target.value)}
           />
           {msg('descripcion')}

@@ -99,7 +99,7 @@ export function ConfigClienteForm({ clientId, config, periodoInicial, empresasQu
         <div className={campo('descripcion', ' full')}>
           <label className="label" htmlFor="cfg-desc">Descripción de cada cobro <span className="opt">(opcional)</span></label>
           <input
-            id="cfg-desc" className="input" value={descripcion} maxLength={150} placeholder="Mensualidad de soporte, plan Pro…"
+            id="cfg-desc" className="input" value={descripcion} maxLength={150} placeholder="Suscripción de soporte, plan Pro…"
             onChange={(e) => setDescripcion(e.target.value)}
           />
           {errores.descripcion && <div className="err-msg">{errores.descripcion}</div>}

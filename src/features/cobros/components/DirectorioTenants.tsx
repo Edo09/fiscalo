@@ -75,9 +75,9 @@ export function DirectorioTenants() {
   const devolverPaga = async (e: EmpresaDeGrupo) => {
     try {
       await pagaTenant.mutateAsync({ clientId: e.id, paga: true })
-      toast.success(`${e.nombre} vuelve a contar como la que paga la mensualidad del grupo.`)
+      toast.success(`${e.nombre} vuelve a contar como la que paga la suscripción del grupo.`)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'No se pudo cambiar si la empresa paga la mensualidad.')
+      toast.error(err instanceof ApiError ? err.message : 'No se pudo cambiar si la empresa paga la suscripción.')
     }
   }
 

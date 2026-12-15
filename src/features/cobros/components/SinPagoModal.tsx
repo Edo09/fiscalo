@@ -24,10 +24,10 @@ export function SinPagoModal({ clientId, nombre, onClose }: { clientId: number; 
     setSaving(true)
     try {
       await marcar.mutateAsync({ clientId, paga: false, motivo: motivo.trim() || undefined })
-      toast.success(`${nombre} quedó como "solo certificó": no paga la mensualidad del grupo.`)
+      toast.success(`${nombre} quedó como "solo certificó": no paga la suscripción del grupo.`)
       onClose()
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo marcar que la empresa no paga la mensualidad.')
+      setError(e instanceof ApiError ? e.message : 'No se pudo marcar que la empresa no paga la suscripción.')
     } finally {
       setSaving(false)
     }
@@ -35,7 +35,7 @@ export function SinPagoModal({ clientId, nombre, onClose }: { clientId: number; 
 
   return (
     <Modal
-      title="Marcar que no paga la mensualidad" sub={nombre} icon="user-x" onClose={onClose} bloqueado={saving}
+      title="Marcar que no paga la suscripción" sub={nombre} icon="user-x" onClose={onClose} bloqueado={saving}
       footer={
         <>
           <Btn variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Btn>
