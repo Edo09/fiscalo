@@ -122,7 +122,7 @@ igual('422 total sin calcular', humanizar(TOTAL_SIN_CALCULAR, 422, EMISION), { m
 // El candado de pago (api-gratex CobroBloqueoEmision): una emisión bloqueada sale como 502 con el texto de bloqueo que soporte configuró. El cajero lo lee
 // tal cual: es lo que dice por qué no puede emitir y qué hacer, y cualquier reemplazo genérico lo dejaría sin saber que es por falta de pago.
 const TEXTO_BLOQUEO =
-  'La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el 10 de diciembre. Se reactiva cuando se registre el pago; contacta a soporte.'
+  'La emisión de comprobantes electrónicos está suspendida porque tu suscripción venció el 10 de diciembre. Se reactiva cuando se registre el pago; contacta a soporte.'
 igual('502 emisión bloqueada por falta de pago (el texto de bloqueo del servidor): el cajero lo lee tal cual',
   humanizar(TEXTO_BLOQUEO, 502, EMISION), { mensaje: TEXTO_BLOQUEO, reemplazado: false })
 igual('...también un texto de bloqueo propio de soporte, con el nombre de la empresa y cifras',

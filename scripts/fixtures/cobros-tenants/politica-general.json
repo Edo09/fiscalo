@@ -8,6 +8,6 @@
         "bloqueo_activo": false,
         "bloqueo_dias_gracia": 5,
         "bloqueo_texto": null,
-        "texto_bloqueo_efectivo": "La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte."
+        "texto_bloqueo_efectivo": "La emisión de comprobantes electrónicos está suspendida porque tu suscripción venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte."
     }
 }

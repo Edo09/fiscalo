@@ -24,14 +24,14 @@ export const MAX_MOTIVO_EXCEPCION = 150
  * hay uno propio (en `texto_aviso_efectivo`), así que la pantalla lo lleva escrito para mostrarlo de ayuda; scripts/test-cobros-tenants.ts
  * lo compara con la respuesta real (politica.json) para que no se separen.
  */
-export const TEXTO_AVISO_POR_DEFECTO = 'Tu mensualidad {cuando}. {bloqueo}'
+export const TEXTO_AVISO_POR_DEFECTO = 'Tu suscripción {cuando}. {bloqueo}'
 
 /**
  * El texto del bloqueo mientras soporte no ponga uno propio (CobroPolitica::TEXTO_BLOQUEO): lo que lee quien ya no puede emitir. Igual que el del aviso, el
  * servidor solo lo manda ya escrito en `texto_bloqueo_efectivo`, y scripts/test-cobros-tenants.ts lo compara con la respuesta real (politica.json).
  */
 export const TEXTO_BLOQUEO_POR_DEFECTO =
-  'La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte.'
+  'La emisión de comprobantes electrónicos está suspendida porque tu suscripción venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte.'
 
 /** Los marcadores que el servidor sustituye en el texto del aviso (CobroPolitica::rellenar), con lo que pone cada uno. */
 export const MARCADORES_AVISO: readonly { marcador: string; significa: string }[] = [

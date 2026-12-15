@@ -450,9 +450,9 @@ chk('los ajustes (GET politica) pasan por politicaCobrosSchema: la fecha de RD d
 const pol = polResp.success ? polResp.data : null
 igual('...lo general: el aviso encendido, 3 días antes, sin texto propio; el bloqueo APAGADO, con 5 días de gracia y sin texto propio; y los textos por defecto con sus marcadores todavía sin sustituir',
   pol?.general, {
-    aviso_activo: true, aviso_dias_antes: 3, aviso_texto: null, texto_aviso_efectivo: 'Tu mensualidad {cuando}. {bloqueo}',
+    aviso_activo: true, aviso_dias_antes: 3, aviso_texto: null, texto_aviso_efectivo: 'Tu suscripción {cuando}. {bloqueo}',
     bloqueo_activo: false, bloqueo_dias_gracia: 5, bloqueo_texto: null,
-    texto_bloqueo_efectivo: 'La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte.',
+    texto_bloqueo_efectivo: 'La emisión de comprobantes electrónicos está suspendida porque tu suscripción venció el {vence}. Se reactiva cuando se registre el pago; contacta a soporte.',
   })
 igual('...cada empresa, en el orden del servidor: [id, ambiente, nivel, vence, días para vencer, días de atraso]',
   pol?.empresas.map((e) => [e.id, e.ambiente, e.nivel, e.vence, e.dias_para_vencer, e.dias_atraso]),
@@ -488,9 +488,9 @@ chk('los tres avisos reales (por vencer, vencido y nada que mostrar) pasan por a
 const avisoDe = (n: string) => { const a = avisos.find((x) => x.n === n)?.r; return a?.success ? a.data : null }
 const cuentaAviso = (a: ReturnType<typeof avisoDe>) => [a?.mostrar, a?.nivel, a?.vence, a?.dias_para_vencer, a?.dias_atraso, a?.bloqueada, a?.mensaje]
 igual('...el de por vencer: [mostrar, nivel, vence, días para vencer, días de atraso, bloqueada, mensaje]', cuentaAviso(avisoDe('por-vencer')),
-  [true, 'por_vencer', '2026-12-15', 1, 0, false, 'Tu mensualidad vence mañana.'])
+  [true, 'por_vencer', '2026-12-15', 1, 0, false, 'Tu suscripción vence mañana.'])
 igual('...el vencido (ya no faltan días: null): lo mismo', cuentaAviso(avisoDe('vencido')),
-  [true, 'vencido', '2026-12-10', null, 4, false, 'Tu mensualidad venció el 10 de diciembre (hace 4 días).'])
+  [true, 'vencido', '2026-12-10', null, 4, false, 'Tu suscripción venció el 10 de diciembre (hace 4 días).'])
 const sinAviso = fixture('aviso-pago-nada').data as Record<string, unknown>
 chk('...y sin nada que mostrar la respuesta es solo mostrar false, al día y la fecha: sin mensaje ni ningún otro campo',
   sinAviso.mostrar === false && sinAviso.nivel === 'al_dia' && Object.keys(sinAviso).sort().join() === 'hoy,mostrar,nivel' && avisoDe('nada')?.mensaje === undefined, sinAviso)

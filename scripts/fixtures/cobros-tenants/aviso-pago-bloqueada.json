@@ -8,7 +8,7 @@
         "dias_atraso": 4,
         "bloqueo_desde": "2026-12-11",
         "bloqueada": true,
-        "mensaje": "La emisión de comprobantes electrónicos está suspendida porque tu mensualidad venció el 10 de diciembre. Se reactiva cuando se registre el pago; contacta a soporte.",
+        "mensaje": "La emisión de comprobantes electrónicos está suspendida porque tu suscripción venció el 10 de diciembre. Se reactiva cuando se registre el pago; contacta a soporte.",
         "hoy": "2026-12-14"
     }
 }

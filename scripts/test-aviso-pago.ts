@@ -64,7 +64,7 @@ for (const [archivo, nivel, mostrar] of [
 const avisoBloqueada = avisoPagoSchema.safeParse(fixture('aviso-pago-bloqueada').data)
 chk('...el de una empresa bloqueada dice que no puede emitir (bloqueada, y desde cuándo) y su mensaje es el texto de bloqueo con la fecha ya puesta, sin marcadores',
   avisoBloqueada.success && avisoBloqueada.data.bloqueada === true && avisoBloqueada.data.bloqueo_desde === '2026-12-11'
-  && (avisoBloqueada.data.mensaje ?? '').includes('está suspendida porque tu mensualidad venció el 10 de diciembre') && !/[{}]/.test(avisoBloqueada.data.mensaje ?? '{'),
+  && (avisoBloqueada.data.mensaje ?? '').includes('está suspendida porque tu suscripción venció el 10 de diciembre') && !/[{}]/.test(avisoBloqueada.data.mensaje ?? '{'),
   !avisoBloqueada.success ? avisoBloqueada.error.issues[0] : avisoBloqueada.data)
 const hostil = avisoPagoSchema.safeParse({ ...(fixture('aviso-pago-por-vencer').data as object), mensaje: '<img src=x onerror=alert(1)> {inventado} "comillas"' })
 chk('un mensaje con HTML o marcadores raros es solo un texto más para el esquema: llega tal cual, sin tocar, y es el banner quien lo pinta como texto',
