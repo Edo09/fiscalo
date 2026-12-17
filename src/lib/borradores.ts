@@ -93,6 +93,8 @@ export interface LineaEcf {
   indFact: IndicadorFacturacion
   unidadMedida: number
   tipoItem: 'Bien' | 'Servicio'
+  /** Retención de ISR en % (E31, línea de servicio); 0 = sin retención. */
+  isr: number
 }
 
 export interface LineaSimple {
@@ -280,6 +282,8 @@ const leerLineaEcf: LectorLinea<LineaEcf> = (o, i) => ({
   indFact: indicador(o.indFact),
   unidadMedida: unidadDeLinea(o.unidadMedida),
   tipoItem: tipoItem(o.tipoItem),
+  // Un borrador de antes de existir la retención no trae el campo: sin retención.
+  isr: entre(numeroFinito(o.isr, 0), 0, 100),
 })
 
 const leerLineaSimple: LectorLinea<LineaSimple> = (o, i) => ({

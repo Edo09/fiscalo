@@ -82,8 +82,8 @@ const CLIENTE: Cliente = {
   permiteCredito: true, listaPrecio: 2,
 }
 const LINEAS_ECF: LineaEcf[] = [
-  { id: 1, prodId: '7', nombre: 'Tornillo', descripcion: 'Acero 1/2', cant: 2, precio: 15.5, desc: 10, indFact: 2, unidadMedida: 12, tipoItem: 'Servicio' },
-  { id: 2, prodId: '', nombre: 'Flete', descripcion: '', cant: 1, precio: 500, desc: 0, indFact: 4, unidadMedida: 43, tipoItem: 'Bien' },
+  { id: 1, prodId: '7', nombre: 'Tornillo', descripcion: 'Acero 1/2', cant: 2, precio: 15.5, desc: 10, indFact: 2, unidadMedida: 12, tipoItem: 'Servicio', isr: 10 },
+  { id: 2, prodId: '', nombre: 'Flete', descripcion: '', cant: 1, precio: 500, desc: 0, indFact: 4, unidadMedida: 43, tipoItem: 'Bien', isr: 0 },
 ]
 const LINEAS_SIMPLE: LineaSimple[] = [
   { id: 1, prodId: '7', descripcion: 'Tornillo', cantidad: 2, precio: 15.5, desc: 10, unidadMedida: 12 },
@@ -527,11 +527,14 @@ console.log('Lectores: lo que se sanea (texto, números, booleanos y líneas)')
     const l = lineaEcf({ prodId: 7, nombre: null, descripcion: {} })
     return l?.prodId === '' && l.nombre === '' && l.descripcion === ''
   })())
+  chk('e-CF: isr 150 → 100, isr -5 → 0, isr 10.5 se queda, isr "x" o null → 0; sin el campo (borrador viejo) → 0',
+    lineaEcf({ isr: 150 })?.isr === 100 && lineaEcf({ isr: -5 })?.isr === 0 && lineaEcf({ isr: 10.5 })?.isr === 10.5
+    && lineaEcf({ isr: 'x' })?.isr === 0 && lineaEcf({ isr: null })?.isr === 0 && lineaEcf({ isr: undefined })?.isr === 0)
   const ids = leerContenido('factura_ecf', { ...ECF, lineas: [{ ...LINEAS_ECF[0], id: 7 }, { ...LINEAS_ECF[0], id: 7 }, { ...LINEAS_ECF[0], id: 0.5 }, { ...LINEAS_ECF[0] }, { ...LINEAS_ECF[0], id: 'x' }] })
   chk('ids de línea impares o repetidos → 1..n', igual(ids?.lineas.map((l) => l.id), [1, 2, 3, 4, 5]))
   const defectoEcf = leerContenido('factura_ecf', { tipo: '31', lineas: [{}] })
   chk('e-CF: una línea vacía toma todos los defectos',
-    igual(defectoEcf?.lineas[0], { id: 1, prodId: '', nombre: '', descripcion: '', cant: 1, precio: 0, desc: 0, indFact: 1, unidadMedida: 43, tipoItem: 'Bien' }))
+    igual(defectoEcf?.lineas[0], { id: 1, prodId: '', nombre: '', descripcion: '', cant: 1, precio: 0, desc: 0, indFact: 1, unidadMedida: 43, tipoItem: 'Bien', isr: 0 }))
   chk('e-CF: un contenido casi vacío toma los defectos de todo lo demás',
     igual(defectoEcf, { cliente: null, tipo: '31', referencia: { codigo: '', razon: '', originalENcf: '' }, metodo: '', precioConItbis: false, obs: '', lineas: defectoEcf?.lineas }))
   chk('e-CF: texto que no es texto → ""; booleano que no es true → false',

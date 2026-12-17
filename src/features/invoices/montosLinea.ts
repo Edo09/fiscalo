@@ -101,6 +101,15 @@ export function totalesDocumento(montos: MontosLinea[]) {
 }
 
 /**
+ * ISR retenido de una línea del E31: la base (sin ITBIS y neta de descuento, la `base` de
+ * montosLinea) por el porcentaje, a 2 decimales. Igual que el API (EcfItemMapper): lo que se ve
+ * es lo que se firma. Sin porcentaje (0, negativo o no numérico) no hay retención.
+ */
+export function retencionIsr(base: number, porcentaje: number): number {
+  return Number.isFinite(porcentaje) && porcentaje > 0 ? r2((base * porcentaje) / 100) : 0
+}
+
+/**
  * Cómo se resuelve una línea vieja que no cuadra (ver lineaQueCuadra):
  * 'ecf' = precio recortado primero y cantidad a 2 decimales (CantidadItem);
  * 'simple' = cantidad redondeada primero y a 3. Mismos nombres que

@@ -45,6 +45,11 @@ export const facturaItemSchema = z.object({
   indicador_agente_retencion_percepcion: z.string().optional(),
   monto_itbis_retenido: z.number().optional(),
   monto_isr_retenido: z.number().optional(),
+  // Retención de ISR del E31 (solo líneas de servicio): porcentaje de 0 a 100 con hasta 2
+  // decimales. El API calcula el monto sobre la base sin ITBIS y neta de descuento, lo firma
+  // en el XML y lo guarda. 0 o ausente = sin retención.
+  isr_retencion_porcentaje: z.number().min(0, 'El porcentaje de ISR debe estar entre 0 y 100.').max(100, 'El porcentaje de ISR debe estar entre 0 y 100.')
+    .refine((n) => decimalesDe(n) <= 2, 'El porcentaje de ISR admite hasta 2 decimales.').optional(),
 })
 
 export const compradorSchema = z.object({

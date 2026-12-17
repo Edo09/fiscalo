@@ -43,7 +43,7 @@ import {
   facturaFormSchema, mapFormIssues, emptyFormErrors, type FacturaFormErrors, type ReferenciaNotaForm,
 } from './factura.schema'
 import { NotaReferencia } from './NotaReferencia'
-import { indFactFromItbis, montosLinea, totalesDocumento } from './montosLinea'
+import { indFactFromItbis, montosLinea, redondear, retencionIsr, totalesDocumento } from './montosLinea'
 import { datosEmisionIncierta, facturaEmisionIncierta } from './enVuelo'
 import '@/styles/factura-doc.css'
 
@@ -62,6 +62,8 @@ interface Linea {
   /** Código DGII de unidad de medida (id del catálogo; 43 = Unidad). */
   unidadMedida: number
   tipoItem: 'Bien' | 'Servicio'
+  /** Retención de ISR en % (E31, línea de servicio); 0 = sin retención. */
+  isr: number
 }
 
 /**
@@ -251,7 +253,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
       // el producto ligado, emitir descuenta inventario. Y, si la cotización
       // traía descuento, la parte que le tocó a cada línea (en %).
       desc: l.desc ?? 0, indFact: (l.indFact ?? 1) as IndicadorFacturacion, unidadMedida: l.unidadMedida ?? 43,
-      tipoItem: l.tipoItem ?? 'Bien',
+      tipoItem: l.tipoItem ?? 'Bien', isr: 0,
     })),
   )
   const [prodPicker, setProdPicker] = useState(false)
@@ -309,6 +311,23 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
     })
   // Mostrar el textarea de detalle si está desplegado o si ya trae contenido.
   const showDesc = (l: Linea) => l.descripcion.trim() !== '' || descOpen.has(l.id)
+
+  // Retención de ISR por línea (solo E31). La DGII la admite en servicios: una línea de un
+  // producto de tipo Bien no la lleva, y una línea escrita a mano (que es «Bien» por defecto)
+  // se factura como servicio en cuanto tiene retención (ver buildItems). Se despliega con
+  // «+ Retención ISR», como el detalle, y queda abierta mientras tenga porcentaje.
+  const esE31 = tipo === '31'
+  const admiteIsr = (l: Linea) => esE31 && (l.tipoItem === 'Servicio' || l.prodId === '')
+  const retiene = (l: Linea) => admiteIsr(l) && l.isr > 0
+  const [isrOpen, setIsrOpen] = useState<Set<number>>(() => new Set())
+  const toggleIsr = (id: number) =>
+    setIsrOpen((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const showIsr = (l: Linea) => l.isr > 0 || isrOpen.has(l.id)
 
   // El prefill (cotización) solo trae id + nombre del cliente: se busca el
   // registro completo para que la ficha muestre el RNC real (E31 lo requiere).
@@ -452,7 +471,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
       // El producto define el indicador y la unidad por defecto; el precio, la lista elegida.
       precio, desc: descuentoCliente, indFact: indFactFromItbis(p.itbis),
       unidadMedida: p.unidadMedida || 43,
-      tipoItem: p.tipo === 'Servicio' ? 'Servicio' : 'Bien',
+      tipoItem: p.tipo === 'Servicio' ? 'Servicio' : 'Bien', isr: 0,
     }])
     // La existencia que tenía el catálogo al elegirlo: la línea la usa aunque la búsqueda cambie.
     setExistenciasVistas((m) => new Map(m).set(Number(p.id), existenciaDe(p)))
@@ -472,7 +491,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
   const addLineaLibre = () =>
     setLineas([...lineas, {
       id: Date.now(), prodId: '', nombre: '', descripcion: '', cant: 1,
-      precio: 0, desc: descuentoCliente, indFact: 1, unidadMedida: 43, tipoItem: 'Bien',
+      precio: 0, desc: descuentoCliente, indFact: 1, unidadMedida: 43, tipoItem: 'Bien', isr: 0,
     }])
   // Limpia los errores en línea de una fila al editarla (o al eliminarla).
   const clearLineaErr = (id: number) =>
@@ -484,6 +503,11 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
   const updLinea = (id: number, key: keyof Linea, val: number) => {
     setLineas(lineas.map((l) => (l.id === id ? { ...l, [key]: val } : l)))
     clearLineaErr(id)
+  }
+  // El porcentaje se lleva a 0–100 con 2 decimales, lo que admite el API (422 si no).
+  const setIsr = (id: number, valor: number) => {
+    const isr = Number.isFinite(valor) ? Math.min(100, Math.max(0, redondear(valor, 2))) : 0
+    setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, isr } : l)))
   }
   const setNombre = (id: number, nombre: string) => {
     setLineas(lineas.map((l) => (l.id === id ? { ...l, nombre } : l)))
@@ -516,6 +540,8 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
   const {
     subtotal, itbis: itbisTotal, descuentos: descTotal, total,
   } = totalesDocumento(lineas.map(calc))
+  // Lo que se va a firmar como TotalISRRetencion: la suma de las líneas con retención. No cambia el total.
+  const retencionTotal = redondear(lineas.reduce((a, l) => a + (retiene(l) ? retencionIsr(calc(l).base, l.isr) : 0), 0), 2)
 
   // --- Existencia (solo con la regla activa) ---
   // Aviso ANTES de emitir: lo que el navegador sabe puede tener hasta 3 minutos,
@@ -677,7 +703,8 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
         nombre_item: l.nombre.trim(),
         ...(l.descripcion.trim() ? { descripcion: l.descripcion.trim() } : {}),
         indicador_facturacion: indFactDe(l),
-        indicador_bien_servicio: l.tipoItem === 'Servicio' ? 2 : 1,
+        // Con retención de ISR la línea es un servicio (la DGII la admite solo ahí).
+        indicador_bien_servicio: l.tipoItem === 'Servicio' || retiene(l) ? 2 : 1,
         // La misma cantidad con la que se calcularon los montos (a 2 decimales):
         // con la escrita, el XML y lo guardado podían no dar el MontoItem.
         cantidad: m.cantidad,
@@ -689,6 +716,8 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
         // Sin esto el descuento era solo visual: los totales de pantalla lo
         // restaban y el comprobante emitido salía al precio completo.
         ...(m.descuentoMonto > 0 ? { descuento_monto: m.descuentoMonto } : {}),
+        // El API calcula el monto (base sin ITBIS y neta de descuento × %), lo firma y lo guarda.
+        ...(retiene(l) ? { isr_retencion_porcentaje: l.isr } : {}),
       }
     })
   }
@@ -1124,6 +1153,9 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
                         <Icon name="package" size={12} />Guardar como producto
                       </button>
                     )}
+                    {admiteIsr(l) && !showIsr(l) && (
+                      <button type="button" className="fx-detalle-toggle" onClick={() => toggleIsr(l.id)}>+ Retención ISR</button>
+                    )}
                     {l.prodId !== '' && <span className="fx-contador">{l.tipoItem}</span>}
                     <span className={'fx-contador' + (l.nombre.length > 80 ? ' fx-contador--tope' : '')}>
                       {l.nombre.length}/80
@@ -1143,6 +1175,34 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
                         </button>
                       )}
                     </span>
+                  )}
+
+                  {admiteIsr(l) && showIsr(l) && (
+                    <div className="fx-isr">
+                      <label className="fx-isr-rotulo" htmlFor={`isr-${l.id}`}>Retención ISR</label>
+                      <input
+                        id={`isr-${l.id}`}
+                        className="fx-field fx-num fx-isr-pct"
+                        type="number" inputMode="decimal" min={0} max={100} step="any"
+                        value={l.isr}
+                        onChange={(e) => setIsr(l.id, +e.target.value || 0)}
+                        aria-label={`Porcentaje de retención de ISR del ítem ${i + 1}`}
+                      />
+                      <span className="fx-contador">%</span>
+                      {l.isr > 0 && (
+                        <span className="fx-contador">
+                          retiene <Money value={retencionIsr(c.base, l.isr)} cur={false} />
+                          {l.prodId === '' && ' · se factura como servicio'}
+                        </span>
+                      )}
+                      <button
+                        type="button" className="fx-detalle-toggle fx-detalle-toggle--sec"
+                        onClick={() => { setIsr(l.id, 0); toggleIsr(l.id) }}
+                        aria-label={`Quitar la retención de ISR del ítem ${i + 1}`}
+                      >
+                        Quitar
+                      </button>
+                    </div>
                   )}
 
                   {showDesc(l) && (
@@ -1286,6 +1346,11 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
             <div className="fx-total-final">
               <span>Total</span><span><Money value={total} cur={false} /></span>
             </div>
+            {retencionTotal > 0 && (
+              <div className="fx-total-linea fx-total-linea--retencion">
+                <span>Retención ISR (no cambia el total)</span><span><Money value={retencionTotal} cur={false} /></span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -1335,7 +1400,7 @@ export function InvoiceFormView({ nav, prefill = null, borradorGuardado = null }
             nombre: lineaAConvertir.nombre.trim(),
             precio: lineaAConvertir.precio,
             unidadMedida: lineaAConvertir.unidadMedida,
-            tipo: lineaAConvertir.tipoItem,
+            tipo: lineaAConvertir.isr > 0 ? 'Servicio' : lineaAConvertir.tipoItem,
             // Indicadores 1 (18%) y 2 (16%) son gravados; 3 y 4 no.
             gravado: lineaAConvertir.indFact === 1 || lineaAConvertir.indFact === 2,
           }}
