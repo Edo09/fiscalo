@@ -7,13 +7,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { getAvisoPago } from '@/api/avisoPago'
 import type { AvisoPago } from '@/api/schemas/cobros'
+import { CLAVE_AVISO_PAGO } from './clave'
 
 export function useAvisoPago(): AvisoPago | null {
   const { data } = useQuery({
-    queryKey: ['aviso-pago'],
+    queryKey: CLAVE_AVISO_PAGO,
     queryFn: getAvisoPago,
     // La fecha de vencimiento no cambia en el día, pero un pago sí lo quita: se vuelve a preguntar cada 5 minutos (con la pestaña a
-    // la vista) y al volver a ella si ya pasó un minuto. Sin reintentos: quien no puede ver el aviso no debe insistir.
+    // la vista) y al volver a ella si ya pasó un minuto; y quien marca un pago o cambia los ajustes en Cobros de tenants lo pide de nuevo al
+    // terminar (cobros/invalidar.ts). Sin reintentos: quien no puede ver el aviso no debe insistir.
     staleTime: 60_000,
     refetchInterval: 300_000,
     refetchOnWindowFocus: true,

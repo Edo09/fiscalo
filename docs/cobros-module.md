@@ -16,7 +16,7 @@ la *plataforma* le cobra a las empresas que usan Fiscalpoint. Ver "Cobros de ten
 |---|---|---|
 | Tipos y esquemas | `src/api/schemas/cobros.ts` | Esquemas **Zod** de las respuestas (los tipos se infieren de ellos), reglas de los formularios (monto, fecha, saldo, hora) y el dinero en centavos |
 | Servicio | `src/api/cobros.ts`, `src/api/rutas-cobros.ts`, `src/api/qs.ts` | `crearApiCobros(base)` devuelve una función por endpoint; hay dos instancias, `apiCobros` (`/api/cobros`) y `apiCobrosTenants` (`/api/cobros-tenants`), y las funciones sueltas de siempre (`listCobros`…) son las del ámbito de empresa. Cada respuesta se valida con su esquema (si no encaja, un `ApiError` claro). Las rutas salen de `rutas-cobros.ts` (sin dependencias: se prueba con Node) |
-| Datos | `src/features/cobros/hooks.ts`, `claves.ts` | **TanStack Query**: consultas con caché y mutaciones. Leen el servicio y las claves del **ámbito** de la pantalla (`useAmbitoCobros`): las claves cuelgan de una raíz por ámbito (`['cobros']` o `['cobros-tenants']`) y toda mutación invalida la raíz de **su** ámbito **al terminar, salga bien o mal** (`onSettled`). También `useRelojServidor`, `useBuscarTenants` y los de la pestaña Avisos (`usePoliticaCobros`, `useGuardarPolitica`, `useGuardarExcepcionPolitica`) |
+| Datos | `src/features/cobros/hooks.ts`, `claves.ts` | **TanStack Query**: consultas con caché y mutaciones. Leen el servicio y las claves del **ámbito** de la pantalla (`useAmbitoCobros`): las claves cuelgan de una raíz por ámbito (`['cobros']` o `['cobros-tenants']`) y toda mutación invalida la raíz de **su** ámbito **al terminar, salga bien o mal** (`onSettled`; en la plataforma también vuelve a pedir el aviso de pago de la sesión, `invalidar.ts`). También `useRelojServidor`, `useBuscarTenants` y los de la pestaña Avisos (`usePoliticaCobros`, `useGuardarPolitica`, `useGuardarExcepcionPolitica`) |
 | Interfaz | `src/features/cobros/store.ts` | **Zustand, solo estado de interfaz**: pestaña, filtros, página, panel del cliente abierto (y con qué pestaña), ventana de los recordatorios y modal abierto. **Un store por ámbito** (`cobrosUiEmpresa` y `cobrosUiTenants`, de `crearCobrosUi()`); `useCobrosUi(selector)` lee el del ámbito en que se pinta. Los modales guardan ids, nunca copias de un cobro. Los dos se reinician al cambiar de sesión (los ids son de una empresa) |
 | Ámbito | `src/features/cobros/ambito.ts`, `ambitos.ts` | El contexto (`AmbitoCobrosContext`, `useAmbitoCobros`) y los dos ámbitos armados (`AMBITO_EMPRESA`, `AMBITO_TENANTS`): servicio, claves, store de interfaz y los pocos textos que cambian (`TextosAmbito`) |
 | Pantalla | `src/features/cobros/CobrosView.tsx` | `CobrosView` (empresa) y `CobrosTenantsView` (plataforma) ponen su ámbito en el contexto y pintan el mismo cuerpo: dashboard, pestañas (Cobros / Recordatorios; la plataforma suma Clientes y Avisos), panel y modales; al salir de la vista cierra el modal y el panel |
@@ -132,12 +132,15 @@ La plataforma le avisa a cada empresa **tipo app** que su mensualidad está por 
 - **El banner de la empresa** (`src/features/avisoPago/`, montado en `App.tsx` entre la barra superior y el contenido; lo ve cualquier empresa, no
   solo soporte). `useAvisoPago` consulta `GET /api/aviso-pago` (`src/api/avisoPago.ts`, validado con `avisoPagoSchema`) al entrar, cada 5 minutos y al
   volver a la ventana, sin reintentos. Si una consulta de fondo falla se conserva el último aviso bueno; sin dato (cargando, un error en la primera
-  consulta, una respuesta que no encaja) no se pinta nada. `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca
+  consulta, una respuesta que no encaja) no se pinta nada. Lo que cambia el aviso en Cobros de tenants (un pago, una anulación, un cobro, los
+  ajustes, una excepción) lo vuelve a pedir al terminar la acción (`invalidarTrasAccion`; solo en el ámbito de la plataforma, `cambiaElAvisoDePago`):
+  soporte que está dentro de la empresa ve quitarse el banner sin recargar, y el resto de sus usuarios lo ven en su siguiente consulta.
+  `AvisoPagoBanner` pinta el mensaje que ya trae redactado el servidor, como **texto** (nunca
   como HTML). El banner **no se puede cerrar**, en ningún nivel (pedido del dueño, 2026-12-15): no tiene botón ni recuerda nada en el navegador,
   y solo lo quita un pago (el servidor deja de mandarlo y la web deja de pintarlo en la siguiente consulta). El texto va en `--text` y el tono se
   ve en el fondo, el borde y el icono (`aviso-pago.css`: `--warning` sobre su fondo suave no llega a 4.5:1 en el tema claro).
-  `scripts/test-aviso-pago.ts` lo prueba sin navegador: que no hay botón de cerrar, el contrato con los avisos reales, el texto sin HTML, el
-  cableado y el contraste de cada tono en los dos temas.
+  `scripts/test-aviso-pago.ts` lo prueba sin navegador: que no hay botón de cerrar, que lo que cambia el aviso lo vuelve a pedir, el contrato
+  con los avisos reales, el texto sin HTML, el cableado y el contraste de cada tono en los dos temas.
 - **La pestaña Avisos** de Cobros de tenants (`AvisosBloqueoTab`, solo la plataforma, después de Recordatorios; `pestanaVisible` en `store.ts` la
   descarta, como a Clientes, en una pantalla sin directorio). Arriba, los **ajustes generales**: el interruptor «Mostrar el banner», «Días antes del
   vencimiento» (1 a 30), el texto (hasta 500 caracteres; vacío usa el por defecto, que se muestra de ayuda junto a la lista de marcadores `{cuando}`,

@@ -1,6 +1,7 @@
 // Datos de Cobros con TanStack Query: consultas (con su caché) y mutaciones. Toda mutación invalida la raíz del
 // ámbito entera (['cobros'] o ['cobros-tenants']): un pago cambia a la vez la lista, el dashboard, el panel del cliente,
-// los recordatorios y el siguiente cobro generado, y es más barato volver a pedirlos que acertar cuáles.
+// los recordatorios y el siguiente cobro generado, y es más barato volver a pedirlos que acertar cuáles. En la plataforma
+// también vuelve a pedir el aviso de pago de la sesión, el banner de arriba (invalidar.ts).
 // El servicio y las claves salen del ÁMBITO de la pantalla (ambito.ts): los mismos hooks sirven a los cobros de una
 // empresa a sus clientes y a los de la plataforma a sus tenants.
 import { useEffect, useState } from 'react'
@@ -12,6 +13,7 @@ import { useApiQuery } from '@/hooks/useApiQuery'
 import { ahoraLocal, hoyLocal } from '@/lib/date'
 import { useAmbitoCobros } from './ambito'
 import { MAX_DIRECTORIO } from './directorio'
+import { invalidarTrasAccion } from './invalidar'
 import { relojDeServidor, type RelojRD } from './reloj'
 import type { FiltrosCobros } from './store'
 
@@ -129,13 +131,14 @@ export function useRelojServidor(): () => RelojRD {
 
 function useMutacion<V, R>(fn: (api: ApiCobros, v: V) => Promise<R>) {
   const qc = useQueryClient()
-  const { api, keys } = useAmbitoCobros()
+  const ambito = useAmbitoCobros()
   return useMutation({
-    mutationFn: (v: V) => fn(api, v),
+    mutationFn: (v: V) => fn(ambito.api, v),
     // onSettled y no onSuccess: un 409 ("ya está pagado", "otro monto"), un 422 o un tiempo agotado ("puede que sí se
     // haya guardado") también dejan la pantalla con datos viejos, y la persona tiene que ver lo que hay AHORA para
     // decidir. Sin esperar el refetch: el resultado ya trae lo que la pantalla necesita para avisar.
-    onSettled: () => { void qc.invalidateQueries({ queryKey: keys.todo }) },
+    // Qué se vuelve a pedir (el ámbito y, en la plataforma, también el aviso de pago de la sesión) lo dice invalidarTrasAccion.
+    onSettled: () => { invalidarTrasAccion(qc, ambito) },
   })
 }
 

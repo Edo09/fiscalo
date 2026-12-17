@@ -9,6 +9,7 @@ import { cobrosUiEmpresa, cobrosUiTenants } from './store'
 export const AMBITO_EMPRESA: AmbitoCobros = {
   id: 'empresa',
   directorio: false,
+  cambiaElAvisoDePago: false,
   api: apiCobros,
   keys: cobrosKeys,
   ui: cobrosUiEmpresa,
@@ -32,6 +33,7 @@ export const AMBITO_EMPRESA: AmbitoCobros = {
 export const AMBITO_TENANTS: AmbitoCobros = {
   id: 'tenants',
   directorio: true,
+  cambiaElAvisoDePago: true,
   api: apiCobrosTenants,
   keys: cobrosTenantsKeys,
   ui: cobrosUiTenants,

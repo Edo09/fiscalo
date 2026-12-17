@@ -4,7 +4,8 @@
 //   2. CONTRATO: las respuestas REALES del API (scripts/fixtures/cobros-tenants/aviso-pago-*.json, volcadas por
 //      `php tools/test_cobros_politica.php --fixtures=<carpeta>` en api-gratex) pasan por el esquema de la web.
 //   3. TEXTO, NUNCA HTML (RF4): el mensaje del servidor se pinta como texto de un nodo de React, sin HTML.
-//   4. CABLEADO: lo que Node no carga (el hook, el componente, App.tsx y la hoja de estilos) se lee como texto.
+//   4. CABLEADO: lo que Node no carga (el hook, el componente, App.tsx y la hoja de estilos) se lee como texto. Y que lo que cambia el aviso
+//      (un pago, un cobro, los ajustes y las excepciones de Cobros de tenants) lo vuelve a pedir: el banner se quita sin recargar la página.
 //   5. LEGIBILIDAD: el banner va siempre en rojo (pedido del dueño, 2026-12-15): el texto sobre su fondo llega a 4.5:1 (AA) y el icono
 //      rojo a 3:1 (WCAG 1.4.11: no es texto), en el tema claro y en el oscuro.
 //
@@ -12,6 +13,9 @@
 //   node scripts/test-aviso-pago.ts
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { avisoPagoSchema } from '../src/api/schemas/cobros.ts'
+import { CLAVE_AVISO_PAGO } from '../src/features/avisoPago/clave.ts'
+import { cobrosKeys, cobrosTenantsKeys } from '../src/features/cobros/claves.ts'
+import { invalidarTrasAccion } from '../src/features/cobros/invalidar.ts'
 
 let fallos = 0
 let total = 0
@@ -70,7 +74,7 @@ chk('...y va siempre en rojo: una sola clase (avp), sin un tono según el nivel 
 console.log('\n4. Cableado: el hook, App.tsx y la hoja de estilos, leídos como texto (Node no los carga)')
 const hook = sinComentarios(fuente('src/features/avisoPago/useAvisoPago.ts'))
 chk('useAvisoPago: useQuery de TanStack directo, con la clave aviso-pago y getAvisoPago',
-  /import \{ useQuery \} from '@tanstack\/react-query'/.test(hook) && /queryKey: \['aviso-pago'\]/.test(hook) && /queryFn: getAvisoPago/.test(hook))
+  /import \{ useQuery \} from '@tanstack\/react-query'/.test(hook) && /queryKey: CLAVE_AVISO_PAGO/.test(hook) && /import \{ CLAVE_AVISO_PAGO \} from '\.\/clave'/.test(hook) && /queryFn: getAvisoPago/.test(hook))
 chk('...fresco 60 s, se repite cada 5 min y al volver a la ventana, y sin reintentos (un error no insiste)',
   /staleTime: 60_000/.test(hook) && /refetchInterval: 300_000/.test(hook) && /refetchOnWindowFocus: true/.test(hook) && /retry: false/.test(hook))
 chk('...devuelve null mientras carga y con mostrar:false (y sin dato por un error); si no, el aviso',
@@ -88,6 +92,29 @@ chk('...y usa solo las variables del tema: ningún color escrito a mano (#abc, r
 chk('...y solo hay dos colores de texto o de trazo: el del texto (.avp, --text) y el del icono (.avp > .lucide, --danger); la legibilidad de la sección 5 mide los dos',
   (css.match(/(?:^|[;{\s])color\s*:/g) ?? []).length === 2 && /\.avp\s*\{[^}]*\bcolor:\s*var\(--text\)/.test(css) && /\.avp\s*>\s*\.lucide\s*\{[^}]*\bcolor:\s*var\(--danger\)/.test(css),
   css.match(/[^\n{]*\{[^}]*(?:^|[;{\s])color\s*:[^}]*\}/g))
+
+// Lo que cambia el aviso de una empresa lo vuelve a pedir: soporte que marca el pago estando dentro de esa empresa veía el banner hasta
+// recargar (el aviso solo se pide cada 5 minutos). La API no guarda nada en caché (Cache-Control: no-store): lo que llega es lo de ahora.
+const pedidosTrasAccion = (ambito: Parameters<typeof invalidarTrasAccion>[1]) => {
+  const pedidos: (readonly unknown[])[] = []
+  invalidarTrasAccion({ invalidateQueries: (f) => { pedidos.push(f.queryKey) } }, ambito)
+  return pedidos
+}
+chk('CLAVE_AVISO_PAGO es la clave del aviso de la sesión: [aviso-pago]', JSON.stringify(CLAVE_AVISO_PAGO) === '["aviso-pago"]', CLAVE_AVISO_PAGO)
+const trasAccionTenants = pedidosTrasAccion({ keys: cobrosTenantsKeys, cambiaElAvisoDePago: true })
+chk('al terminar una acción de Cobros de tenants (un pago, un cobro, los ajustes, una excepción) se vuelve a pedir todo el ámbito Y el aviso de la sesión: el banner de la empresa en la que está soporte se quita sin recargar',
+  JSON.stringify(trasAccionTenants) === JSON.stringify([['cobros-tenants'], ['aviso-pago']]), trasAccionTenants)
+const trasAccionEmpresa = pedidosTrasAccion({ keys: cobrosKeys, cambiaElAvisoDePago: false })
+chk('...y en los Cobros de una empresa (lo que ella le cobra a SUS clientes) solo el ámbito: eso no cambia su propio banner, y no se pide de más',
+  JSON.stringify(trasAccionEmpresa) === JSON.stringify([['cobros']]), trasAccionEmpresa)
+const ambitosCobros = sinComentarios(fuente('src/features/cobros/ambitos.ts'))
+const ambitoTenants = /export const AMBITO_TENANTS[\s\S]*?\n\}/.exec(ambitosCobros)?.[0] ?? ''
+const ambitoEmpresa = /export const AMBITO_EMPRESA[\s\S]*?\n\}/.exec(ambitosCobros)?.[0] ?? ''
+chk('...el ámbito de la plataforma lo declara (cambiaElAvisoDePago: true) y el de la empresa no (false)',
+  /\bcambiaElAvisoDePago: true,/.test(ambitoTenants) && /\bcambiaElAvisoDePago: false,/.test(ambitoEmpresa), [ambitoTenants.length, ambitoEmpresa.length])
+const hooksCobros = sinComentarios(fuente('src/features/cobros/hooks.ts'))
+chk('...y toda acción de Cobros (useMutacion) lo hace al terminar, salga bien o mal (onSettled), con el ámbito de la pantalla',
+  /function useMutacion[\s\S]*?const ambito = useAmbitoCobros\(\)[\s\S]*?onSettled: \(\) => \{ invalidarTrasAccion\(qc, ambito\) \}/.test(hooksCobros))
 
 // ---------------------------------------------------------------------------
 console.log('\n5. Legibilidad: el texto y el icono del banner sobre su fondo rojo, en los dos temas')

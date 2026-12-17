@@ -42,6 +42,11 @@ export interface AmbitoCobros {
   id: IdAmbitoCobros
   /** Tiene la pestaña Clientes (el directorio de tenants con su cobro mensual y lo que deben): solo la plataforma. */
   directorio: boolean
+  /**
+   * Lo que se hace en esta pantalla cambia el aviso de pago (el banner de arriba) de la empresa de la sesión: solo la plataforma, que es quien
+   * cobra la suscripción de cada empresa. Al terminar una acción se vuelve a pedir ese aviso (invalidar.ts).
+   */
+  cambiaElAvisoDePago: boolean
   api: ApiCobros
   keys: CobrosKeys
   /** El store de interfaz de ESTE ámbito (filtros, panel, modal). */
