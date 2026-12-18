@@ -1680,6 +1680,22 @@ export interface FacturaSimpleItemInput {
   unidad_medida?: string
 }
 
+/**
+ * «Cargos y abonos» de la factura simple: el grupo de la cotización de Ferretería sin el descuento ni el
+ * ITBIS aparte. Solo para las empresas con esa hoja (BrandingData.factura_simple_ajustes): a las demás,
+ * el API les responde 422 si mandan algún monto. Con algún valor el API calcula el total
+ * (Subtotal + cargos + manejo + mano de obra) y ignora el `total` del cuerpo; la retención es el 5% del
+ * Subtotal y el abono no puede pasar de lo adeudado. Ver ajustesFactura.ts.
+ */
+export interface FacturaSimpleAjustesInput {
+  cargos_bancarios: number
+  manejo_bancario: number
+  mano_obra: number
+  abono: number
+  /** Casilla «Retención Renta 5%»: el API calcula el monto y lo guarda. */
+  retencion_isr: boolean
+}
+
 export interface FacturaSimpleInput {
   client_id?: number | null
   client_name?: string
