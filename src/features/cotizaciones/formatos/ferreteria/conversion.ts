@@ -12,15 +12,25 @@
 // descuento fijo del CLIENTE no se aplica encima (`descuentoOrigen` se lo dice
 // a la factura): sería descontar dos veces.
 //
-// Lo que NO se copia: los cargos adicionales (cargos bancarios, manejo, mano
-// de obra) van como aviso, porque el usuario decide si los cobra en la
-// factura; retención y abono tampoco, porque el cobro se registra en la factura.
+// Los cargos y abonos (cargos bancarios, manejo, mano de obra, retención y abono)
+// dependen de la factura:
+//   - La factura SIMPLE de una empresa con la hoja de Ferretería tiene su propio
+//     grupo «Cargos y abonos» (invoices/ajustesFactura.ts): los cargos, el abono
+//     y la casilla de retención pasan a él (ajustesParaFacturaSimple). La
+//     retención no pasa como monto: la factura la calcula sobre SU Subtotal, que
+//     ya lleva el ITBIS dentro, y la pantalla avisa si difiere de la de la
+//     cotización (`retencionOrigen`).
+//   - La factura e-CF NO los copia: los cargos van como aviso, porque el usuario
+//     decide si los cobra en la factura; retención y abono tampoco, porque el
+//     cobro se registra en la factura.
 //
 // Imports de valor SOLO por ruta relativa con .ts (como totales.ts): así
 // scripts/test-conversion-ferreteria.ts carga este archivo con `node` tal cual.
 // Lo de '@/…' va solo como `import type`, que Node borra.
 import type { CotizacionItemRow, CotizacionRow, IndicadorFacturacion } from '@/api'
 import type { FacturaPrefill, FacturaSimplePrefill } from '@/types/domain'
+import type { AjustesFacturaForm } from '../../../invoices/ajustesFactura.ts'
+import { hayAjustesFactura } from '../../../invoices/ajustesFactura.ts'
 import { itbisRate, r2, redondear } from '../../../invoices/montosLinea.ts'
 import { aNumero, fmt } from '../../../../lib/format.ts'
 import { porcentajeDeDescuento, porcentajeDeLinea, repartirDescuento } from './descuento.ts'
@@ -61,10 +71,35 @@ const conTexto = (c: CotizacionRow): CotizacionItemRow[] =>
 const cantidadDe = (it: CotizacionItemRow): number => redondear(aNumero(it.quantity ?? 1), 2)
 const precioDe = (it: CotizacionItemRow): number => redondear(aNumero(it.amount), 4)
 
+/** Un monto de `ajustes` de la cotización guardada, a centavos; 0 si no trae, es negativo o no se lee. */
+const montoDe = (c: CotizacionRow, clave: string): number => {
+  const m = r2(aNumero(c.ajustes?.[clave]))
+  return m > 0 ? m : 0
+}
+
 /** Descuento en RD$ de la cotización guardada (la fila "Descuento"); 0 si no trae. */
-export function descuentoDe(c: CotizacionRow): number {
-  const d = r2(aNumero(c.ajustes?.descuento))
-  return d > 0 ? d : 0
+export const descuentoDe = (c: CotizacionRow): number => montoDe(c, 'descuento')
+
+/**
+ * Retención en RD$ de la cotización guardada (`retencion_isr`): el 5% de su Sub-total ya con el descuento y SIN ITBIS. 0 si no
+ * trae. Es un monto, no la casilla: la factura simple la recalcula sobre su propio Subtotal (ver ajustesParaFacturaSimple).
+ */
+export const retencionDe = (c: CotizacionRow): number => montoDe(c, 'retencion_isr')
+
+/**
+ * Los cargos y abonos de la cotización como los captura la factura simple: los tres cargos, el abono y la casilla de retención
+ * (marcada si la cotización guardó una). null si no traía ninguno: la factura no abre el grupo. El descuento no va aquí: ya está
+ * repartido entre las líneas.
+ */
+export function ajustesParaFacturaSimple(c: CotizacionRow): AjustesFacturaForm | null {
+  const ajustes: AjustesFacturaForm = {
+    cargosBancarios: montoDe(c, 'cargos_bancarios'),
+    manejoBancario: montoDe(c, 'manejo_bancario'),
+    manoObra: montoDe(c, 'mano_obra'),
+    abono: montoDe(c, 'abono'),
+    retencion: retencionDe(c) > 0,
+  }
+  return hayAjustesFactura(ajustes) ? ajustes : null
 }
 
 /**
@@ -150,17 +185,25 @@ export function ferreteriaAFacturaPrefill(c: CotizacionRow): FacturaPrefill {
  * igual sobre el valor sin ITBIS que sobre el que lo trae incluido, así que la
  * rebaja es proporcional a la que hizo la cotización (con esos mismos centavos
  * de diferencia por redondear cada precio).
+ *
+ * Los cargos, el abono y la casilla de retención viajan en `ajustes`, y el monto
+ * de la retención de la cotización en `retencionOrigen` (ver el encabezado).
  */
 export function ferreteriaAFacturaSimplePrefill(c: CotizacionRow): FacturaSimplePrefill {
   const lineas = conTexto(c)
   const pct = porcentajesPorLinea(c, lineas)
   const descuento = descuentoDe(c)
+  const ajustes = ajustesParaFacturaSimple(c)
+  const retencion = retencionDe(c)
   return {
     kind: 'factura-simple-prefill',
     ...clienteDe(c),
     origen: origenDe(c),
-    avisos: [...avisosCargos(c), ...avisosDescuento(c)],
+    // Los cargos y abonos ya no van como aviso: pasan a su grupo de la factura (la pantalla avisa si no puede guardarlos).
+    avisos: avisosDescuento(c),
     ...(descuento > 0 ? { descuentoOrigen: descuento } : {}),
+    ...(ajustes ? { ajustes } : {}),
+    ...(retencion > 0 ? { retencionOrigen: retencion } : {}),
     lineas: lineas.map((it, i) => ({
       ...productoDe(it),
       descripcion: (it.description ?? '').trim(),

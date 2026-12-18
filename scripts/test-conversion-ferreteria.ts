@@ -1,6 +1,7 @@
 // Conversión de una cotización de Ferretería en factura (spec 8.3): los
-// borradores con que se abren la factura e-CF y la factura simple, y el aviso
-// de los cargos que no se copian. Las filas son como las de
+// borradores con que se abren la factura e-CF y la factura simple, el aviso de
+// los cargos que la e-CF no copia y los cargos y abonos que sí pasan al grupo
+// «Cargos y abonos» de la factura simple. Las filas son como las de
 // GET /api/cotizaciones: los DECIMAL llegan como texto y las columnas INT
 // como número.
 //
@@ -9,8 +10,12 @@
 import type { CotizacionRow } from '../src/api/types.ts'
 import { montosLinea, r2, redondear, totalesDocumento } from '../src/features/invoices/montosLinea.ts'
 import {
-  avisosCargos, avisosDescuento, descuentoDe, ferreteriaAFacturaPrefill, ferreteriaAFacturaSimplePrefill,
+  ajustesParaFacturaSimple, avisosCargos, avisosDescuento, descuentoDe, ferreteriaAFacturaPrefill,
+  ferreteriaAFacturaSimplePrefill, retencionDe,
 } from '../src/features/cotizaciones/formatos/ferreteria/conversion.ts'
+import {
+  erroresAjustesFactura, SIN_AJUSTES_FACTURA, totalesFacturaSimple,
+} from '../src/features/invoices/ajustesFactura.ts'
 import { totalesFerreteria } from '../src/features/cotizaciones/formatos/ferreteria/totales.ts'
 
 let fallos = 0
@@ -48,7 +53,7 @@ const fila: CotizacionRow = {
   itbis: '2686.17',
   // Sub-total 15,064.25 + ITBIS 2,686.17 + cargos bancarios 100.00 + mano de obra 1,500.00.
   total: '19350.42',
-  // Retención y abono no son cargos: no pasan a la factura ni generan aviso.
+  // Retención y abono no son cargos: no generan aviso (la factura simple los trae a su grupo; la e-CF no los copia).
   ajustes: { cargos_bancarios: '100.00', mano_obra: '1500.00', abono: '1000.00', retencion_isr: '753.21' },
   items: [
     { id: 1, cotizacion_id: 12, description: 'GALONES DE PINTURA BLNACA SEMIGLOSS', quantity: '7.000', amount: '2000.0000',
@@ -98,7 +103,7 @@ igual('e-CF: exento', ecf.lineas[3], {
 const simple = ferreteriaAFacturaSimplePrefill(fila)
 igual('simple: kind factura-simple-prefill', simple.kind, 'factura-simple-prefill')
 igual('simple: cliente y origen', [simple.clienteId, simple.clienteNombre, simple.origen], ['7', CLIENTE, 'COT-000012'])
-igual('simple: el mismo aviso de cargos', simple.avisos, [AVISO])
+igual('simple: sin aviso de cargos (pasan a su grupo; la pantalla avisa solo si no puede guardarlos)', simple.avisos, [])
 igual('simple: 4 líneas', simple.lineas.length, 4)
 igual('simple: 2,000 al 18% → 2,360 con ITBIS', simple.lineas[0], {
   prodId: '55', descripcion: 'GALONES DE PINTURA BLNACA SEMIGLOSS', cantidad: 7, precio: 2360, unidadMedida: 43,
@@ -244,6 +249,56 @@ igual('avisosDescuento: porcentaje con decimales y nombre por id si no hay code'
   ])
 igual('un descuento mayor que el sub-total no pasa de las líneas: cada una al 100%',
   ferreteriaAFacturaPrefill({ ...conDescuento, ajustes: { descuento: '99999.00' } }).lineas.map((l) => l.desc), [100, 100, 100])
+
+// --- Cargos y abonos → factura simple -------------------------------------------
+// La factura simple de una empresa con la hoja de Ferretería tiene su grupo «Cargos y abonos» (invoices/ajustesFactura.ts): los
+// cargos, el abono y la casilla de retención pasan a él en vez de ir como aviso. La factura e-CF no los copia.
+const AJUSTES_FILA = { cargosBancarios: 100, manejoBancario: 0, manoObra: 1500, abono: 1000, retencion: true }
+igual('ajustes simple: los cargos, el abono y la casilla de retención pasan a su grupo', simple.ajustes, AJUSTES_FILA)
+igual('ajustes simple: la retención de la cotización viaja como monto, para avisar si difiere', simple.retencionOrigen, 753.21)
+igual('ajustes e-CF: no los copia (siguen como aviso): ni grupo ni retención de origen',
+  ['ajustes' in ecf, 'retencionOrigen' in ecf], [false, false])
+igual('ajustesParaFacturaSimple: la fila completa', ajustesParaFacturaSimple(fila), AJUSTES_FILA)
+igual('ajustesParaFacturaSimple: solo el abono', ajustesParaFacturaSimple({ ...fila, ajustes: { abono: '1000.00' } }),
+  { cargosBancarios: 0, manejoBancario: 0, manoObra: 0, abono: 1000, retencion: false })
+igual('ajustesParaFacturaSimple: solo la retención marca la casilla',
+  ajustesParaFacturaSimple({ ...fila, ajustes: { retencion_isr: '753.21' } }),
+  { cargosBancarios: 0, manejoBancario: 0, manoObra: 0, abono: 0, retencion: true })
+igual('ajustesParaFacturaSimple: los tres cargos, con centavos',
+  ajustesParaFacturaSimple({ ...fila, ajustes: { cargos_bancarios: '25.50', manejo_bancario: '50.10', mano_obra: '1500.00' } }),
+  { cargosBancarios: 25.5, manejoBancario: 50.1, manoObra: 1500, abono: 0, retencion: false })
+igual('ajustesParaFacturaSimple: sin cargos, abono ni retención → null (la factura no abre el grupo)', [
+  ajustesParaFacturaSimple(conDescuento), ajustesParaFacturaSimple({ id: 1, ajustes: {} }), ajustesParaFacturaSimple({ id: 1 }),
+  ajustesParaFacturaSimple({ ...fila, ajustes: { cargos_bancarios: '0.00', mano_obra: '-5', abono: 'x', retencion_isr: '0.00' } }),
+], [null, null, null, null])
+igual('retencionDe: el monto guardado; sin retención o ilegible, 0',
+  [retencionDe(fila), retencionDe(conDescuento), retencionDe({ id: 1 }), retencionDe({ ...fila, ajustes: { retencion_isr: 'x' } })],
+  [753.21, 0, 0, 0])
+igual('ajustes simple: el descuento no es un ajuste de la factura (ya va repartido en las líneas)',
+  [simpleD.ajustes, simpleD.retencionOrigen], [undefined, undefined])
+{
+  const mezcla = ferreteriaAFacturaSimplePrefill({ ...conDescuento, ajustes: { descuento: '130.00', mano_obra: '50.00' } })
+  igual('ajustes simple: con descuento y un cargo, el aviso es solo el del descuento y el cargo va a su grupo',
+    [mezcla.avisos, mezcla.ajustes],
+    [[AVISO_DESCUENTO], { cargosBancarios: 0, manejoBancario: 0, manoObra: 50, abono: 0, retencion: false }])
+}
+{
+  // Las cuentas de la pantalla (mismas que SimpleInvoiceFormView) con lo que trae el prefill de `fila`.
+  const subtotal = r2(simple.lineas.reduce((a, l) => {
+    const cant = redondear(l.cantidad, 3)
+    const precio = redondear(l.precio, 4)
+    const bruto = r2(cant * precio)
+    const desc = (l.desc ?? 0) > 0 ? Math.min(bruto, r2((cant * precio * (l.desc ?? 0)) / 100)) : 0
+    return a + r2(bruto - desc)
+  }, 0))
+  const t = totalesFacturaSimple(subtotal, simple.ajustes ?? SIN_AJUSTES_FACTURA)
+  igual('cuentas simple: las líneas suman 17,750.42 (cada precio ya lleva su ITBIS)', subtotal, 17750.42)
+  igual('cuentas simple: con los cargos, el Total es el de la cotización (19,350.42)', t.total, 19350.42)
+  igual('cuentas simple: la retención es el 5% del Subtotal con ITBIS (887.52), no los 753.21 de la cotización',
+    [t.retencion, t.retencion === simple.retencionOrigen], [887.52, false])
+  igual('cuentas simple: lo adeudado es 18,462.90 y el abono de la cotización cabe', [t.adeudado, erroresAjustesFactura(simple.ajustes ?? SIN_AJUSTES_FACTURA, t)],
+    [18462.9, {}])
+}
 
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)
