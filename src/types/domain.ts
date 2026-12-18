@@ -1,5 +1,6 @@
 import type { IconName } from '@/components/ui/Icon'
 import type { NumeroLista, OtrosPrecios } from '@/lib/listasPrecio'
+import type { AjustesFacturaForm } from '@/features/invoices/ajustesFactura'
 // Tipos de dominio para la UI (datos de ejemplo del prototipo).
 // Independientes del esquema de base de datos en `@/types/database`.
 
@@ -238,6 +239,17 @@ export interface FacturaSimplePrefill {
   avisos?: string[]
   /** Descuento en RD$ que traía el origen, ya repartido en el `desc` de las líneas (ver FacturaPrefill.descuentoOrigen). */
   descuentoOrigen?: number
+  /**
+   * Cargos y abonos de la cotización de Ferretería (cargos, manejo, mano de obra, abono y la casilla de retención). La factura
+   * simple de una empresa con la hoja de Ferretería los abre en su grupo «Cargos y abonos»; ausente en un conduce y en cualquier
+   * otro origen.
+   */
+  ajustes?: AjustesFacturaForm
+  /**
+   * Monto de la retención que traía la cotización (> 0): en la cotización es el 5% del Sub-total sin ITBIS y en la factura, el 5%
+   * del Subtotal con el ITBIS dentro, así que la pantalla avisa si los dos montos difieren. Ausente si no había retención.
+   */
+  retencionOrigen?: number
   /**
    * `precio` YA incluye el ITBIS: la factura simple cobra precios finales.
    * `desc` = % de descuento de la línea (la parte que le tocó del descuento del origen); ausente = 0.

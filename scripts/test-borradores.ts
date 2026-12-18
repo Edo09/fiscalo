@@ -562,6 +562,31 @@ console.log('Lectores: lo que se sanea (texto, números, booleanos y líneas)')
   chk('simple: un contenido casi vacío toma los defectos de lo demás',
     igual(leerContenido('factura_simple', { lineas: [] }), { cliente: null, clienteLibre: '', metodo: '', fecha: '', lineas: [] }))
 
+  // Cargos y abonos de la factura simple (solo los trae una empresa con la hoja de Ferretería): la llave `ajustes` solo existe
+  // si el borrador la traía, así uno viejo se lee exactamente igual que antes.
+  const AJ_SIMPLE = { cargosBancarios: 500, manejoBancario: 0, manoObra: 12000, abono: 20000, retencion: true }
+  const AJ_CEROS = { cargosBancarios: 0, manejoBancario: 0, manoObra: 0, abono: 0, retencion: false }
+  const simpleConAjustes = (a: unknown) => leerContenido('factura_simple', { ...SIMPLE, ajustes: a })
+  const tieneAjustes = (c: ContenidoSimple | null) => c !== null && 'ajustes' in c
+  chk('simple: un borrador sin ajustes se lee sin esa llave (ni undefined: uno viejo no cambia)',
+    !tieneAjustes(leerContenido('factura_simple', SIMPLE)) && !tieneAjustes(leerContenido('factura_simple', { lineas: [] })))
+  chk('simple: con cargos y abonos, vuelven iguales', igual(simpleConAjustes(AJ_SIMPLE)?.ajustes, AJ_SIMPLE))
+  chk('simple: un monto negativo, texto o infinito se lee como 0; uno finito y ≥ 0 se respeta',
+    (['cargosBancarios', 'manejoBancario', 'manoObra', 'abono'] as const).every((k) =>
+      simpleConAjustes({ ...AJ_SIMPLE, [k]: -0.01 })?.ajustes?.[k] === 0 && simpleConAjustes({ ...AJ_SIMPLE, [k]: 'x' })?.ajustes?.[k] === 0
+      && simpleConAjustes({ ...AJ_SIMPLE, [k]: JSON.parse('1e999') })?.ajustes?.[k] === 0 && simpleConAjustes({ ...AJ_SIMPLE, [k]: 0.5 })?.ajustes?.[k] === 0.5))
+  chk('simple: la retención solo es true si es true',
+    simpleConAjustes({ ...AJ_SIMPLE, retencion: 'true' })?.ajustes?.retencion === false && simpleConAjustes({ ...AJ_SIMPLE, retencion: 1 })?.ajustes?.retencion === false
+    && simpleConAjustes({ ...AJ_SIMPLE, retencion: true })?.ajustes?.retencion === true)
+  chk('simple: un ajustes que no es un objeto se ignora (sin la llave)',
+    [null, 'x', 5, [], true, undefined].every((v) => !tieneAjustes(simpleConAjustes(v))))
+  chk('simple: un ajustes vacío ({}) da todo en cero', igual(simpleConAjustes({})?.ajustes, AJ_CEROS))
+  chk('simple: los cargos y abonos sobreviven a guardar y leer el borrador', (() => {
+    const { almacen } = fakeAlmacen()
+    const r = guardarBorrador(almacen, S, 'factura_simple', entrada(null, { ...SIMPLE, ajustes: AJ_SIMPLE }, R1, 1000))
+    return r.ok && igual(listarBorradores(almacen, S, 'factura_simple')[0]?.contenido, viaJson({ ...SIMPLE, ajustes: AJ_SIMPLE }))
+  })())
+
   const lineaGratex = (extra: Record<string, unknown>) => leerContenido('cotizacion_gratex', { ...GRATEX, lineas: [{ ...LINEAS_GRATEX[0], ...extra }] })?.lineas[0]
   chk('Gratex: quantity "x" → 1, amount "x" → 0, description que no es texto → ""',
     lineaGratex({ quantity: 'x' })?.quantity === 1 && lineaGratex({ amount: 'x' })?.amount === 0 && lineaGratex({ description: 5 })?.description === '')

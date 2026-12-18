@@ -7,6 +7,7 @@
 // `borrador` de SimpleInvoiceFormView). Eso no se toca; aquí todo lo nuevo se llama BorradorGuardado, Contenido…, etc.
 import type { CodigoModificacion, IndicadorFacturacion, TipoEcf } from '../api/schemas/factura.ts'
 import type { Cliente } from '../types/domain.ts'
+import type { AjustesFacturaForm } from '../features/invoices/ajustesFactura.ts'
 import type { NumeroLista } from './listasPrecio.ts'
 
 // ── Vocabulario ──────────────────────────────────────────────────────────────
@@ -141,6 +142,11 @@ export interface ContenidoSimple {
   metodo: string
   fecha: string
   lineas: LineaSimple[]
+  /**
+   * Cargos y abonos (solo una empresa con la hoja de Ferretería los captura). Opcional y sin la llave cuando no hay: un borrador
+   * guardado antes de que existieran sigue siendo válido y se lee igual.
+   */
+  ajustes?: AjustesFacturaForm
 }
 
 export interface ContenidoGratex {
@@ -347,7 +353,21 @@ const LECTORES: { [K in BorradorKind]: (o: Objeto) => ContenidoDe<K> | null } = 
   factura_simple: (o) => {
     const base = leerBase(o, leerLineaSimple)
     if (base === null) return null
-    return { cliente: base.cliente, clienteLibre: texto(o.clienteLibre), metodo: texto(o.metodo), fecha: fechaLeida(o.fecha), lineas: base.lineas }
+    const contenido: ContenidoSimple = {
+      cliente: base.cliente, clienteLibre: texto(o.clienteLibre), metodo: texto(o.metodo), fecha: fechaLeida(o.fecha), lineas: base.lineas,
+    }
+    // La llave `ajustes` solo existe si el borrador la traía y es un objeto: así uno viejo se lee exactamente igual que antes.
+    if (esObjeto(o.ajustes)) {
+      const aj = o.ajustes
+      contenido.ajustes = {
+        cargosBancarios: noNegativo(aj.cargosBancarios),
+        manejoBancario: noNegativo(aj.manejoBancario),
+        manoObra: noNegativo(aj.manoObra),
+        abono: noNegativo(aj.abono),
+        retencion: aj.retencion === true,
+      }
+    }
+    return contenido
   },
   cotizacion_gratex: (o) => {
     const base = leerBase(o, leerLineaGratex)

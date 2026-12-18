@@ -1525,6 +1525,12 @@ export interface BrandingData {
    */
   inventario_estricto?: boolean
   /**
+   * La empresa tiene el grupo «Cargos y abonos» en la factura simple (migración 045 del API): las de tipo app con la hoja de
+   * cotización «Ferretería». Con esto la factura simple muestra el grupo y manda `ajustes`; el API responde 422 a una empresa
+   * sin la hoja que mande algún monto. Ausente si el API es anterior: no se muestra, y todo sigue como siempre.
+   */
+  factura_simple_ajustes?: boolean
+  /**
    * El API sabe guardar un gasto o compra propio (E41/E43/E47) «Por emitir», sin enviarlo a la DGII, y enviarlo después
    * (`emitir: false` en el alta y POST /api/gastos/{id}/emitir). Es una capacidad del código del API, igual para todas las
    * empresas. Ausente si el API es anterior: no se ofrecen el interruptor «Emitir a la DGII» ni el botón «Enviar a la DGII»,
@@ -1705,6 +1711,11 @@ export interface FacturaSimpleInput {
   /** Plazo del crédito en días (30, 45, 60). null = contado; sin plazo, el backend asume 30. */
   dias_credito?: number | null
   items: FacturaSimpleItemInput[]
+  /**
+   * Cargos y abonos (solo con BrandingData.factura_simple_ajustes). Con la llave en un PUT el conjunto se REEMPLAZA (en ceros =
+   * se borra); sin ella se conservan los guardados.
+   */
+  ajustes?: FacturaSimpleAjustesInput
 }
 
 /**
@@ -1764,6 +1775,12 @@ export interface FacturaSimpleStats {
 export interface FacturaSimple extends FacturaSimpleRow {
   items: FacturaSimpleItem[]
   client_email?: string | null
+  /**
+   * Cargos y abonos guardados: `{ concepto: monto }` con los montos como texto DECIMAL y solo los conceptos con valor (`{}` si no
+   * tiene). `retencion_isr` es el MONTO de la retención, no la casilla (ver ajustesDeFactura). Solo lo devuelve el API a las
+   * empresas con la hoja de Ferretería: sin la llave, la factura no tiene cargos ni abonos.
+   */
+  ajustes?: Record<string, number | string>
 }
 
 // ---------------------------------------------------------------------------
