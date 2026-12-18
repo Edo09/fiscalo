@@ -92,7 +92,12 @@ factura no cambia ese cuerpo:
     vista previa nunca envía.
   - **Facturar:** e-CF o factura simple, con las mismas conversiones de
     Ferretería (`ferreteriaAFacturaPrefill` / `ferreteriaAFacturaSimplePrefill`).
-    Sin Conduce.
+    Sin Conduce. La factura simple trae además los cargos, el abono y la casilla
+    de retención de la cotización a su propio grupo «Cargos y abonos» (solo las
+    empresas con esta hoja lo tienen; `GET /api/branding` →
+    `factura_simple_ajustes`); la retención la recalcula la factura sobre su
+    Subtotal y la pantalla avisa si difiere de la de la cotización. La e-CF no
+    copia cargos, retención ni abono (los cargos salen como aviso).
 - Una cotización guardada conserva su formato (`cotizaciones.formato`; NULL =
   gratex) aunque el tenant cambie de formato después.
 - **Conduce de mercancía (solo `ferreteria`):** el papel que va con la
