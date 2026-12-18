@@ -94,6 +94,19 @@ export function totalesFacturaSimple(subtotal: number, a: AjustesFacturaForm): T
 export const hayAjustesFactura = (a: AjustesFacturaForm): boolean =>
   a.cargosBancarios > 0 || a.manejoBancario > 0 || a.manoObra > 0 || a.abono > 0 || a.retencion
 
+/** Lo que dice la pantalla mientras la bandera de la empresa no ha respondido y hay cargos escritos. */
+export const MSG_AJUSTES_SIN_CONFIRMAR =
+  'Estamos comprobando si tu empresa guarda cargos y abonos. Espera un momento o recarga la página.'
+
+/**
+ * Con cargos o abonos escritos (los de un borrador o los de la cotización que se factura) y la bandera de la
+ * empresa todavía sin respuesta (null: GET /api/branding no ha contestado o falló), guardar los dejaría fuera
+ * del cuerpo en silencio —sin bandera no se mandan— y la factura saldría sin ellos. Mientras no se sepa no se
+ * guarda. Con la bandera conocida no hay nada que decir: si es false, el aviso de la conversión ya lo dijo.
+ */
+export const motivoAjustesSinConfirmar = (flag: boolean | null, a: AjustesFacturaForm): string | null =>
+  flag === null && hayAjustesFactura(a) ? MSG_AJUSTES_SIN_CONFIRMAR : null
+
 /**
  * El abono no puede pasar de lo adeudado (Total − retención). Se comparan los
  * montos ya redondeados de totalesFacturaSimple: 15.37 contra 16.17 − 0.81 no

@@ -40,7 +40,7 @@ import { imprimirRecibo, type OrigenRecibo } from './imprimirRecibo'
 import { VistaPreviaRecibo } from './VistaPreviaRecibo'
 import { lineaQueCuadra, r2, redondear } from './montosLinea'
 import {
-  SIN_AJUSTES_FACTURA, ajustesDeFactura, cuerpoAjustesFactura, erroresAjustesFactura, hayAjustesFactura, totalesFacturaSimple,
+  SIN_AJUSTES_FACTURA, ajustesDeFactura, cuerpoAjustesFactura, erroresAjustesFactura, hayAjustesFactura, motivoAjustesSinConfirmar, totalesFacturaSimple,
   type AjustesFacturaForm,
 } from './ajustesFactura'
 import { useFacturaSimpleAjustes } from './useFacturaSimpleAjustes'
@@ -646,6 +646,8 @@ export function SimpleInvoiceFormView({
   // Cargos y abonos: cada monto con su error junto al campo (no es número, es negativo, más de 2 decimales, abono mayor que lo adeudado).
   const erroresAjustes: ReturnType<typeof erroresAjustesFactura> = ajustesOn ? erroresAjustesFactura(ajustes, t) : {}
   const problemaAjustes = Object.values(erroresAjustes)[0] ?? null
+  // Con cargos escritos y la bandera aún sin respuesta no se guarda: saldrían de la factura sin avisar.
+  const problemaAjustesSinConfirmar = motivoAjustesSinConfirmar(ajustesFlag, ajustes)
   const motivoBloqueo = problemaCliente ?? problemaFecha ?? problemaCredito
     ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
     ?? (lineas.some(escrita) ? MSG_QUITA_ESCRITAS : null)
@@ -653,6 +655,7 @@ export function SimpleInvoiceFormView({
     ?? (cantidadesMal.length > 0 ? 'Corrige la cantidad de las líneas marcadas en rojo.' : null)
     ?? (haySinPrecio ? 'Escribe el precio de las líneas marcadas en rojo.' : null)
     ?? problemaAjustes
+    ?? problemaAjustesSinConfirmar
     ?? (editando && !hayCambios ? 'No hay cambios que guardar.' : null)
   const puedeGuardar = motivoBloqueo == null && !guardando
   const marcarCliente = intentoFallido && problemaCliente != null
@@ -769,6 +772,7 @@ export function SimpleInvoiceFormView({
       ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
       ?? (cantidadesMal.length > 0 ? textoCantidadMal(cantidadesMal[0]) : null)
       ?? problemaAjustes
+      ?? problemaAjustesSinConfirmar
     if (problema) {
       setIntentoFallido(true)
       toast.error(problema)

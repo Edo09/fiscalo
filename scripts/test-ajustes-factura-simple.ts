@@ -8,7 +8,7 @@
 //   node scripts/test-ajustes-factura-simple.ts
 import {
   ajustesDeFactura, cuerpoAjustesFactura, erroresAjustesFactura, errorAbonoFactura,
-  hayAjustesFactura, SIN_AJUSTES_FACTURA, totalesFacturaSimple,
+  hayAjustesFactura, motivoAjustesSinConfirmar, MSG_AJUSTES_SIN_CONFIRMAR, SIN_AJUSTES_FACTURA, totalesFacturaSimple,
 } from '../src/features/invoices/ajustesFactura.ts'
 import type { AjustesFacturaForm } from '../src/features/invoices/ajustesFactura.ts'
 
@@ -118,6 +118,18 @@ chk('el Subtotal se redondea a centavos antes de operar (118000.004 -> 118000)',
 chk('sin ajustes el Total es el Subtotal', totalesFacturaSimple(4484, SIN_AJUSTES_FACTURA).total === 4484)
 chk('errorAbonoFactura: el abono en el tope se acepta', errorAbonoFactura(totalesFacturaSimple(1000, {
   ...SIN_AJUSTES_FACTURA, abono: 950, retencion: true })) === null)
+
+console.log('\n== guardar antes de que responda la configuración de la empresa ==')
+// La bandera (GET /api/branding) puede tardar o fallar; con cargos ya escritos (de un borrador o de la
+// cotización que se factura) guardar entonces los dejaría fuera del cuerpo en silencio.
+chk('bandera sin respuesta con cargos escritos: se bloquea guardar, con su mensaje',
+  motivoAjustesSinConfirmar(null, COMPLETO) === MSG_AJUSTES_SIN_CONFIRMAR && MSG_AJUSTES_SIN_CONFIRMAR.length > 0)
+chk('bandera sin respuesta y solo la casilla de retención: también se bloquea',
+  motivoAjustesSinConfirmar(null, { ...SIN_AJUSTES_FACTURA, retencion: true }) === MSG_AJUSTES_SIN_CONFIRMAR)
+chk('bandera sin respuesta y nada escrito: no se bloquea (una factura sin cargos no depende de ella)',
+  motivoAjustesSinConfirmar(null, SIN_AJUSTES_FACTURA) === null)
+chk('bandera conocida, sea cual sea: no se bloquea (si es false el aviso de la conversión ya lo dijo)',
+  motivoAjustesSinConfirmar(true, COMPLETO) === null && motivoAjustesSinConfirmar(false, COMPLETO) === null)
 
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)
