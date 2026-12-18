@@ -794,6 +794,16 @@
 .fx-sheet--ancha { max-width: 1040px; }
 .fx-bar--ancha { max-width: 1040px; }
 
+/* Factura simple: la barra mide 880 px y, con «Guardar borrador», el motivo de bloqueo (hasta 34ch) más los tres botones suman más que
+   los 846 px de dentro. En una factura en blanco el botón principal bajaba solo a otra línea, a la izquierda. El motivo parte de una
+   base angosta (su texto en dos renglones) y crece hasta su tope con lo que sobre: los botones caben en una fila y, si la barra aun así
+   se parte, la fila queda a la derecha, junto a los botones. Solo esta pantalla: las otras barras se quedan como estaban. En teléfono
+   rige el bloque de 720 px de arriba (cada cosa en su renglón). */
+@media (min-width: 721px) {
+  .fx-bar--simple > .row { justify-content: flex-end; }
+  .fx-bar--simple .fx-motivo { flex: 1 1 11rem; }
+}
+
 /* Aviso bajo el numero (rango DGII por agotarse). */
 .fx-aviso {
   display: flex;

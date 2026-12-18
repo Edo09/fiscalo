@@ -1382,7 +1382,7 @@ export function SimpleInvoiceFormView({
       </article>
 
       {/* --- Acciones (fuera del papel) --- */}
-      <div className="fx-bar">
+      <div className="fx-bar fx-bar--simple">
         <div className="fx-bar-total">
           {hayCambios ? (
             <span className="fx-cambios">Cambios sin guardar</span>
