@@ -7,7 +7,7 @@ import { useSession, clearSession, setSession } from '@/stores/auth'
 import { cambiarEmpresa, logout, posHandoff, type EmpresaAcceso } from '@/api/auth'
 import { usePosActivo } from '@/features/pos/usePosActivo'
 import { CambiarEmpresaModal } from '@/features/auth/CambiarEmpresaModal'
-import { enEmpresaDeCliente, iniciales, tieneAccesoGlobal } from '@/features/auth/accesoGlobal'
+import { enEmpresaDeCliente, iniciales, puedeCambiarEmpresa } from '@/features/auth/accesoGlobal'
 import { haySinGuardar, rearmarSinGuardar } from '@/hooks/useAvisoSalida'
 import { puedeVerVista, type Nav, type NavPayload, type ViewId } from '@/config/navigation'
 
@@ -48,9 +48,9 @@ export function Navbar({
   const empresaIniciales = empresaNombre ? iniciales(empresaNombre) : '…'
   const empresaRnc = emisorQ.data?.rnc || user?.empresa?.rnc || ''
 
-  // Soporte (acceso global, api-gratex docs/modules/acceso-global.md): puede pasar
-  // su sesión a otra empresa. En la de un cliente la caja se pinta de aviso.
-  const accesoGlobal = tieneAccesoGlobal(user)
+  // Soporte (acceso global) o un usuario con varias empresas (api-gratex docs/modules/acceso-global.md):
+  // puede pasar su sesión a otra empresa. Solo soporte, en la de un cliente, ve la caja pintada de aviso.
+  const puedeCambiar = puedeCambiarEmpresa(user)
   const deCliente = enEmpresaDeCliente(user)
   const [selector, setSelector] = useState(false)
   const [entrandoA, setEntrandoA] = useState<string | null>(null)
@@ -141,7 +141,7 @@ export function Navbar({
     {selector && <CambiarEmpresaModal onClose={() => setSelector(false)} onElegir={elegirEmpresa} />}
     <header className="navbar">
       <button className="icon-btn mobile-only" onClick={onOpenMobileNav}><Icon name="menu" /></button>
-      {accesoGlobal ? (
+      {puedeCambiar ? (
         <button
           type="button"
           className={'co-switch desktop-only' + (deCliente ? ' soporte' : '')}
@@ -227,7 +227,7 @@ export function Navbar({
           <div className="user-chip"><Avatar name={userName} size={30} /><div className="desktop-only col"><span className="nm">{userName}</span><span className="rl">{userRole}</span></div></div>
         }>
           <div className="menu-label">{userEmail}</div>
-          {accesoGlobal && (
+          {puedeCambiar && (
             <>
               {/* En el teléfono la caja de la empresa no se ve: aquí dice dónde está. */}
               {user?.empresa && (

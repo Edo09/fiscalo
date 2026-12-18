@@ -6,7 +6,8 @@
 import type { EmpresaAcceso } from '../src/api/auth.ts'
 import type { SessionUser } from '../src/stores/auth.ts'
 import {
-  enEmpresaDeCliente, etiquetaAmbiente, filtrarEmpresas, iniciales, normalizar, tieneAccesoGlobal,
+  enEmpresaDeCliente, etiquetaAmbiente, filtrarEmpresas, iniciales, normalizar, puedeCambiarEmpresa,
+  subtituloCambioEmpresa, tieneAccesoGlobal,
 } from '../src/features/auth/accesoGlobal.ts'
 
 let fallos = 0
@@ -39,6 +40,27 @@ chk('soporte sin el dato propia (backend viejo): no se marca',
   !enEmpresaDeCliente({ ...base, acceso_global: true, empresa }))
 chk('usuario normal con una empresa cualquiera: no',
   !enEmpresaDeCliente({ ...base, empresa: { ...empresa, propia: false } }))
+
+console.log('Quién puede cambiar de empresa (soporte o un usuario con varias empresas)')
+chk('usuario normal (sin las claves): no', !puedeCambiarEmpresa(base))
+chk('soporte (acceso_global true): sí', puedeCambiarEmpresa({ ...base, acceso_global: true }))
+chk('usuario con varias empresas (multiempresa true): sí', puedeCambiarEmpresa({ ...base, multiempresa: true }))
+chk('multiempresa false: no', !puedeCambiarEmpresa({ ...base, multiempresa: false }))
+chk('acceso_global false y multiempresa true: sí', puedeCambiarEmpresa({ ...base, acceso_global: false, multiempresa: true }))
+chk('sin sesión: no', !puedeCambiarEmpresa(null) && !puedeCambiarEmpresa(undefined))
+
+console.log('Un usuario con varias empresas no es soporte')
+chk('no tiene acceso global: no abre lo exclusivo de soporte', !tieneAccesoGlobal({ ...base, multiempresa: true }))
+chk('en una empresa que no es la suya no lleva la etiqueta «Soporte»',
+  !enEmpresaDeCliente({ ...base, multiempresa: true, empresa: { ...empresa, propia: false } }))
+
+console.log('Subtítulo del selector')
+const subSoporte = 'Entras con tu usuario como soporte. Lo que hagas queda en la bitácora de esa empresa.'
+const subMiembro = 'Cambias de empresa con tu mismo usuario. Lo que hagas queda en la bitácora de esa empresa.'
+igual('soporte: dice que entra como soporte', subtituloCambioEmpresa({ ...base, acceso_global: true }), subSoporte)
+igual('usuario con varias empresas: dice que cambia con su mismo usuario', subtituloCambioEmpresa({ ...base, multiempresa: true }), subMiembro)
+igual('con las dos claves gana soporte', subtituloCambioEmpresa({ ...base, acceso_global: true, multiempresa: true }), subSoporte)
+igual('sin sesión (el selector no se abre así): el texto general, no el de soporte', subtituloCambioEmpresa(null), subMiembro)
 
 console.log('Búsqueda')
 const lista: EmpresaAcceso[] = [

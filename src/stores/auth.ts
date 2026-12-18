@@ -34,7 +34,10 @@ export interface SessionUser {
   /** Solo usuarios de soporte (master.users.acceso_global): pueden pasar su
       sesión a otra empresa. Ausente para todos los demás. */
   acceso_global?: boolean
-  /** Solo con acceso_global: la empresa en la que está la sesión ahora. */
+  /** Solo un usuario con más de una empresa (api-gratex `user_tenants`): puede pasar su
+      sesión a ellas; no es de soporte. Ausente para los demás. */
+  multiempresa?: boolean
+  /** Solo con `acceso_global` o `multiempresa`: la empresa en la que está la sesión ahora. */
   empresa?: EmpresaSesion
 }
 

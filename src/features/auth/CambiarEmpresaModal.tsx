@@ -1,12 +1,13 @@
-// Selector de empresa de un usuario de soporte (acceso global; api-gratex
-// docs/modules/acceso-global.md): las empresas a las que puede pasar su sesión,
-// con búsqueda por nombre o RNC. Elegir una la manda a `onElegir`: quien abre el
-// selector pregunta por lo que haya sin guardar y hace el cambio (Navbar).
+// Selector de empresa de un usuario de soporte (acceso global) o de un usuario con varias empresas
+// (api-gratex docs/modules/acceso-global.md): las empresas a las que puede pasar su sesión, con
+// búsqueda por nombre o RNC. Elegir una la manda a `onElegir`: quien abre el selector pregunta por
+// lo que haya sin guardar y hace el cambio (Navbar).
 import { useMemo, useState } from 'react'
 import { Badge, EmptyState, ErrorState, Icon, LoadingState, Modal } from '@/components/ui'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { empresasAccesoGlobal, type EmpresaAcceso } from '@/api/auth'
-import { etiquetaAmbiente, filtrarEmpresas, iniciales } from './accesoGlobal'
+import { useSession } from '@/stores/auth'
+import { etiquetaAmbiente, filtrarEmpresas, iniciales, subtituloCambioEmpresa, tieneAccesoGlobal } from './accesoGlobal'
 
 export interface CambiarEmpresaModalProps {
   onClose: () => void
@@ -19,6 +20,10 @@ export function CambiarEmpresaModal({ onClose, onElegir }: CambiarEmpresaModalPr
   const [texto, setTexto] = useState('')
   const empresas = useMemo(() => filtrarEmpresas(q.data?.empresas ?? [], texto), [q.data, texto])
   const actual = q.data?.actual ?? null
+  const { user } = useSession()
+  // «Tu empresa» solo para soporte: con varias empresas propias, marcar una como «Tu empresa» confunde
+  // (el «Actual» sigue diciendo en cuál está).
+  const marcaPropia = tieneAccesoGlobal(user)
 
   // La empresa en la que ya está no se vuelve a elegir: solo cierra.
   const elegir = (e: EmpresaAcceso) => (e.id === actual ? onClose() : onElegir(e))
@@ -55,7 +60,7 @@ export function CambiarEmpresaModal({ onClose, onElegir }: CambiarEmpresaModalPr
               </span>
               <span className="empresa-fila-badges">
                 {ambiente && <Badge tone="warning">{ambiente}</Badge>}
-                {e.propia && <Badge>Tu empresa</Badge>}
+                {marcaPropia && e.propia && <Badge>Tu empresa</Badge>}
                 {esActual && <Badge tone="accent" dot>Actual</Badge>}
               </span>
             </button>
@@ -68,7 +73,7 @@ export function CambiarEmpresaModal({ onClose, onElegir }: CambiarEmpresaModalPr
   return (
     <Modal
       title="Cambiar de empresa"
-      sub="Entras con tu usuario como soporte. Lo que hagas queda en la bitácora de esa empresa."
+      sub={subtituloCambioEmpresa(user)}
       icon="arrow-left-right"
       onClose={onClose}
       width={540}
