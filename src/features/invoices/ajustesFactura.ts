@@ -119,7 +119,8 @@ const CAMPOS_MONTO: ReadonlyArray<readonly [CampoMonto, string]> = [
  * El problema de cada campo, listo para pintarlo junto a él: un monto que no es
  * número, negativo o con más de 2 decimales (DECIMAL(18,2) en factura_ajustes),
  * y el abono que pasa de lo adeudado. Un problema del monto gana al del abono
- * contra lo adeudado. Sin problemas, objeto vacío.
+ * contra lo adeudado. Sin problemas, objeto vacío. Las llaves salen en el orden de
+ * la pantalla: el primer valor es el motivo que bloquea Guardar.
  */
 export function erroresAjustesFactura(
   a: AjustesFacturaForm,
@@ -135,20 +136,6 @@ export function erroresAjustesFactura(
   const abono = errorAbonoFactura(t)
   if (abono !== null) out.abono ??= abono
   return out
-}
-
-/**
- * El primer problema de forma de los montos (no el del abono contra lo adeudado,
- * que necesita las cuentas: ver errorAbonoFactura), o null.
- */
-export function problemaAjustesFactura(a: AjustesFacturaForm): string | null {
-  for (const [campo, nombre] of CAMPOS_MONTO) {
-    const n = a[campo]
-    if (!Number.isFinite(n)) return `El monto de «${nombre}» no es un número válido.`
-    if (n < 0) return `El monto de «${nombre}» no puede ser negativo.`
-    if (decimalesDe(n) > 2) return `El monto de «${nombre}» admite hasta 2 decimales.`
-  }
-  return null
 }
 
 const noNegativo = (v: unknown): number => Math.max(0, aNumero(v))
@@ -186,11 +173,3 @@ export function cuerpoAjustesFactura(a: AjustesFacturaForm): FacturaSimpleAjuste
     retencion_isr: a.retencion,
   }
 }
-
-/** ¿Son lo mismo? Los montos se comparan a centavos, que es lo que se guarda. */
-export const ajustesFacturaIguales = (a: AjustesFacturaForm, b: AjustesFacturaForm): boolean =>
-  r2(a.cargosBancarios) === r2(b.cargosBancarios)
-  && r2(a.manejoBancario) === r2(b.manejoBancario)
-  && r2(a.manoObra) === r2(b.manoObra)
-  && r2(a.abono) === r2(b.abono)
-  && a.retencion === b.retencion

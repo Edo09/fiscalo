@@ -7,8 +7,8 @@
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-ajustes-factura-simple.ts
 import {
-  ajustesDeFactura, ajustesFacturaIguales, cuerpoAjustesFactura, erroresAjustesFactura, errorAbonoFactura,
-  hayAjustesFactura, problemaAjustesFactura, SIN_AJUSTES_FACTURA, totalesFacturaSimple,
+  ajustesDeFactura, cuerpoAjustesFactura, erroresAjustesFactura, errorAbonoFactura,
+  hayAjustesFactura, SIN_AJUSTES_FACTURA, totalesFacturaSimple,
 } from '../src/features/invoices/ajustesFactura.ts'
 import type { AjustesFacturaForm } from '../src/features/invoices/ajustesFactura.ts'
 
@@ -70,21 +70,24 @@ igual('sin ajustes viajan los cuatro ceros y retencion_isr en false (así un PUT
   { cargos_bancarios: 0, manejo_bancario: 0, mano_obra: 0, abono: 0, retencion_isr: false })
 chk('retencion_isr es booleano, no monto', typeof cuerpoAjustesFactura(COMPLETO).retencion_isr === 'boolean')
 
-console.log('\n== problemaAjustesFactura y erroresAjustesFactura ==')
-chk('sin ajustes: ningún problema', problemaAjustesFactura(SIN_AJUSTES_FACTURA) === null)
-chk('el caso completo: ningún problema', problemaAjustesFactura(COMPLETO) === null)
-igual('un abono negativo', problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, abono: -1 }),
+console.log('\n== erroresAjustesFactura ==')
+// Lo que hace la pantalla con el motivo que bloquea Guardar: el primer error, con las cuentas de esos mismos ajustes.
+const primerError = (a: AjustesFacturaForm, subtotal = 118000): string | null =>
+  Object.values(erroresAjustesFactura(a, totalesFacturaSimple(subtotal, a)))[0] ?? null
+chk('sin ajustes: ningún problema', primerError(SIN_AJUSTES_FACTURA) === null)
+chk('el caso completo: ningún problema', primerError(COMPLETO) === null)
+igual('un abono negativo', primerError({ ...SIN_AJUSTES_FACTURA, abono: -1 }),
   'El monto de «Abono realizado» no puede ser negativo.')
-igual('mano de obra con 3 decimales', problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, manoObra: 1.005 }),
+igual('mano de obra con 3 decimales', primerError({ ...SIN_AJUSTES_FACTURA, manoObra: 1.005 }),
   'El monto de «Costo mano de obra» admite hasta 2 decimales.')
-igual('cargos bancarios negativos', problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, cargosBancarios: -0.01 }),
+igual('cargos bancarios negativos', primerError({ ...SIN_AJUSTES_FACTURA, cargosBancarios: -0.01 }),
   'El monto de «Cargos bancarios» no puede ser negativo.')
-igual('manejo con 3 decimales', problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, manejoBancario: 0.125 }),
+igual('manejo con 3 decimales', primerError({ ...SIN_AJUSTES_FACTURA, manejoBancario: 0.125 }),
   'El monto de «Manejos de operaciones bancarias» admite hasta 2 decimales.')
-igual('un monto que no es número (NaN)', problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, abono: Number.NaN }),
+igual('un monto que no es número (NaN)', primerError({ ...SIN_AJUSTES_FACTURA, abono: Number.NaN }),
   'El monto de «Abono realizado» no es un número válido.')
 igual('con varios problemas sale el primero, en el orden de la pantalla',
-  problemaAjustesFactura({ ...SIN_AJUSTES_FACTURA, abono: -1, cargosBancarios: -2 }),
+  primerError({ ...SIN_AJUSTES_FACTURA, abono: -1, cargosBancarios: -2 }),
   'El monto de «Cargos bancarios» no puede ser negativo.')
 const tAbono = totalesFacturaSimple(16.17, { ...SIN_AJUSTES_FACTURA, abono: 15.37, retencion: true })
 igual('erroresAjustesFactura pone el abono de más en el campo del abono', erroresAjustesFactura(
@@ -115,13 +118,6 @@ chk('el Subtotal se redondea a centavos antes de operar (118000.004 -> 118000)',
 chk('sin ajustes el Total es el Subtotal', totalesFacturaSimple(4484, SIN_AJUSTES_FACTURA).total === 4484)
 chk('errorAbonoFactura: el abono en el tope se acepta', errorAbonoFactura(totalesFacturaSimple(1000, {
   ...SIN_AJUSTES_FACTURA, abono: 950, retencion: true })) === null)
-
-console.log('\n== ajustesFacturaIguales ==')
-chk('los mismos ajustes son iguales', ajustesFacturaIguales(COMPLETO, { ...COMPLETO }) === true)
-chk('un monto distinto no', ajustesFacturaIguales(COMPLETO, { ...COMPLETO, abono: 1 }) === false)
-chk('la casilla distinta no', ajustesFacturaIguales(COMPLETO, { ...COMPLETO, retencion: false }) === false)
-chk('se comparan a centavos: 12000 y 12000.004 son lo mismo',
-  ajustesFacturaIguales({ ...COMPLETO, manoObra: 12000 }, { ...COMPLETO, manoObra: 12000.004 }) === true)
 
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)

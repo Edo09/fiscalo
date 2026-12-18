@@ -11,6 +11,7 @@ import { BorradorBanner } from '@/features/borradores/BorradorBanner'
 import { useBorrador, type BorradorAbierto } from '@/features/borradores/useBorradores'
 import { NewClientModal } from '@/features/clients/NewClientModal'
 import { ProductoCombobox } from '@/features/products/ProductoCombobox'
+import { CampoAjuste } from '@/components/CampoAjuste'
 import { UnidadMedidaSelect } from '@/components/UnidadMedidaSelect'
 import {
   MSG_UNIDAD, admiteDecimales, problemaCantidad, unidadValida, useUnidadesMedida,
@@ -104,36 +105,6 @@ const CLAVES_AJUSTES = Object.keys(SIN_AJUSTES) as (keyof AjustesFerreteriaForm)
 
 /** 409: el formato del tenant ya no es este (pantalla vieja). Nada de lo que se haga aquí se puede guardar. */
 const esDesactualizada = (e: unknown): e is ApiError => e instanceof ApiError && e.status === 409
-
-/** Un monto del grupo "Cargos y abonos": etiqueta a la izquierda y el campo donde va la cifra. */
-function CampoAjuste({
-  id, label, value, error, cambiado, onValue,
-}: {
-  id: string
-  label: string
-  value: number
-  error?: string
-  /** Difiere de lo guardado: se marca como los demás campos tocados. */
-  cambiado?: boolean
-  onValue: (v: number) => void
-}) {
-  return (
-    <>
-      <div className="fx-total-linea">
-        <label htmlFor={id}>{label}</label>
-        <input
-          id={id}
-          className={'fx-field fx-num fx-ajuste-monto' + (cambiado ? ' fx-mod' : '') + (error ? ' fx-field--err' : '')}
-          type="number" min={0} step="0.01" inputMode="decimal"
-          value={value}
-          onChange={(e) => onValue(+e.target.value || 0)}
-          aria-invalid={error ? true : undefined}
-        />
-      </div>
-      {error && <span className="fx-err fx-ajuste-err"><Icon name="alert-circle" size={12} />{error}</span>}
-    </>
-  )
-}
 
 export function FerreteriaCotizacionForm({ nav, cotizacionId, borradorGuardado = null }: {
   nav: Nav

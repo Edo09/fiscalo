@@ -30,14 +30,20 @@ import { useAvisoSalida } from '@/hooks/useAvisoSalida'
 import { fechaAlReabrir, type ContenidoSimple } from '@/lib/borradores'
 import { presentDocument, printDocument } from '@/lib/file'
 import { hoyLocal } from '@/lib/date'
-import { aNumero, fmtCantidad } from '@/lib/format'
+import { aNumero, fmt, fmtCantidad } from '@/lib/format'
 import { clienteVigente, eleccionDePrecio, precioParaMostrar } from '@/lib/listasPrecio'
 import { ElegirPrecio } from '@/features/products/ElegirPrecio'
+import { CampoAjuste } from '@/components/CampoAjuste'
 import { admiteDecimales, problemaCantidad, useUnidadesMedida } from '@/components/unidadesMedida'
 import { useAnchoTirilla } from '@/stores/impresora'
 import { imprimirRecibo, type OrigenRecibo } from './imprimirRecibo'
 import { VistaPreviaRecibo } from './VistaPreviaRecibo'
 import { lineaQueCuadra, r2, redondear } from './montosLinea'
+import {
+  SIN_AJUSTES_FACTURA, ajustesDeFactura, cuerpoAjustesFactura, erroresAjustesFactura, hayAjustesFactura, totalesFacturaSimple,
+  type AjustesFacturaForm,
+} from './ajustesFactura'
+import { useFacturaSimpleAjustes } from './useFacturaSimpleAjustes'
 import type { Cliente, FacturaSimplePrefill, Producto } from '@/types/domain'
 import type { Nav } from '@/config/navigation'
 import '@/styles/factura-doc.css'
@@ -153,6 +159,9 @@ const metodoGuardado = (tipoPago: unknown, dias: unknown): string => {
 /** Lo que distingue un metodo al guardar: el plazo, o "contado" para los demas. */
 const claveMetodo = (m: string) => (esMetodoCredito(m) ? m : 'contado')
 
+/** Los cinco campos de «Cargos y abonos», para marcar cuál se tocó respecto a lo guardado. */
+const CLAVES_AJUSTES = Object.keys(SIN_AJUSTES_FACTURA) as (keyof AjustesFacturaForm)[]
+
 /* FISCALO — Facturas simples: alta y edición (POST/PUT /api/facturas-simples).
    La pantalla tiene forma de documento: se escribe sobre el papel y cada dato
    queda donde va a imprimirse. Estilos en styles/factura-doc.css.
@@ -161,7 +170,11 @@ const claveMetodo = (m: string) => (esMetodoCredito(m) ? m : 'contado')
    arranca con su cliente y sus líneas, y todo sigue editable.
    `borradorGuardado` la abre con lo que la persona dejó guardado en este equipo
    (features/borradores). OJO con el nombre: en este archivo `borrador` es el
-   relleno de una conversión, otra cosa; los dos nunca llegan juntos. */
+   relleno de una conversión, otra cosa; los dos nunca llegan juntos.
+   Las empresas con la hoja de cotización «Ferretería» tienen además el grupo
+   «Cargos y abonos» bajo el Subtotal (ver ajustesFactura.ts): cargos bancarios,
+   mano de obra, retención del 5% y abono, que cambian lo que se cobra y lo que
+   queda por pagar. Las demás empresas no lo ven. */
 export function SimpleInvoiceFormView({
   nav, facturaId, prefill = null, borradorGuardado = null,
 }: {
@@ -235,6 +248,11 @@ export function SimpleInvoiceFormView({
         }))
       : [lineaVacia(1)],
   )
+  // Cargos y abonos. El estado vive siempre (un borrador o una conversión los traen desde el primer render, antes de que branding
+  // responda), pero solo cuentan —Total, cuerpo, validación— cuando la empresa los usa: ver ajustesOn.
+  const [ajustes, setAjustes] = useState<AjustesFacturaForm>(() => deBorrador?.ajustes ?? borrador?.ajustes ?? SIN_AJUSTES_FACTURA)
+  /** El grupo se abrió con «+ Cargos y abonos». Con valores dentro se ve aunque esto sea false (ver ajustesVisibles). */
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [previaBusy, setPreviaBusy] = useState<FormatoImpresion | null>(null)
   /** Tirilla sin guardar abierta en pantalla (ver VistaPreviaRecibo). */
@@ -248,12 +266,16 @@ export function SimpleInvoiceFormView({
   const [pdfBusy, setPdfBusy] = useState<FormatoImpresion | null>(null)
   const anchoTirilla = useAnchoTirilla()
   /** Foto del documento tal como se cargó: sirve para marcar qué se tocó. */
-  const [original, setOriginal] = useState<{ fecha: string; metodo: string; lineas: Linea[] } | null>(null)
+  const [original, setOriginal] = useState<{ fecha: string; metodo: string; lineas: Linea[]; ajustes: AjustesFacturaForm } | null>(null)
 
   // Control de existencias (spec control-existencias-ventas): todo lo que sigue
   // existe solo con "Bloquear ventas sin existencia" activo en la empresa. Sin la
   // regla (o mientras no se sabe, null) la factura se comporta como siempre.
   const estricto = useInventarioEstricto() === true
+  // Cargos y abonos: solo una empresa con la hoja de Ferretería los captura. null mientras branding no responde (sin grupo, sin
+  // aviso de «no se guardan»); false es «esta empresa no los usa» (o un API anterior a esta función).
+  const ajustesFlag = useFacturaSimpleAjustes()
+  const ajustesOn = ajustesFlag === true
   // Con la regla activa la factura se hace solo con productos del catálogo (spec 2026-12-14-facturas-solo-productos):
   // sin «Descripción», sin fila vacía al arrancar y con las líneas escritas que llegan de otro lado marcadas en rojo.
   const exige = exigeProducto(estricto)
@@ -367,7 +389,10 @@ export function SimpleInvoiceFormView({
           }
         })
         setLineas(cargadas)
-        setOriginal({ fecha: String(f.date ?? '').slice(0, 10), metodo: metodoCargado, lineas: cargadas })
+        // Cargos y abonos guardados (el API solo los trae a una empresa con la hoja de Ferretería; sin ellos, todo en cero).
+        const ajustesCargados = ajustesDeFactura(f.ajustes)
+        setAjustes(ajustesCargados)
+        setOriginal({ fecha: String(f.date ?? '').slice(0, 10), metodo: metodoCargado, lineas: cargadas, ajustes: ajustesCargados })
         setErrorCarga(null)
       })
       .catch((e) => { if (vivo) setErrorCarga(e instanceof ApiError ? e.message : 'No se pudo cargar la factura.') })
@@ -477,6 +502,8 @@ export function SimpleInvoiceFormView({
   const delLinea = (id: number) => setLineas((ls) => (ls.length === 1 && !exige ? ls : ls.filter((l) => l.id !== id)))
   const updLinea = (id: number, cambio: Partial<Linea>) =>
     setLineas((ls) => ls.map((l) => (l.id === id ? { ...l, ...cambio } : l)))
+  const updAjuste = <K extends keyof AjustesFacturaForm>(k: K, v: AjustesFacturaForm[K]) =>
+    setAjustes((a) => ({ ...a, [k]: v }))
 
   // Ya viene filtrado por el servidor: no se vuelve a filtrar en memoria.
   const catalogo = (productos.data?.items ?? []).map(mapProductRow)
@@ -495,7 +522,10 @@ export function SimpleInvoiceFormView({
     l.desc > 0 ? Math.min(brutoDe(l), r2((cantDe(l) * precioDe(l) * l.desc) / 100)) : 0
   const subtotalDe = (l: Linea) => r2(brutoDe(l) - descuentoDe(l))
   const subtotal = r2(lineas.reduce((c, l) => c + subtotalDe(l), 0))
-  const total = subtotal
+  // Cargos y abonos (ver ajustesFactura.ts): los cargos y la mano de obra suben el Total; la retención y el abono solo bajan lo que
+  // queda por pagar. Sin la hoja de Ferretería no cuentan, aunque un borrador los traiga, y el Total es el Subtotal de siempre.
+  const t = totalesFacturaSimple(subtotal, ajustesOn ? ajustes : SIN_AJUSTES_FACTURA)
+  const total = t.total
 
   // --- Qué se tocó respecto al documento cargado -------------------------
   // Se compara contra la foto inicial en vez de llevar un flag "sucio": así el
@@ -519,8 +549,14 @@ export function SimpleInvoiceFormView({
     lineas.some((l) => esLineaNueva(l.id) ||
       (['descripcion', 'cantidad', 'precio', 'desc'] as const).some((k) => campoCambiado(l, k)))
   )
-  const hayCambios = clienteCambiado || fechaCambiada || metodoCambiado || lineasCambiadas
+  const ajusteCambiado = (k: keyof AjustesFacturaForm) => original != null && ajustesOn && ajustes[k] !== original.ajustes[k]
+  const ajustesCambiados = CLAVES_AJUSTES.some(ajusteCambiado)
+  const hayCambios = clienteCambiado || fechaCambiada || metodoCambiado || lineasCambiadas || ajustesCambiados
   const marca = (cond: boolean) => (cond ? ' fx-mod' : '')
+  // Con valores dentro, el grupo no se puede esconder: cambian el Total.
+  const hayValoresAjustes = ajustes.cargosBancarios !== 0 || ajustes.manejoBancario !== 0 || ajustes.manoObra !== 0
+    || ajustes.abono !== 0 || ajustes.retencion
+  const ajustesVisibles = ajustesAbiertos || hayValoresAjustes
 
   const esValida = (l: Linea) => l.descripcion.trim() !== '' && l.cantidad > 0
   /**
@@ -607,12 +643,16 @@ export function SimpleInvoiceFormView({
   const problemaCredito = sinCredito && esMetodoCredito(metodo)
     ? 'Este cliente no tiene crédito habilitado: cambia el pago a contado.'
     : null
+  // Cargos y abonos: cada monto con su error junto al campo (no es número, es negativo, más de 2 decimales, abono mayor que lo adeudado).
+  const erroresAjustes: ReturnType<typeof erroresAjustesFactura> = ajustesOn ? erroresAjustesFactura(ajustes, t) : {}
+  const problemaAjustes = Object.values(erroresAjustes)[0] ?? null
   const motivoBloqueo = problemaCliente ?? problemaFecha ?? problemaCredito
     ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
     ?? (lineas.some(escrita) ? MSG_QUITA_ESCRITAS : null)
     ?? (lineasIncompletas.length > 0 ? 'Completa o quita las líneas marcadas en rojo.' : null)
     ?? (cantidadesMal.length > 0 ? 'Corrige la cantidad de las líneas marcadas en rojo.' : null)
     ?? (haySinPrecio ? 'Escribe el precio de las líneas marcadas en rojo.' : null)
+    ?? problemaAjustes
     ?? (editando && !hayCambios ? 'No hay cambios que guardar.' : null)
   const puedeGuardar = motivoBloqueo == null && !guardando
   const marcarCliente = intentoFallido && problemaCliente != null
@@ -679,6 +719,12 @@ export function SimpleInvoiceFormView({
   const pago = () => ({ tipo_pago: esMetodoCredito(metodo) ? 2 : 1, dias_credito: diasCredito(metodo) })
 
   /**
+   * Cargos y abonos del cuerpo (POST, PUT y vista previa), solo si la empresa los usa. Con la llave, un PUT REEMPLAZA los
+   * guardados (todo en cero los borra); sin ella se conservan.
+   */
+  const ajustesBody = () => (ajustesOn ? { ajustes: cuerpoAjustesFactura(ajustes) } : {})
+
+  /**
    * Parte de cliente del payload: lo que el usuario eligió o escribió.
    * En edición, si no lo tocó se omite (el PUT es parcial y conserva el actual);
    * `incluirActual` lo fuerza para la vista previa, que sí exige un cliente.
@@ -722,6 +768,7 @@ export function SimpleInvoiceFormView({
     const problema = problemaCliente ?? problemaFecha
       ?? (lineasValidas.length === 0 ? (exige ? MSG_SIN_PRODUCTOS : 'Agrega al menos una línea con descripción.') : null)
       ?? (cantidadesMal.length > 0 ? textoCantidadMal(cantidadesMal[0]) : null)
+      ?? problemaAjustes
     if (problema) {
       setIntentoFallido(true)
       toast.error(problema)
@@ -737,7 +784,8 @@ export function SimpleInvoiceFormView({
       // contra sus líneas guardadas, igual que al guardar (ver cantidadHeredada).
       // Sin él, una línea vieja que sí se deja guardar no se dejaba ver.
       const input: FacturaSimpleInput & { factura_id?: number } = {
-        ...clienteBody(true), date: fecha, ...pago(), items: items(), ...(facturaId != null ? { factura_id: facturaId } : {}),
+        ...clienteBody(true), date: fecha, ...pago(), items: items(), ...ajustesBody(),
+        ...(facturaId != null ? { factura_id: facturaId } : {}),
       }
       if (formato === 'pos') setPreviaRecibo(await previewReciboFacturaSimple(input))
       else presentDocument(await previewFacturaSimple(input))
@@ -751,6 +799,7 @@ export function SimpleInvoiceFormView({
   // Salir con la factura a medias pide confirmación. Una nueva cuenta en cuanto
   // tiene algo escrito; una existente, cuando se tocó algo.
   const hayAlgoEscrito = cliente != null || clienteLibre.trim() !== '' || lineas.some((l) => !estaEnBlanco(l))
+    || (ajustesOn && hayAjustesFactura(ajustes))
 
   // El borrador local de esta factura (features/borradores): solo se guarda si la persona lo pide, y crear la factura lo
   // quita (ver guardar). Solo una factura EN BLANCO lo ofrece; editar una guardada o convertir una cotización o un conduce
@@ -759,7 +808,12 @@ export function SimpleInvoiceFormView({
   const puedeBorrador = !editando && prefill == null
   const borr = useBorrador({
     kind: 'factura_simple',
-    contenido: { cliente, clienteLibre, metodo, fecha, lineas: lineas.filter((l) => !estaEnBlanco(l)) },
+    // Los cargos y abonos van solo si hay alguno, sin mirar la bandera: un borrador abierto antes de que branding responda tiene
+    // que dar la misma firma que después, o saldría «sucio» sin que nadie lo tocara.
+    contenido: {
+      cliente, clienteLibre, metodo, fecha, lineas: lineas.filter((l) => !estaEnBlanco(l)),
+      ...(hayAjustesFactura(ajustes) ? { ajustes } : {}),
+    },
     resumen: { cliente: cliente?.nombre ?? (clienteLibre.trim() || null), total, etiqueta: null },
     abierto: borradorGuardado,
   })
@@ -805,11 +859,11 @@ export function SimpleInvoiceFormView({
     let id: number | undefined
     try {
       if (editando && facturaId != null) {
-        await updateFacturaSimple(facturaId, { ...clienteBody(), date: fecha, ...pago(), items: items() })
+        await updateFacturaSimple(facturaId, { ...clienteBody(), date: fecha, ...pago(), items: items(), ...ajustesBody() })
         id = facturaId
         toast.success('Factura simple actualizada.')
       } else {
-        const creada = await createFacturaSimple({ ...clienteBody(), date: fecha, ...pago(), items: items() })
+        const creada = await createFacturaSimple({ ...clienteBody(), date: fecha, ...pago(), items: items(), ...ajustesBody() })
         // La factura ya existe: su borrador (si la persona lo guardó) ya no hace falta. Una creación que falla (existencia
         // incluida) salta al catch de abajo y lo conserva.
         borr.alCrearDocumento()
@@ -904,6 +958,16 @@ export function SimpleInvoiceFormView({
           ? [deConduce
               ? `Se aplicó el descuento fijo del cliente (${pctCliente}%) a los precios del conduce.`
               : `Se aplicó el descuento fijo del cliente (${pctCliente}%): el total difiere del de la cotización.`]
+          : []),
+        // La cotización traía cargos y abonos y esta empresa no los captura aquí (o el API es anterior a esta función): no pasan a
+        // la factura y se dice. Con la bandera aún sin respuesta (null) no se avisa de algo que puede no ser cierto.
+        ...(ajustesFlag === false && borrador.ajustes != null && hayAjustesFactura(borrador.ajustes)
+          ? ['La cotización tenía cargos y abonos que esta pantalla todavía no guarda: agrégalos como línea si corresponde.']
+          : []),
+        // La retención de la cotización es el 5% de su Sub-total SIN ITBIS; aquí es el 5% del Subtotal, que ya lo lleva dentro: los
+        // dos montos casi nunca coinciden. Solo mientras la casilla siga marcada (quien la quitó ya decidió).
+        ...(ajustesOn && ajustes.retencion && (borrador.retencionOrigen ?? 0) > 0 && r2(borrador.retencionOrigen ?? 0) !== t.retencion
+          ? [`La retención de la cotización ${borrador.origen} era RD$ ${fmt(borrador.retencionOrigen ?? 0)}; en la factura es el 5% del Subtotal: RD$ ${fmt(t.retencion)}.`]
           : []),
       ]
     : []
@@ -1223,13 +1287,88 @@ export function SimpleInvoiceFormView({
 
         {/* --- Totales --- */}
         <section className="fx-totales">
-          <div className="fx-totales-box">
+          <div className={'fx-totales-box' + (ajustesOn ? ' fx-totales-box--fer' : '')}>
             <div className="fx-total-linea">
               <span>Subtotal</span><span><Money value={subtotal} cur={false} /></span>
             </div>
+
+            {/* Cargos y abonos (solo las empresas con la hoja de Ferretería), como en su cotización: los cargos y la mano de
+                obra se suman al Total; la retención y el abono solo bajan lo que queda por pagar. El papel imprime solo los que
+                tienen valor. */}
+            {ajustesOn && (
+              <div className="fx-ajustes">
+                {ajustesVisibles ? (
+                  <>
+                    <div className="fx-ajustes-head">
+                      <span className="fx-eyebrow">Cargos y abonos</span>
+                      {!hayValoresAjustes && (
+                        <button type="button" className="fx-detalle-toggle" onClick={() => setAjustesAbiertos(false)} aria-expanded>
+                          − Ocultar
+                        </button>
+                      )}
+                    </div>
+                    <CampoAjuste
+                      id="fx-aj-cargos" label="Cargos bancarios" value={ajustes.cargosBancarios}
+                      error={erroresAjustes.cargosBancarios} cambiado={ajusteCambiado('cargosBancarios')}
+                      onValue={(v) => updAjuste('cargosBancarios', v)}
+                    />
+                    <CampoAjuste
+                      id="fx-aj-manejo" label="Manejos de operaciones bancarias" value={ajustes.manejoBancario}
+                      error={erroresAjustes.manejoBancario} cambiado={ajusteCambiado('manejoBancario')}
+                      onValue={(v) => updAjuste('manejoBancario', v)}
+                    />
+                    <CampoAjuste
+                      id="fx-aj-mano" label="Costo mano de obra" value={ajustes.manoObra}
+                      error={erroresAjustes.manoObra} cambiado={ajusteCambiado('manoObra')}
+                      onValue={(v) => updAjuste('manoObra', v)}
+                    />
+                    <label className={'fx-ajuste-check' + marca(ajusteCambiado('retencion'))}>
+                      <input
+                        type="checkbox"
+                        checked={ajustes.retencion}
+                        onChange={(e) => updAjuste('retencion', e.target.checked)}
+                      />
+                      Retención Renta 5%
+                    </label>
+                    <CampoAjuste
+                      id="fx-aj-abono" label="Abono realizado" value={ajustes.abono}
+                      error={erroresAjustes.abono} cambiado={ajusteCambiado('abono')}
+                      onValue={(v) => updAjuste('abono', v)}
+                    />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="fx-detalle-toggle fx-ajustes-abrir"
+                    onClick={() => setAjustesAbiertos(true)}
+                    aria-expanded={false}
+                  >
+                    + Cargos y abonos
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="fx-total-final">
               <span>Total</span><span><Money value={total} cur={false} /></span>
             </div>
+            {/* Lo mismo que imprime el papel, con sus mismos nombres. Sin la hoja de Ferretería t viene en cero y no sale nada. */}
+            {t.retencion > 0 && (
+              <div className="fx-total-linea">
+                <span>Retención 5%</span><span>−<Money value={t.retencion} cur={false} /></span>
+              </div>
+            )}
+            {t.abono > 0 && (
+              <div className="fx-total-linea">
+                <span>Abono</span><span>−<Money value={t.abono} cur={false} /></span>
+              </div>
+            )}
+            {/* Solo con retención o abono: sin ellos sería el Total repetido. */}
+            {t.mostrarRestante && (
+              <div className="fx-total-linea fx-total-linea--restante">
+                <span>Restante</span><span><Money value={t.restante} cur={false} /></span>
+              </div>
+            )}
           </div>
         </section>
 
