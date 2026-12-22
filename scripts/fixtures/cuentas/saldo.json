@@ -1,0 +1,26 @@
+{
+    "status": true,
+    "data": {
+        "cuenta": {
+            "id": 5,
+            "tipo": "cobrar",
+            "origen": "saldo",
+            "documento": "Saldo inicial",
+            "tipo_documento": "Saldo",
+            "fecha": "2026-11-01",
+            "fecha_vencimiento": "2026-11-05",
+            "tercero": {
+                "client_id": 1,
+                "nombre": "ACME Dominicana SRL",
+                "rnc": "101010101"
+            },
+            "monto": 8200.0,
+            "abonado": 0.0,
+            "saldo": 8200.0,
+            "estado": "Vencida",
+            "con_abonos": false,
+            "aviso": null
+        },
+        "repetido": false
+    }
+}

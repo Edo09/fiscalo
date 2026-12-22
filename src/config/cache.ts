@@ -44,6 +44,9 @@ const POR_RECURSO: Record<string, number> = {
   cobros: FRESCURA.VOLATIL,
   // Cobros de la plataforma a sus tenants (soporte): lo mismo, con su propia raíz de clave.
   'cobros-tenants': FRESCURA.VOLATIL,
+  // Cuentas por cobrar y por pagar: la API las pone al día al abrirlas (facturas, compras y e-CF recibidos cambian solos).
+  'cuentas-cobrar': FRESCURA.VOLATIL,
+  'cuentas-pagar': FRESCURA.VOLATIL,
   // Los e-CF entrantes llegan empujados por la DGII: es una bandeja de entrada.
   'ecf-recibidos': FRESCURA.VOLATIL,
   // Los rangos e-NCF suelen registrarse por fuera (phpMyAdmin / otro operador).

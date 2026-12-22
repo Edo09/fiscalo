@@ -1,0 +1,115 @@
+{
+    "status": true,
+    "data": {
+        "filas": [
+            {
+                "id": 5,
+                "tipo": "cobrar",
+                "origen": "saldo",
+                "documento": "Saldo inicial",
+                "tipo_documento": "Saldo",
+                "fecha": "2026-11-01",
+                "fecha_vencimiento": "2026-11-05",
+                "tercero": {
+                    "client_id": 1,
+                    "nombre": "ACME Dominicana SRL",
+                    "rnc": "101010101"
+                },
+                "monto": 8200.0,
+                "abonado": 0.0,
+                "saldo": 8200.0,
+                "estado": "Vencida",
+                "con_abonos": false,
+                "aviso": null
+            },
+            {
+                "id": 3,
+                "tipo": "cobrar",
+                "origen": "factura",
+                "documento": "B0100000103",
+                "tipo_documento": "Factura",
+                "fecha": "2026-12-03",
+                "fecha_vencimiento": "2027-01-02",
+                "tercero": {
+                    "client_id": null,
+                    "nombre": "Comercial Ruiz",
+                    "rnc": null
+                },
+                "monto": 3000.0,
+                "abonado": 3000.0,
+                "saldo": 0.0,
+                "estado": "Saldada",
+                "con_abonos": true,
+                "aviso": null
+            },
+            {
+                "id": 4,
+                "tipo": "cobrar",
+                "origen": "factura",
+                "documento": "B0100000104",
+                "tipo_documento": "Factura",
+                "fecha": "2026-12-04",
+                "fecha_vencimiento": "2027-01-03",
+                "tercero": {
+                    "client_id": null,
+                    "nombre": "Ferretería Díaz",
+                    "rnc": null
+                },
+                "monto": 6000.0,
+                "abonado": 1000.0,
+                "saldo": 5000.0,
+                "estado": "Anulada",
+                "con_abonos": true,
+                "aviso": "Esta cuenta se anuló y tiene abonos: regístralos en la cuenta nueva."
+            },
+            {
+                "id": 2,
+                "tipo": "cobrar",
+                "origen": "factura",
+                "documento": "B0100000102",
+                "tipo_documento": "Factura",
+                "fecha": "2026-12-12",
+                "fecha_vencimiento": "2027-01-11",
+                "tercero": {
+                    "client_id": null,
+                    "nombre": "Pérez",
+                    "rnc": null
+                },
+                "monto": 8200.0,
+                "abonado": 0.0,
+                "saldo": 8200.0,
+                "estado": "Pendiente",
+                "con_abonos": false,
+                "aviso": null
+            },
+            {
+                "id": 1,
+                "tipo": "cobrar",
+                "origen": "factura",
+                "documento": "E310000000101",
+                "tipo_documento": "E31",
+                "fecha": "2026-12-16",
+                "fecha_vencimiento": "2027-01-15",
+                "tercero": {
+                    "client_id": 1,
+                    "nombre": "ACME Dominicana SRL",
+                    "rnc": "101010101"
+                },
+                "monto": 48650.0,
+                "abonado": 20000.0,
+                "saldo": 28650.0,
+                "estado": "Parcial",
+                "con_abonos": true,
+                "aviso": null
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "pageSize": 10,
+            "total": 5,
+            "totalPages": 1
+        },
+        "arranque": "2026-12-01",
+        "aviso": null
+    }
+}

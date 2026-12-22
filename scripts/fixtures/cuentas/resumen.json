@@ -1,0 +1,16 @@
+{
+    "status": true,
+    "data": {
+        "total": 45050.0,
+        "vencido": 8200.0,
+        "tramos": {
+            "vigente": 36850.0,
+            "d1_30": 0.0,
+            "d31_60": 8200.0,
+            "d61_90": 0.0,
+            "d90_mas": 0.0
+        },
+        "arranque": "2026-12-01",
+        "aviso": null
+    }
+}

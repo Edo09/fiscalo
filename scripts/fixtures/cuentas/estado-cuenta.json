@@ -1,0 +1,65 @@
+{
+    "status": true,
+    "data": {
+        "tercero": {
+            "client_id": 1,
+            "nombre": "ACME Dominicana SRL",
+            "rnc": "101010101"
+        },
+        "resumen": {
+            "total": 36850.0,
+            "vencido": 8200.0,
+            "tramos": {
+                "vigente": 28650.0,
+                "d1_30": 0.0,
+                "d31_60": 8200.0,
+                "d61_90": 0.0,
+                "d90_mas": 0.0
+            }
+        },
+        "filas": [
+            {
+                "id": 5,
+                "tipo": "cobrar",
+                "origen": "saldo",
+                "documento": "Saldo inicial",
+                "tipo_documento": "Saldo",
+                "fecha": "2026-11-01",
+                "fecha_vencimiento": "2026-11-05",
+                "tercero": {
+                    "client_id": 1,
+                    "nombre": "ACME Dominicana SRL",
+                    "rnc": "101010101"
+                },
+                "monto": 8200.0,
+                "abonado": 0.0,
+                "saldo": 8200.0,
+                "estado": "Vencida",
+                "con_abonos": false,
+                "aviso": null
+            },
+            {
+                "id": 1,
+                "tipo": "cobrar",
+                "origen": "factura",
+                "documento": "E310000000101",
+                "tipo_documento": "E31",
+                "fecha": "2026-12-16",
+                "fecha_vencimiento": "2027-01-15",
+                "tercero": {
+                    "client_id": 1,
+                    "nombre": "ACME Dominicana SRL",
+                    "rnc": "101010101"
+                },
+                "monto": 48650.0,
+                "abonado": 20000.0,
+                "saldo": 28650.0,
+                "estado": "Parcial",
+                "con_abonos": true,
+                "aviso": null
+            }
+        ],
+        "arranque": "2026-12-01",
+        "aviso": null
+    }
+}
