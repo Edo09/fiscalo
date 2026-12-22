@@ -27,7 +27,7 @@ import {
 } from '../src/features/cuentas/format.ts'
 import { staleTimeFor, FRESCURA } from '../src/config/cache.ts'
 import { gastoFormSchema } from '../src/features/expenses/gasto.schema.ts'
-import { admiteCondicion, cuerpoCondicion, puedeCambiarCondicion, vencimientoPorDefecto } from '../src/features/expenses/condicion.ts'
+import { admiteCondicion, admiteMetodo, cuerpoCondicion, puedeCambiarCondicion, vencimientoPorDefecto } from '../src/features/expenses/condicion.ts'
 import type { GastoRow } from '../src/api/types.ts'
 
 let fallos = 0
@@ -209,6 +209,16 @@ igual('piden condición las compras, no las notas de crédito ni los gastos meno
 ], [true, true, true, true, false, false])
 igual('lo que viaja: a contado solo la condición; a crédito, también el vencimiento',
   [cuerpoCondicion(1, '2026-12-31'), cuerpoCondicion(2, '2026-12-31')], [{ tipo_pago: 1 }, { tipo_pago: 2, fecha_limite_pago: '2026-12-31' }])
+igual('a contado viaja cómo se pagó; a crédito no',
+  [cuerpoCondicion(1, '', 'cheque'), cuerpoCondicion(2, '2027-01-01', 'cheque')],
+  [{ tipo_pago: 1, metodo_pago: 'cheque' }, { tipo_pago: 2, fecha_limite_pago: '2027-01-01' }])
+igual('se pregunta cómo se pagó a contado y en los gastos menores, no a crédito ni en una nota de crédito', [
+  admiteMetodo('facturas_proveedores', 'E31', 1), admiteMetodo('facturas_proveedores', 'E41', 1), admiteMetodo('gastos_menores', 'E43', 1),
+  admiteMetodo('facturas_proveedores', 'E31', 2), admiteMetodo('facturas_proveedores', 'E34', 1),
+], [true, true, true, false, false])
+const conMetodo = createGastoSchema.safeParse({ ...alta, tipo_pago: 1, metodo_pago: 'transferencia' })
+chk('cómo se pagó llega al cuerpo (Zod no lo descarta)', conMetodo.success && conMetodo.data.metodo_pago === 'transferencia')
+chk('una forma que no es de contado se rechaza', !createGastoSchema.safeParse({ ...alta, metodo_pago: 'retencion' }).success)
 
 const compra = (extra: Partial<GastoRow>): GastoRow => ({ id: 1, categoria: 'facturas_proveedores', tipo_gasto: 'E31', es_auto_emision: 0, estado_dgii: null, ...extra })
 const e41 = (estado: string | null) => compra({ tipo_gasto: 'E41', es_auto_emision: 1, estado_dgii: estado })

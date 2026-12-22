@@ -1200,6 +1200,8 @@ export interface GastoRow {
   /** Compras: 1 contado, 2 crédito (features/expenses/condicion.ts). PHP puede mandarlo como texto. */
   tipo_pago?: number | string | null
   fecha_limite_pago?: string | null
+  /** Cómo se pagó (compra de contado o gasto menor). Ausente sin la migración 047; null si no se anotó. */
+  metodo_pago?: string | null
   subtotal?: number | string | null
   itbis?: number | string | null
   total?: number | string | null

@@ -55,6 +55,8 @@ export function EnviarGastoBtn({ gasto, size = '', onEnviado, onConfirmando }: E
       // El estado pudo cambiar con éxito o sin él (otro envío lo tomó, la DGII lo recibió y falló el cierre): se pone al día
       // todo lo de gastos (lista, estadísticas y detalle).
       void queryClient.invalidateQueries({ queryKey: ['gastos'] })
+      // Pagos tacha lo que la DGII no aceptó.
+      void queryClient.invalidateQueries({ queryKey: ['cuentas-pagar'] })
     }
   })
 

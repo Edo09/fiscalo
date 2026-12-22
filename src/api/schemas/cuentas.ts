@@ -18,6 +18,9 @@ export type EstadoCuenta = (typeof ESTADOS_CUENTA)[number]
 
 export const METODOS_ABONO = ['efectivo', 'transferencia', 'cheque', 'tarjeta', 'retencion', 'nota_credito'] as const
 export type MetodoAbono = (typeof METODOS_ABONO)[number]
+/** Cómo se paga lo que se paga al registrarlo (una compra de contado o un gasto): solo dinero. */
+export const METODOS_CONTADO = ['efectivo', 'transferencia', 'cheque', 'tarjeta'] as const satisfies readonly MetodoAbono[]
+export type MetodoContado = (typeof METODOS_CONTADO)[number]
 export const ETIQUETA_METODO_ABONO: Record<MetodoAbono, string> = {
   efectivo: 'Efectivo',
   transferencia: 'Transferencia',

@@ -2,6 +2,7 @@
 // Las compras a crédito aparecen en Por pagar. Qué se puede cambiar es la regla de GastoCondicion::editable del API, que la
 // vuelve a comprobar.
 import type { GastoRow } from '@/api'
+import type { MetodoContado } from '@/api/schemas/cuentas'
 import { isAutoEmision } from '../../config/gastos.ts'
 import { sumarDias } from '../cuentas/format.ts'
 
@@ -31,7 +32,16 @@ export function vencimientoPorDefecto(fecha: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? sumarDias(fecha, 30) : ''
 }
 
-/** Lo que viaja a la API: el vencimiento solo acompaña a una compra a crédito. */
-export function cuerpoCondicion(condicion: Condicion, vence: string): { tipo_pago: Condicion; fecha_limite_pago?: string } {
-  return condicion === 2 ? { tipo_pago: 2, fecha_limite_pago: vence } : { tipo_pago: 1 }
+/** Se pregunta cómo se pagó lo que se paga al registrarlo: una compra de contado o un gasto menor (una E34 no es un pago). */
+export function admiteMetodo(categoria: string | null | undefined, tipo: string | null | undefined, condicion: Condicion): boolean {
+  if ((tipo ?? '').toUpperCase() === 'E34') return false
+  return categoria === 'gastos_menores' || (admiteCondicion(categoria, tipo) && condicion === 1)
+}
+
+/** Lo que viaja a la API: el vencimiento solo acompaña a una compra a crédito y la forma de pago a una de contado. */
+export function cuerpoCondicion(
+  condicion: Condicion, vence: string, metodo?: MetodoContado,
+): { tipo_pago: Condicion; fecha_limite_pago?: string; metodo_pago?: MetodoContado } {
+  if (condicion === 2) return { tipo_pago: 2, fecha_limite_pago: vence }
+  return metodo ? { tipo_pago: 1, metodo_pago: metodo } : { tipo_pago: 1 }
 }

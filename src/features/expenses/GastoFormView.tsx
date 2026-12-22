@@ -20,7 +20,9 @@ import { TipoBienesServiciosSelect } from '@/components/TipoBienesServiciosSelec
 import { r2, redondear } from '@/features/invoices/montosLinea'
 import type { Producto, Proveedor } from '@/types/domain'
 import { gastoFormSchema, mapGastoIssues, emptyGastoErrors, type GastoFormErrors } from './gasto.schema'
-import { admiteCondicion, cuerpoCondicion, vencimientoPorDefecto, type Condicion } from './condicion'
+import { admiteCondicion, admiteMetodo, cuerpoCondicion, vencimientoPorDefecto, type Condicion } from './condicion'
+import { CampoMetodoPago } from './CampoMetodoPago'
+import type { MetodoContado } from '@/api/schemas/cuentas'
 import { avisoNoEnviado } from './envioDgii'
 import {
   admiteEnvioDiferido, AVISO_LARGO_MS, avisoGuardadoSinEnviar, avisoSiNoQuedoSinEnviar, cuerpoEmitir, etiquetaRegistrar,
@@ -87,6 +89,8 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
   // Condición de la compra. El vencimiento sigue a la fecha (+30) mientras no se escriba otro (venceTxt null).
   const [condicion, setCondicion] = useState<Condicion>(1)
   const [venceTxt, setVenceTxt] = useState<string | null>(null)
+  // Cómo se pagó lo que se paga al registrarlo (pantalla Pagos).
+  const [metodo, setMetodo] = useState<MetodoContado>('efectivo')
   const [conProveedor, setConProveedor] = useState(false)
   const [lineas, setLineas] = useState<Linea[]>(() => [lineaVacia(1)])
   // «Solo el total» (E31): lo escrito se guarda como texto, no como número. Con un número en el estado, el campo se
@@ -107,6 +111,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
   const recibido = !isAutoEmision(tipo)
   // Ni las notas de crédito ni los gastos menores llevan condición.
   const conCondicion = admiteCondicion(categoria, tipo)
+  const conMetodo = admiteMetodo(categoria, tipo, condicion)
   const vence = venceTxt ?? vencimientoPorDefecto(fecha)
   // El interruptor solo existe para lo que emite la empresa (E41/E43/E47) y solo si el API sabe guardarlo «Por emitir» (bandera
   // de branding): un API anterior ignoraría `emitir: false` y enviaría a la DGII lo que se quiso dejar sin enviar.
@@ -372,8 +377,9 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
     }
     if (esCompra) payload.fecha = fecha
     if (recibido) payload.ncf = ncf.trim().toUpperCase()
-    // A contado el cuerpo queda como siempre: la condición y el vencimiento viajan solo a crédito.
+    // La condición y el vencimiento viajan solo a crédito; a contado y en un gasto menor, cómo se pagó.
     if (conCondicion && condicion === 2) Object.assign(payload, cuerpoCondicion(condicion, vence))
+    else if (conMetodo) payload.metodo_pago = metodo
 
     setSaving(true)
     try {
@@ -396,7 +402,8 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
         if (noEnviado) toast.warning(noEnviado)
       }
       void queryClient.invalidateQueries({ queryKey: ['gastos'] })
-      if (esCompra) void queryClient.invalidateQueries({ queryKey: ['cuentas-pagar'] })
+      // También los gastos menores: salen como pagados en Pagos.
+      void queryClient.invalidateQueries({ queryKey: ['cuentas-pagar'] })
       // Las líneas con producto movieron existencias: los listados de productos
       // y el inventario quedaron viejos.
       if (efecto && conContenido.some((l) => l.prodId !== '')) {
@@ -580,6 +587,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                   <span className="text-sm">Información del proveedor (opcional)</span>
                 </div>
               </div>
+              {conMetodo && <CampoMetodoPago id="gasto-metodo" value={metodo} onChange={setMetodo} />}
               {conProveedor && (
                 <div className="field full">
                   <label>Proveedor <span className="opt">(busca o crea uno)</span><MarcaLecturaGasto leida={lecturaGasto.leida} campo="proveedor" actual={proveedor?.id ?? null} /></label>
@@ -631,6 +639,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                       {errors.vence && <div className="err-msg"><Icon name="alert-circle" size={13} />{errors.vence}</div>}
                     </div>
                   )}
+                  {conMetodo && <CampoMetodoPago id="gasto-metodo" value={metodo} onChange={setMetodo} />}
                 </>
               )}
             </>

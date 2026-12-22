@@ -9,6 +9,8 @@ import { Btn, Icon, Modal } from '@/components/ui'
 import { ApiError, cambiarCondicionGasto } from '@/api'
 import type { GastoRow } from '@/api'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
+import { METODOS_CONTADO, type MetodoContado } from '@/api/schemas/cuentas'
+import { CampoMetodoPago } from './CampoMetodoPago'
 import { cuerpoCondicion, vencimientoPorDefecto, type Condicion } from './condicion'
 
 export function CambiarCondicionModal({ gasto, onClose }: { gasto: GastoRow; onClose: () => void }) {
@@ -16,6 +18,8 @@ export function CambiarCondicionModal({ gasto, onClose }: { gasto: GastoRow; onC
   const fecha = (gasto.fecha ?? '').slice(0, 10)
   const [condicion, setCondicion] = useState<Condicion>(Number(gasto.tipo_pago) === 2 ? 2 : 1)
   const [vence, setVence] = useState(() => gasto.fecha_limite_pago?.slice(0, 10) || vencimientoPorDefecto(fecha))
+  // Parte de la forma guardada: la API guarda la que llega, y sin ella la borraría.
+  const [metodo, setMetodo] = useState<MetodoContado>(() => METODOS_CONTADO.find((m) => m === gasto.metodo_pago) ?? 'efectivo')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,7 +31,7 @@ export function CambiarCondicionModal({ gasto, onClose }: { gasto: GastoRow; onC
     setError(null)
     setGuardando(true)
     try {
-      await cambiarCondicionGasto(gasto.id, cuerpoCondicion(condicion, vence))
+      await cambiarCondicionGasto(gasto.id, cuerpoCondicion(condicion, vence, metodo))
       toast.success(condicion === 2 ? 'La compra quedó a crédito.' : 'La compra quedó a contado.')
       void queryClient.invalidateQueries({ queryKey: ['gastos'] })
       void queryClient.invalidateQueries({ queryKey: ['cuentas-pagar'] })
@@ -66,6 +70,7 @@ export function CambiarCondicionModal({ gasto, onClose }: { gasto: GastoRow; onC
             </label>
           ))}
         </div>
+        {condicion === 1 && <CampoMetodoPago id="compra-metodo" value={metodo} onChange={setMetodo} />}
         {condicion === 2 && (
           <div className="field">
             <label htmlFor="compra-vence">Vence <span className="req">*</span></label>

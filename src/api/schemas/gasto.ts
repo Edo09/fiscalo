@@ -3,6 +3,7 @@
 // re-exportan desde ../types para no duplicar definiciones.
 import { z } from 'zod'
 import { decimalesDe } from '@/lib/format'
+import { METODOS_CONTADO } from './cuentas.ts'
 
 export const gastoCategoriaSchema = z.enum(['gastos_menores', 'facturas_proveedores'])
 
@@ -53,6 +54,8 @@ export const createGastoSchema = z.object({
   /** Compras: 1 contado, 2 crédito con vencimiento. Ausentes = contado. Deben estar aquí (ver `emitir`). */
   tipo_pago: z.union([z.literal(1), z.literal(2)]).optional(),
   fecha_limite_pago: z.string().optional(),
+  /** Compras de contado y gastos menores: cómo se pagó (pantalla Pagos). A crédito no viaja. */
+  metodo_pago: z.enum(METODOS_CONTADO).optional(),
 }).superRefine((v, ctx) => {
   // Auto-emitidos (E41/E43/E47): van a la DGII, y su XML admite 2 decimales en
   // la cantidad y 4 en el precio. Recibidos: 3 en la cantidad, lo que guarda la

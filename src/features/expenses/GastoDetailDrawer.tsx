@@ -13,6 +13,7 @@ import { avisoNoEnviado, enviadoADgii } from './envioDgii'
 import { EnviarGastoBtn } from './EnviarGastoBtn'
 import { CambiarCondicionModal } from './CambiarCondicionModal'
 import { admiteCondicion, puedeCambiarCondicion } from './condicion'
+import { ETIQUETA_METODO_ABONO, METODOS_CONTADO } from '@/api/schemas/cuentas'
 
 /* FISCALO — Detalle de un gasto (líneas + estado DGII + XML) */
 export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose: () => void }) {
@@ -40,6 +41,10 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
   // Solo si la API la manda (una sin la migración de Cuentas no tiene la columna).
   const conCondicion = g.tipo_pago != null && admiteCondicion(g.categoria, g.tipo_gasto)
   const aCredito = Number(g.tipo_pago) === 2
+  // Un gasto menor no lleva condición, pero sí cómo se pagó (si se anotó).
+  const metodo = METODOS_CONTADO.find((m) => m === g.metodo_pago)
+  const condicionPago = conCondicion && aCredito ? 'Crédito'
+    : conCondicion || metodo ? ['Contado', metodo && ETIQUETA_METODO_ABONO[metodo]].filter(Boolean).join(' · ') : null
 
   const consultarEstado = async () => {
     setEstadoBusy(true)
@@ -131,7 +136,7 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
         <div className="row between"><span className="text-sm muted">Proveedor</span><span className="text-sm">{g.nombre_proveedor ?? '—'}</span></div>
         <div className="row between"><span className="text-sm muted">RNC / Cédula</span><span className="mono text-sm">{g.rnc_proveedor ?? '—'}</span></div>
         <div className="row between"><span className="text-sm muted">Fecha</span><span className="text-sm">{g.fecha ?? '—'}</span></div>
-        {conCondicion && <div className="row between"><span className="text-sm muted">Condición</span><span className="text-sm">{aCredito ? 'Crédito' : 'Contado'}</span></div>}
+        {condicionPago && <div className="row between"><span className="text-sm muted">Condición</span><span className="text-sm">{condicionPago}</span></div>}
         {conCondicion && aCredito && <div className="row between"><span className="text-sm muted">Vence</span><span className="text-sm">{g.fecha_limite_pago ?? '—'}</span></div>}
         <div className="row between"><span className="text-sm muted">Origen</span><span className="text-sm">{auto ? 'Auto-emisión (DGII)' : 'Recibido · registro interno'}</span></div>
         <div className="row between"><span className="text-sm muted">Estado</span>{estadoActual ? <EstadoBadge estado={gastoEstadoLabel(estadoActual)} /> : <span className="muted-3">—</span>}</div>
