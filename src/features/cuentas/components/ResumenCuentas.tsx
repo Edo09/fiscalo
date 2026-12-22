@@ -18,7 +18,7 @@ export function ResumenCuentas({ tipo }: { tipo: TipoCuenta }) {
 
   return (
     <>
-      <div className="kpi-grid">
+      <div className="kpi-grid mb-md">
         <KPI label={TEXTOS[tipo].total} value={data.total} money icon="wallet" />
         <KPI label="Vencido" value={data.vencido} money icon="alert-circle" iconBg="var(--danger-soft)" iconColor="var(--danger)" />
         <KPI label="Vigente" value={data.tramos.vigente} money icon="clock" />
