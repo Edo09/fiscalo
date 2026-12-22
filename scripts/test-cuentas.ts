@@ -236,5 +236,16 @@ igual('a crédito el vencimiento es obligatorio y no puede quedar antes de la co
   erroresDe({ condicion: 2, vence: '2026-12-22' }), erroresDe({ condicion: 1, vence: '' }),
 ], [['vence: Pon la fecha de vencimiento.'], ['vence: El vencimiento no puede ser anterior a la fecha de la compra.'], [], []])
 
+// ── 7. Hallazgos de la revisión final (lo que solo React ejecuta se mira en el texto de los archivos) ─────────────────
+console.log('revisión final')
+const fuente = (ruta: string) => readFileSync(new URL(`../src/features/cuentas/${ruta}`, import.meta.url), 'utf8')
+chk('la lista muestra el aviso de cada cuenta (una compra rechazada y repetida se ve sin abrirla)', fuente('components/TablaCuentas.tsx').includes('<AvisoDeCuenta cuenta={c} />'))
+chk('el estado de cuenta también', fuente('components/EstadoCuentaPanel.tsx').includes('<AvisoDeCuenta cuenta={c} />'))
+// TblWrap pone display:block a .cell-sub con dos clases de peso: la regla que esconde la línea de teléfono necesita más que una.
+const css = readFileSync(new URL('../src/styles/cuentas.css', import.meta.url), 'utf8')
+chk('la línea de teléfono bajo el nombre no se ve cuando las columnas sí están', /^\.tbl-ajusta \.cell-sub\.cuentas-movil \{ display: none; \}/m.test(css))
+const saldoModal = fuente('components/SaldoInicialModal.tsx')
+chk('un saldo inicial no trae la fecha de hoy: es una deuda vieja y la persona escribe su fecha', /const \[fecha, setFecha\] = useState\(''\)/.test(saldoModal))
+
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)

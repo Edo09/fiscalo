@@ -6,6 +6,7 @@ import { fechaCorta } from '@/features/cobros/format'
 import { hoyLocal } from '@/lib/date'
 import { TEXTOS, TONO_ESTADO_CUENTA, textoVencimiento } from '../format'
 import { useEstadoCuenta } from '../hooks'
+import { AvisoDeCuenta } from './AvisoDeCuenta'
 
 export function EstadoCuentaPanel({ tipo, tercero, bloqueado, onAbrir, onClose }: {
   tipo: TipoCuenta
@@ -49,6 +50,7 @@ export function EstadoCuentaPanel({ tipo, tercero, bloqueado, onAbrir, onClose }
                 <div className="cell-sub">
                   Vence {fechaCorta(c.fecha_vencimiento)}{textoVencimiento(c, hoy) ? ` · ${textoVencimiento(c, hoy)}` : ''}
                 </div>
+                <AvisoDeCuenta cuenta={c} />
               </div>
               <Badge tone={TONO_ESTADO_CUENTA[c.estado]} dot>{c.estado}</Badge>
               <div className="valor"><span className={c.estado === 'Anulada' ? 'cuentas-sin-efecto' : undefined}><Money value={c.saldo} cur={false} /></span><small>de <Money value={c.monto} cur={false} /></small></div>

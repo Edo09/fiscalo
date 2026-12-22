@@ -8,6 +8,14 @@
 .cuentas-sin-efecto, .tbl td.cuentas-sin-efecto { color: var(--text-3); text-decoration: line-through; font-weight: 500; }
 
 /* El vencimiento bajo el nombre solo se ve cuando la tabla tuvo que plegar esas columnas (TblWrap, en un teléfono). */
-.cuentas-movil { display: none; }
+.tbl-ajusta .cell-sub.cuentas-movil { display: none; }
 .tbl-ajusta[data-plegado="4"] .cell-sub.cuentas-movil { display: block; }
 .tbl-ajusta[data-plegado="4"] .cuentas-accion-texto { display: none; }
+
+/* El aviso de una cuenta se ve sin abrirla. El texto va en --text-2 y el color solo en el icono (como los demás avisos). En la
+   tabla se corta a dos renglones y no ensancha la columna. */
+.cuentas-aviso { display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--text-2); white-space: normal; text-align: left; }
+.cuentas-aviso .lucide { flex: none; margin-top: 1px; color: var(--warning); }
+.cuentas-aviso.anulada .lucide { color: var(--danger); }
+.tbl .cuentas-aviso { max-width: 280px; }
+.tbl .cuentas-aviso span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

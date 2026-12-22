@@ -12,7 +12,7 @@ import { ProveedorCombobox } from '@/features/suppliers/ProveedorCombobox'
 import { useAccionUnica } from '@/hooks/useAccionUnica'
 import { hoyLocal } from '@/lib/date'
 import type { Cliente, Proveedor } from '@/types/domain'
-import { TEXTOS, sumarDias } from '../format'
+import { TEXTOS } from '../format'
 import { useCrearSaldo } from '../hooks'
 
 export function SaldoInicialModal({ tipo, onClose }: { tipo: TipoCuenta; onClose: () => void }) {
@@ -22,22 +22,21 @@ export function SaldoInicialModal({ tipo, onClose }: { tipo: TipoCuenta; onClose
   const [cliente, setCliente] = useState<Cliente | null>(null)
   const [proveedor, setProveedor] = useState<Proveedor | null>(null)
   const [monto, setMonto] = useState('')
-  const [fecha, setFecha] = useState(hoy)
-  // El vencimiento sigue a la fecha (30 días) hasta que la persona lo cambie.
-  const [vence, setVence] = useState<string | null>(null)
+  // Un saldo inicial es una deuda vieja: sus dos fechas las escribe la persona (con la de hoy saldría sin vencer).
+  const [fecha, setFecha] = useState('')
+  const [vence, setVence] = useState('')
   const [documento, setDocumento] = useState('')
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const vencimiento = vence ?? (/^\d{4}-\d{2}-\d{2}$/.test(fecha) ? sumarDias(fecha, 30) : '')
   const elegido = tipo === 'cobrar' ? cliente : proveedor
   const limpiar = (k: string) => setErrores((x) => ({ ...x, [k]: '' }))
 
   const guardar = useAccionUnica(async () => {
     setError(null)
     const p = saldoFormSchema(tipo, hoyLocal()).safeParse({
-      terceroId: elegido ? Number(elegido.id) : null, monto, fecha, fechaVencimiento: vencimiento, documento,
+      terceroId: elegido ? Number(elegido.id) : null, monto, fecha, fechaVencimiento: vence, documento,
     })
     if (!p.success) { setErrores(erroresPorCampo(p.error)); return }
     setErrores({})
@@ -109,7 +108,7 @@ export function SaldoInicialModal({ tipo, onClose }: { tipo: TipoCuenta; onClose
         <div className={campo('fechaVencimiento')}>
           <label className="label" htmlFor="saldo-vence">Vence <span className="req">*</span></label>
           <input
-            id="saldo-vence" className="input" type="date" value={vencimiento}
+            id="saldo-vence" className="input" type="date" value={vence}
             onChange={(e) => { setVence(e.target.value); limpiar('fechaVencimiento') }}
           />
           {errores.fechaVencimiento && <div className="err-msg">{errores.fechaVencimiento}</div>}

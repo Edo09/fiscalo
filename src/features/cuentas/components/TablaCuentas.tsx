@@ -4,6 +4,7 @@ import { Badge, Btn, Money, TblWrap } from '@/components/ui'
 import type { Cuenta, TipoCuenta } from '@/api'
 import { fechaCorta } from '@/features/cobros/format'
 import { TEXTOS, TONO_ESTADO_CUENTA, admiteAbono, saldoPendiente, textoOrigen, textoVencimiento } from '../format'
+import { AvisoDeCuenta } from './AvisoDeCuenta'
 
 export function TablaCuentas({ tipo, filas, hoy, onAbrir, onAbonar, onTercero }: {
   tipo: TipoCuenta
@@ -43,6 +44,7 @@ export function TablaCuentas({ tipo, filas, hoy, onAbrir, onAbonar, onTercero }:
                   <div className="cell-sub cuentas-movil" style={vencida ? { color: 'var(--danger)' } : undefined}>
                     {vence || `${c.estado} · ${fechaCorta(c.fecha_vencimiento)}`}
                   </div>
+                  <AvisoDeCuenta cuenta={c} />
                 </td>
                 <td className="pl-3">
                   <span className="cell-main mono" title={c.documento}>{c.documento}</span>
