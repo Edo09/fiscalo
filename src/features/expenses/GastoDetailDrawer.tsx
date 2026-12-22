@@ -11,6 +11,8 @@ import { useApiQuery } from '@/hooks/useApiQuery'
 import { categoriaLabel, gastoEstadoLabel, isAutoEmision, tipoLabel } from '@/config/gastos'
 import { avisoNoEnviado, enviadoADgii } from './envioDgii'
 import { EnviarGastoBtn } from './EnviarGastoBtn'
+import { CambiarCondicionModal } from './CambiarCondicionModal'
+import { admiteCondicion, puedeCambiarCondicion } from './condicion'
 
 /* FISCALO — Detalle de un gasto (líneas + estado DGII + XML) */
 export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose: () => void }) {
@@ -34,6 +36,10 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
   const [estado, setEstado] = useState<string | null>(g.estado_dgii ?? null)
   // El cuadro de «Enviar a la DGII» está abierto encima del panel: un Escape lo cierra a él y no al panel de abajo.
   const [confirmando, setConfirmando] = useState(false)
+  const [cambiando, setCambiando] = useState(false)
+  // Solo si la API la manda (una sin la migración de Cuentas no tiene la columna).
+  const conCondicion = g.tipo_pago != null && admiteCondicion(g.categoria, g.tipo_gasto)
+  const aCredito = Number(g.tipo_pago) === 2
 
   const consultarEstado = async () => {
     setEstadoBusy(true)
@@ -95,7 +101,7 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
       sub={categoriaLabel(g.categoria)}
       width={600}
       onClose={onClose}
-      cerrarConEscape={!confirmando}
+      cerrarConEscape={!confirmando && !cambiando}
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>Cerrar</Btn>
@@ -125,9 +131,16 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
         <div className="row between"><span className="text-sm muted">Proveedor</span><span className="text-sm">{g.nombre_proveedor ?? '—'}</span></div>
         <div className="row between"><span className="text-sm muted">RNC / Cédula</span><span className="mono text-sm">{g.rnc_proveedor ?? '—'}</span></div>
         <div className="row between"><span className="text-sm muted">Fecha</span><span className="text-sm">{g.fecha ?? '—'}</span></div>
+        {conCondicion && <div className="row between"><span className="text-sm muted">Condición</span><span className="text-sm">{aCredito ? 'Crédito' : 'Contado'}</span></div>}
+        {conCondicion && aCredito && <div className="row between"><span className="text-sm muted">Vence</span><span className="text-sm">{g.fecha_limite_pago ?? '—'}</span></div>}
         <div className="row between"><span className="text-sm muted">Origen</span><span className="text-sm">{auto ? 'Auto-emisión (DGII)' : 'Recibido · registro interno'}</span></div>
         <div className="row between"><span className="text-sm muted">Estado</span>{estadoActual ? <EstadoBadge estado={gastoEstadoLabel(estadoActual)} /> : <span className="muted-3">—</span>}</div>
         {g.track_id && <div className="row between"><span className="text-sm muted">Track ID</span><span className="mono text-xs">{g.track_id}</span></div>}
+        {conCondicion && puedeCambiarCondicion(g) && (
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <Btn variant="secondary" size="sm" onClick={() => setCambiando(true)}>Cambiar condición</Btn>
+          </div>
+        )}
       </div>
 
       <div className="fw6 text-sm mb-sm">Líneas</div>
@@ -169,6 +182,7 @@ export function GastoDetailDrawer({ gasto, onClose }: { gasto: GastoRow; onClose
           <div className="row between" style={{ fontSize: 17, fontWeight: 700 }}><span>Total</span><Money value={aNumero(g.total)} /></div>
         </div>
       </div>
+      {cambiando && <CambiarCondicionModal gasto={g} onClose={() => setCambiando(false)} />}
     </Drawer>
   )
 }

@@ -93,6 +93,7 @@ export {
   getGastoXml,
   createGasto,
   emitirGasto,
+  cambiarCondicionGasto,
   leerFacturaFoto,
   leerGastoFoto,
   type OpcionesLectura,

@@ -327,8 +327,8 @@ chk('el listado lee la bandera una sola vez, fuera de las filas', (lis.match(/us
 
 const dr = leer('../src/features/expenses/GastoDetailDrawer.tsx')
 chk('el detalle pone el botón en el pie, con el gasto más reciente (g)', /footer=\{[\s\S]*?<EnviarGastoBtn gasto=\{g\}[\s\S]*?\/>/.test(dr))
-chk('con el cuadro de confirmación abierto, Escape no cierra el panel de abajo',
-  /cerrarConEscape=\{!confirmando\}/.test(dr) && /onConfirmando=\{setConfirmando\}/.test(dr))
+chk('con el cuadro de confirmación (o el de la condición) abierto, Escape no cierra el panel de abajo',
+  /cerrarConEscape=\{!confirmando && !cambiando\}/.test(dr) && /onConfirmando=\{setConfirmando\}/.test(dr))
 chk('tras enviar desde el detalle, el estado que muestra pasa al que devolvió el API',
   /onEnviado=\{\(r\) => setEstado\(r\.estado_dgii \?\? null\)\}/.test(dr))
 

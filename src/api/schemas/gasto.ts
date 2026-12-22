@@ -50,6 +50,9 @@ export const createGastoSchema = z.object({
    * envía, como siempre. Debe estar aquí: Zod descarta en silencio las claves que no conoce y el cuerpo que sale es esta salida.
    */
   emitir: z.boolean().optional(),
+  /** Compras: 1 contado, 2 crédito con vencimiento. Ausentes = contado. Deben estar aquí (ver `emitir`). */
+  tipo_pago: z.union([z.literal(1), z.literal(2)]).optional(),
+  fecha_limite_pago: z.string().optional(),
 }).superRefine((v, ctx) => {
   // Auto-emitidos (E41/E43/E47): van a la DGII, y su XML admite 2 decimales en
   // la cantidad y 4 en el precio. Recibidos: 3 en la cantidad, lo que guarda la

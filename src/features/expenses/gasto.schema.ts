@@ -28,6 +28,9 @@ export const gastoFormSchema = z
     proveedor: z.any(),
     ncf: z.string(),
     fecha: z.string(),
+    /** Compras que no son E34: 1 contado, 2 crédito con vencimiento. */
+    condicion: z.number().optional(),
+    vence: z.string().optional(),
     lineas: z.array(gastoLineaSchema).min(1, 'Agrega al menos una línea con descripción e importe.'),
   })
   .superRefine((val, ctx) => {
@@ -44,6 +47,14 @@ export const gastoFormSchema = z
       } else if (!val.proveedor.rnc) {
         ctx.addIssue({ code: 'custom', path: ['proveedor'], message: 'El proveedor seleccionado no tiene RNC; complétalo en Proveedores.' })
       }
+      if (val.tipo !== 'E34' && val.condicion === 2) {
+        const vence = val.vence ?? ''
+        if (!FECHA_RE.test(vence)) {
+          ctx.addIssue({ code: 'custom', path: ['vence'], message: 'Pon la fecha de vencimiento.' })
+        } else if (FECHA_RE.test(val.fecha) && vence < val.fecha) {
+          ctx.addIssue({ code: 'custom', path: ['vence'], message: 'El vencimiento no puede ser anterior a la fecha de la compra.' })
+        }
+      }
       if (val.recibido && !val.ncf.trim()) {
         ctx.addIssue({ code: 'custom', path: ['ncf'], message: `El tipo ${val.tipo} es recibido: digita el NCF que entregó el proveedor.` })
       } else if (val.tipo === 'E31' && !E31_RE.test(val.ncf.trim().toUpperCase())) {
@@ -58,6 +69,7 @@ export interface GastoFormErrors {
   ncf?: string
   tipoBienes?: string
   fecha?: string
+  vence?: string
   /** Error a nivel de formulario (ej. sin líneas). */
   form?: string
   lineas: Record<number, GastoLineaErrors>
@@ -89,6 +101,8 @@ export function mapGastoIssues(error: z.ZodError, lineas: { id: number }[]): Gas
       out.ncf ??= issue.message
     } else if (head === 'fecha') {
       out.fecha ??= issue.message
+    } else if (head === 'vence') {
+      out.vence ??= issue.message
     } else if (head === 'lineas') {
       if (typeof idx === 'number' && typeof field === 'string') {
         const lineId = lineas[idx]?.id

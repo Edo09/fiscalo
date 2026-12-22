@@ -20,6 +20,7 @@ import { TipoBienesServiciosSelect } from '@/components/TipoBienesServiciosSelec
 import { r2, redondear } from '@/features/invoices/montosLinea'
 import type { Producto, Proveedor } from '@/types/domain'
 import { gastoFormSchema, mapGastoIssues, emptyGastoErrors, type GastoFormErrors } from './gasto.schema'
+import { admiteCondicion, cuerpoCondicion, vencimientoPorDefecto, type Condicion } from './condicion'
 import { avisoNoEnviado } from './envioDgii'
 import {
   admiteEnvioDiferido, AVISO_LARGO_MS, avisoGuardadoSinEnviar, avisoSiNoQuedoSinEnviar, cuerpoEmitir, etiquetaRegistrar,
@@ -83,6 +84,9 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
   // dato que se declara a la DGII y nadie deberia heredarlo de un default.
   const [tipoBienes, setTipoBienes] = useState('')
   const [fecha, setFecha] = useState(hoyLocal)
+  // Condición de la compra. El vencimiento sigue a la fecha (+30) mientras no se escriba otro (venceTxt null).
+  const [condicion, setCondicion] = useState<Condicion>(1)
+  const [venceTxt, setVenceTxt] = useState<string | null>(null)
   const [conProveedor, setConProveedor] = useState(false)
   const [lineas, setLineas] = useState<Linea[]>(() => [lineaVacia(1)])
   // «Solo el total» (E31): lo escrito se guarda como texto, no como número. Con un número en el estado, el campo se
@@ -101,6 +105,9 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
 
   const tiposPermitidos = CATEGORIA_TIPOS[categoria]
   const recibido = !isAutoEmision(tipo)
+  // Ni las notas de crédito ni los gastos menores llevan condición.
+  const conCondicion = admiteCondicion(categoria, tipo)
+  const vence = venceTxt ?? vencimientoPorDefecto(fecha)
   // El interruptor solo existe para lo que emite la empresa (E41/E43/E47) y solo si el API sabe guardarlo «Por emitir» (bandera
   // de branding): un API anterior ignoraría `emitir: false` y enviaría a la DGII lo que se quiso dejar sin enviar.
   const envioDiferido = useEnvioDiferido()
@@ -263,7 +270,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
    */
   function validateForm(): boolean {
     const validables = lineasConContenido()
-    const res = gastoFormSchema.safeParse({ esCompra, recibido, tipo, tipoBienes, proveedor, ncf, fecha, lineas: validables })
+    const res = gastoFormSchema.safeParse({ esCompra, recibido, tipo, tipoBienes, proveedor, ncf, fecha, condicion: conCondicion ? condicion : 1, vence, lineas: validables })
     const errs = res.success ? emptyGastoErrors() : mapGastoIssues(res.error, validables)
     let n = res.success ? 0 : res.error.issues.length
     for (const l of validables) {
@@ -299,7 +306,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
       id: 0, description: `Factura ${ncf}`, quantity: 1, amount: baseSoloTotal(soloTotal),
       itbis_amount: soloTotal.itbis, unidad_medida: 43,
     }
-    const res = gastoFormSchema.safeParse({ esCompra, recibido, tipo, tipoBienes, proveedor, ncf, fecha, lineas: [sintetica] })
+    const res = gastoFormSchema.safeParse({ esCompra, recibido, tipo, tipoBienes, proveedor, ncf, fecha, condicion: conCondicion ? condicion : 1, vence, lineas: [sintetica] })
     const errs = res.success ? emptyGastoErrors() : mapGastoIssues(res.error, [sintetica])
     const delFormulario = res.success ? 0 : res.error.issues.filter((i) => i.path[0] !== 'lineas').length
     errs.lineas = {}
@@ -318,7 +325,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
 
   // Algo escrito que se perdería al salir: el aviso de «sin guardar» solo salta con esto. Un formulario recién abierto no
   // cuenta; tampoco el modo que no está a la vista si nunca se tocó.
-  const hayAlgoEscrito = ncf.trim() !== '' || proveedor != null || tipoBienes !== ''
+  const hayAlgoEscrito = ncf.trim() !== '' || proveedor != null || tipoBienes !== '' || condicion === 2
     || lineasConContenido().length > 0 || soloTotal.total > 0 || soloTotal.itbis > 0
   // Sin «dejar como borrador»: este formulario no lo ofrece (el diálogo muestra solo salir o seguir).
   const salida = useAvisoSalida(
@@ -365,6 +372,8 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
     }
     if (esCompra) payload.fecha = fecha
     if (recibido) payload.ncf = ncf.trim().toUpperCase()
+    // A contado el cuerpo queda como siempre: la condición y el vencimiento viajan solo a crédito.
+    if (conCondicion && condicion === 2) Object.assign(payload, cuerpoCondicion(condicion, vence))
 
     setSaving(true)
     try {
@@ -387,6 +396,7 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
         if (noEnviado) toast.warning(noEnviado)
       }
       void queryClient.invalidateQueries({ queryKey: ['gastos'] })
+      if (esCompra) void queryClient.invalidateQueries({ queryKey: ['cuentas-pagar'] })
       // Las líneas con producto movieron existencias: los listados de productos
       // y el inventario quedaron viejos.
       if (efecto && conContenido.some((l) => l.prodId !== '')) {
@@ -593,6 +603,35 @@ export function GastoFormView({ categoria, nav }: { categoria: GastoCategoria; n
                   />
                   {errors.fecha && <div className="err-msg"><Icon name="alert-circle" size={13} />{errors.fecha}</div>}
                 </div>
+              )}
+              {conCondicion && (
+                <>
+                  <div className="field">
+                    <label>Condición</label>
+                    <div className="row gap-md" role="radiogroup" aria-label="Condición de pago">
+                      {([1, 2] as const).map((v) => (
+                        <label key={v} className="row gap-sm" style={{ cursor: 'pointer' }}>
+                          <input
+                            type="radio" name="gasto-condicion" checked={condicion === v}
+                            onChange={() => setCondicion(v)}
+                            style={{ margin: 0, accentColor: 'var(--accent)' }}
+                          />
+                          <span className="text-sm">{v === 1 ? 'Contado' : 'Crédito'}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {condicion === 2 && (
+                    <div className={'field' + (errors.vence ? ' field-error' : '')}>
+                      <label htmlFor="gasto-vence">Vence <span className="req">*</span></label>
+                      <input
+                        id="gasto-vence" className="input" type="date" value={vence} min={fecha}
+                        onChange={(e) => { setVenceTxt(e.target.value); if (errors.vence) setErrors((er) => ({ ...er, vence: undefined })) }}
+                      />
+                      {errors.vence && <div className="err-msg"><Icon name="alert-circle" size={13} />{errors.vence}</div>}
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}

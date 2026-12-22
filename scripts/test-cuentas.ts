@@ -10,6 +10,8 @@
 // Uso (Node 22.18+ quita los tipos solo, sin compilar):
 //   node scripts/test-cuentas.ts
 import { readFileSync } from 'node:fs'
+import { register } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import {
   ESTADOS_CUENTA, METODOS_ABONO, abonoFormSchema, abonoResultadoSchema, arranqueSchema, cuentaDetalleSchema, cuentaResultadoSchema,
   estadoCuentaSchema, listaCuentasSchema, resumenCuentasSchema, saldoFormSchema,
@@ -24,6 +26,9 @@ import {
   terceroDe, textoVencimiento,
 } from '../src/features/cuentas/format.ts'
 import { staleTimeFor, FRESCURA } from '../src/config/cache.ts'
+import { gastoFormSchema } from '../src/features/expenses/gasto.schema.ts'
+import { admiteCondicion, cuerpoCondicion, puedeCambiarCondicion, vencimientoPorDefecto } from '../src/features/expenses/condicion.ts'
+import type { GastoRow } from '../src/api/types.ts'
 
 let fallos = 0
 let total = 0
@@ -158,6 +163,78 @@ igual('el estado de cuenta se pide por cliente, si no por RNC, si no por nombre'
   conTercero({ client_id: 3, nombre: 'ACME', rnc: '101' }), conTercero({ client_id: null, nombre: 'Suplidora', rnc: '131880681' }),
   conTercero({ client_id: null, nombre: 'Don Pepe', rnc: null }),
 ], [{ client_id: 3 }, { rnc: '131880681' }, { nombre: 'Don Pepe' }])
+
+// ── 6. Condición de pago en Compras (contado o crédito) ──────────────────────────────────────────────────────────────
+console.log('condición de pago de una compra')
+// El esquema del alta importa `@/lib/format` (alias de Vite): se le enseña a Node a resolver `@/` (como test-gasto-envio-diferido).
+const RESOLVER_ALIAS = `
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+let raiz = ''
+export function initialize(datos) { raiz = datos.raiz }
+export async function resolve(especificador, contexto, siguiente) {
+  if (especificador.startsWith('@/')) {
+    const base = join(raiz, especificador.slice(2))
+    for (const candidato of [base + '.ts', join(base, 'index.ts')]) {
+      if (existsSync(candidato)) return siguiente(pathToFileURL(candidato).href, contexto)
+    }
+  }
+  return siguiente(especificador, contexto)
+}
+`
+register('data:text/javascript,' + encodeURIComponent(RESOLVER_ALIAS), {
+  parentURL: import.meta.url,
+  data: { raiz: fileURLToPath(new URL('../src/', import.meta.url)) },
+})
+const { createGastoSchema } = await import('../src/api/schemas/gasto.ts')
+
+const alta = {
+  categoria: 'facturas_proveedores', tipo_gasto: 'E31', tipo_bienes_servicios: '02', rnc_proveedor: '131880681', nombre_proveedor: 'Suplidora',
+  ncf: 'E310000000123', items: [{ description: 'Cemento', amount: 100, quantity: 1 }],
+}
+const salida = (extra: Record<string, unknown>) => {
+  const r = createGastoSchema.safeParse({ ...alta, ...extra })
+  return r.success ? (r.data as Record<string, unknown>) : null
+}
+igual('a crédito, la condición y el vencimiento llegan al cuerpo', [salida({ tipo_pago: 2, fecha_limite_pago: '2026-12-31' })?.tipo_pago,
+  salida({ tipo_pago: 2, fecha_limite_pago: '2026-12-31' })?.fecha_limite_pago], [2, '2026-12-31'])
+chk('a contado el cuerpo es el de hoy, sin las dos claves', salida({}) !== null && !('tipo_pago' in salida({})!) && !('fecha_limite_pago' in salida({})!))
+chk('una condición que no es 1 ni 2 se rechaza', salida({ tipo_pago: 3 }) === null)
+
+igual('vence 30 días después de la compra; sin fecha no hay sugerencia',
+  [vencimientoPorDefecto('2026-12-01'), vencimientoPorDefecto('2026-12-22'), vencimientoPorDefecto('')], ['2026-12-31', '2027-01-21', ''])
+igual('piden condición las compras, no las notas de crédito ni los gastos menores', [
+  ...['E31', 'E33', 'E41', 'E47', 'E34'].map((t) => admiteCondicion('facturas_proveedores', t)), admiteCondicion('gastos_menores', 'E43'),
+], [true, true, true, true, false, false])
+igual('lo que viaja: a contado solo la condición; a crédito, también el vencimiento',
+  [cuerpoCondicion(1, '2026-12-31'), cuerpoCondicion(2, '2026-12-31')], [{ tipo_pago: 1 }, { tipo_pago: 2, fecha_limite_pago: '2026-12-31' }])
+
+const compra = (extra: Partial<GastoRow>): GastoRow => ({ id: 1, categoria: 'facturas_proveedores', tipo_gasto: 'E31', es_auto_emision: 0, estado_dgii: null, ...extra })
+const e41 = (estado: string | null) => compra({ tipo_gasto: 'E41', es_auto_emision: 1, estado_dgii: estado })
+igual('se cambia: registrada a mano, o E41 que la DGII no aceptó', [
+  puedeCambiarCondicion(compra({})), puedeCambiarCondicion(e41('RECHAZADO')), puedeCambiarCondicion(e41('PENDIENTE_EMISION')),
+  puedeCambiarCondicion(e41('ERROR')), puedeCambiarCondicion(e41('NO_ENCONTRADO')),
+], [true, true, true, true, true])
+igual('no se cambia: aceptada, enviándose, sin estado, nota de crédito o gasto menor', [
+  puedeCambiarCondicion(e41('ACEPTADO')), puedeCambiarCondicion(e41('EN_ENVIO')), puedeCambiarCondicion(e41(null)),
+  puedeCambiarCondicion(compra({ tipo_gasto: 'E34' })), puedeCambiarCondicion(compra({ categoria: 'gastos_menores', tipo_gasto: 'E43', es_auto_emision: 1 })),
+], [false, false, false, false, false])
+chk('el indicador de emisión propia como texto "1" (lo que manda PHP) cuenta igual',
+  !puedeCambiarCondicion(compra({ tipo_gasto: 'E41', es_auto_emision: '1' as unknown as number, estado_dgii: 'ACEPTADO' })))
+
+const formulario = {
+  esCompra: true, recibido: true, tipo: 'E31', tipoBienes: '02', proveedor: { rnc: '131880681' }, ncf: 'E310000000123', fecha: '2026-12-22',
+  lineas: [{ id: 1, description: 'Cemento', quantity: 1, amount: 100, itbis_amount: 0, unidad_medida: 43 }],
+}
+const erroresDe = (extra: Record<string, unknown>) => {
+  const r = gastoFormSchema.safeParse({ ...formulario, ...extra })
+  return r.success ? [] : r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`)
+}
+igual('a crédito el vencimiento es obligatorio y no puede quedar antes de la compra', [
+  erroresDe({ condicion: 2, vence: '' }), erroresDe({ condicion: 2, vence: '2026-12-21' }),
+  erroresDe({ condicion: 2, vence: '2026-12-22' }), erroresDe({ condicion: 1, vence: '' }),
+], [['vence: Pon la fecha de vencimiento.'], ['vence: El vencimiento no puede ser anterior a la fecha de la compra.'], [], []])
 
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)

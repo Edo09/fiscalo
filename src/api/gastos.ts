@@ -28,6 +28,11 @@ export function getGasto(id: number): Promise<GastoRow> {
   return getJson<GastoRow>(`/api/gastos${qs({ id })}`)
 }
 
+/** Cambia contado o crédito de una compra ya registrada. Devuelve el gasto como quedó. */
+export function cambiarCondicionGasto(id: number, c: { tipo_pago: 1 | 2; fecha_limite_pago?: string }): Promise<GastoRow> {
+  return postJson<GastoRow>(`/api/gastos/${id}/condicion`, c)
+}
+
 export function getGastoStats(): Promise<GastoStatsData> {
   return getJson<GastoStatsData>('/api/gastos/stats')
 }
@@ -58,6 +63,8 @@ const TEXTOS_GASTO: TextosCampos = {
   product_id: 'El producto elegido no es válido. Quítalo y vuelve a agregarlo.',
   indicador_bien_servicio: 'Indica si es un bien o un servicio.',
   fecha: 'La fecha no es válida.',
+  tipo_pago: 'Elige si la compra es a contado o a crédito.',
+  fecha_limite_pago: 'La fecha de vencimiento no es válida.',
   subtotal: 'Revisa los importes.',
   itbis: 'Revisa el ITBIS.',
   itbis_amount: 'Revisa el ITBIS.',

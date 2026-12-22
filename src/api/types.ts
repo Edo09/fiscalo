@@ -1197,6 +1197,9 @@ export interface GastoRow {
   rnc_proveedor?: string | null
   nombre_proveedor?: string | null
   fecha?: string | null
+  /** Compras: 1 contado, 2 crédito (features/expenses/condicion.ts). PHP puede mandarlo como texto. */
+  tipo_pago?: number | string | null
+  fecha_limite_pago?: string | null
   subtotal?: number | string | null
   itbis?: number | string | null
   total?: number | string | null
