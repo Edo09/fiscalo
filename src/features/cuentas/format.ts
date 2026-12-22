@@ -3,7 +3,9 @@
 // Imports de valor por ruta relativa con .ts: Node carga este archivo tal cual.
 import type { TerceroCuenta } from '@/api'
 import type { BadgeTone } from '@/components/ui/Badge'
-import { ESTADOS_CUENTA, type AbonoCuenta, type Cuenta, type EstadoCuenta, type TipoCuenta } from '../../api/schemas/cuentas.ts'
+import {
+  ESTADOS_CUENTA, ETIQUETA_METODO_ABONO, type AbonoCuenta, type Cuenta, type EstadoCuenta, type Pago, type TipoCuenta,
+} from '../../api/schemas/cuentas.ts'
 
 /** Cómo se dice cada cosa en cada lado. */
 export const TEXTOS: Record<TipoCuenta, {
@@ -70,6 +72,22 @@ export function textoOrigen(c: Pick<Cuenta, 'origen' | 'tipo_documento'>): strin
     case 'gasto': return `Compra ${c.tipo_documento}`
     default: return `e-CF recibido ${c.tipo_documento}`
   }
+}
+
+// --- Pagos a proveedores ---------------------------------------------------
+
+/** La forma de pago; una compra de contado o un gasto sin ella (anteriores a la pregunta) dice «Contado». */
+export const textoComoPago = (p: Pick<Pago, 'metodo'>): string => (p.metodo ? ETIQUETA_METODO_ABONO[p.metodo] : 'Contado')
+
+/** Desde la lista solo se anula un abono vigente: lo pagado al registrar se cambia en la compra o el gasto. */
+export const puedeAnularPago = (p: Pick<Pago, 'tipo' | 'anulado'>): boolean => p.tipo === 'abono' && !p.anulado
+
+/** El valor del filtro de proveedor: por RNC o, sin él, por nombre. */
+export const valorProveedor = (p: Pago['proveedor']): string => (p.rnc ? `rnc:${p.rnc}` : `nombre:${p.nombre}`)
+
+export function filtroProveedor(valor: string): { proveedor_rnc?: string; proveedor?: string } {
+  if (valor.startsWith('rnc:')) return { proveedor_rnc: valor.slice(4) }
+  return valor.startsWith('nombre:') ? { proveedor: valor.slice(7) } : {}
 }
 
 // --- Fechas (AAAA-MM-DD, sin horas: en UTC para que no influya el cambio de hora) ---

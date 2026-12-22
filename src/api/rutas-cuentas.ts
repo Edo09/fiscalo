@@ -17,5 +17,7 @@ export function rutasCuentas(tipo: TipoCuenta) {
     saldos: () => `${base}/saldos`,
     anularSaldo: (id: number) => `${base}/${id}/anular`,
     arranque: () => `${base}/arranque`,
+    /** Solo existe en por pagar. */
+    pagos: (params: Record<string, string | number | undefined> = {}) => `${base}/pagos${qs(params)}`,
   }
 }

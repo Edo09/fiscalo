@@ -1,7 +1,7 @@
 // Las claves de TanStack Query de Cuentas: una raíz por lado ('cuentas-cobrar' y 'cuentas-pagar'), que además decide la
 // frescura (config/cache.ts). La fecha de arranque es una sola para los dos lados.
 import type { QueryClient } from '@tanstack/react-query'
-import type { ListarCuentasParams, TerceroCuenta, TipoCuenta } from '@/api'
+import type { ListarCuentasParams, ListarPagosParams, TerceroCuenta, TipoCuenta } from '@/api'
 
 export function crearCuentasKeys(tipo: TipoCuenta) {
   const raiz = `cuentas-${tipo}` as const
@@ -13,6 +13,7 @@ export function crearCuentasKeys(tipo: TipoCuenta) {
     detalle: (id: number) => [raiz, 'detalle', id] as const,
     estadoCuenta: (t: TerceroCuenta) => [raiz, 'estado-cuenta', t] as const,
     arranque: () => [raiz, 'arranque'] as const,
+    pagos: (p: ListarPagosParams) => [raiz, 'pagos', p] as const,
   }
 }
 

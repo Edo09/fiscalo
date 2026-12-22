@@ -123,6 +123,40 @@ export type CuentaResultado = z.infer<typeof cuentaResultadoSchema>
 export const arranqueSchema = z.object({ fecha_arranque: z.string().nullable(), editable: z.boolean() })
 export type Arranque = z.infer<typeof arranqueSchema>
 
+/** El proveedor de un pago: sin RNC los que no lo tienen (un gasto menor). */
+const proveedorPagoSchema = z.object({ nombre: z.string(), rnc: z.string().nullable() })
+
+/** Un pago a un proveedor: un abono puesto a mano, o lo pagado al registrar una compra de contado o un gasto. */
+export const pagoSchema = z.object({
+  tipo: z.enum(['abono', 'contado']),
+  /** Del abono o de la compra. */
+  id: z.number(),
+  cuenta_id: z.number().nullable(),
+  gasto_id: z.number().nullable(),
+  fecha: z.string(),
+  proveedor: proveedorPagoSchema,
+  /** NCF, «Saldo inicial» o «Por emitir». */
+  documento: z.string(),
+  /** null en una compra de contado o un gasto anterior a que se preguntara. */
+  metodo: z.enum(METODOS_ABONO).nullable(),
+  monto: z.number(),
+  anulado: z.boolean(),
+  anulado_motivo: z.string().nullable(),
+  observaciones: z.string().nullable(),
+})
+export type Pago = z.infer<typeof pagoSchema>
+
+export const listaPagosSchema = z.object({
+  filas: z.array(pagoSchema),
+  /** Del filtro completo y sin lo anulado, en texto decimal. `no_monetario`: retenciones y notas de crédito. */
+  totales: z.object({ pagado: z.string(), no_monetario: z.string() }),
+  /** Todos los que tienen algún pago, para el filtro. */
+  proveedores: z.array(proveedorPagoSchema),
+  pagination: z.object({ page: z.number(), pageSize: z.number(), total: z.number(), totalPages: z.number() }),
+  ...contextoLista,
+})
+export type ListaPagos = z.infer<typeof listaPagosSchema>
+
 // ---------------------------------------------------------------------------
 // Formularios
 // ---------------------------------------------------------------------------

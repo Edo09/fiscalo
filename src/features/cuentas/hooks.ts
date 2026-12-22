@@ -3,13 +3,19 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  apiCuentas, type AbonoInput, type ApiCuentas, type ListarCuentasParams, type SaldoInput, type TerceroCuenta, type TipoCuenta,
+  apiCuentas, type AbonoInput, type ApiCuentas, type ListarCuentasParams, type ListarPagosParams, type SaldoInput, type TerceroCuenta,
+  type TipoCuenta,
 } from '@/api'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { crearCuentasKeys, invalidarCuentas } from './claves'
 
 export function useListaCuentas(tipo: TipoCuenta, params: ListarCuentasParams, habilitada: boolean) {
   return useApiQuery(crearCuentasKeys(tipo).lista(params), () => apiCuentas(tipo).listar(params), { keepPrevious: true, enabled: habilitada })
+}
+
+/** Los pagos a proveedores: bajo lo de por pagar, así que abonar y anular los refrescan. */
+export function useListaPagos(params: ListarPagosParams, habilitada: boolean) {
+  return useApiQuery(crearCuentasKeys('pagar').pagos(params), () => apiCuentas('pagar').listarPagos(params), { keepPrevious: true, enabled: habilitada })
 }
 
 export function useResumenCuentas(tipo: TipoCuenta, habilitada: boolean) {

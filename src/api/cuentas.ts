@@ -7,9 +7,9 @@ import { getJson, request } from './http'
 import { rutasCuentas } from './rutas-cuentas'
 import {
   abonoResultadoSchema, arranqueSchema, cuentaDetalleSchema, cuentaResultadoSchema, estadoCuentaSchema, listaCuentasSchema,
-  resumenCuentasSchema,
+  listaPagosSchema, resumenCuentasSchema,
   type AbonoResultado, type Arranque, type CuentaDetalle, type CuentaResultado, type EstadoCuenta, type ExtractoTercero,
-  type ListaCuentas, type MetodoAbono, type ResumenCuentas, type TipoCuenta,
+  type ListaCuentas, type ListaPagos, type MetodoAbono, type ResumenCuentas, type TipoCuenta,
 } from './schemas/cuentas'
 
 const MSG_RESPUESTA = 'Recibimos del servidor una respuesta que no entendemos. Actualiza la página e inténtalo de nuevo; si sigue pasando, avisa a soporte.'
@@ -33,6 +33,20 @@ export interface ListarCuentasParams {
   query?: string
   /** Sin él, las abiertas (con saldo, más las anuladas que tienen abonos). */
   estado?: EstadoCuenta | 'abiertas' | 'todas'
+}
+
+export interface ListarPagosParams {
+  page?: number
+  pageSize?: number
+  /** RNC o cédula del proveedor. */
+  proveedor_rnc?: string
+  /** Nombre, para los que no tienen RNC. */
+  proveedor?: string
+  /** Parte del número de factura. */
+  documento?: string
+  /** Fecha del pago (AAAA-MM-DD), inclusive. */
+  desde?: string
+  hasta?: string
 }
 
 /** A quién pertenece un estado de cuenta: el cliente, o el RNC o el nombre guardado. */
@@ -73,6 +87,8 @@ export interface ApiCuentas {
   anularSaldo(cuentaId: number, motivo?: string): Promise<CuentaResultado>
   arranque(): Promise<Arranque>
   guardarArranque(fecha: string): Promise<Arranque>
+  /** Lo pagado a proveedores, de lo más nuevo a lo más viejo. Solo en por pagar. */
+  listarPagos(params?: ListarPagosParams): Promise<ListaPagos>
 }
 
 /** El servicio de un lado: 'cobrar' (/api/cuentas-cobrar) o 'pagar' (/api/cuentas-pagar). */
@@ -108,6 +124,9 @@ export function apiCuentas(tipo: TipoCuenta): ApiCuentas {
     },
     async guardarArranque(fecha) {
       return parsear(arranqueSchema, await enviar(r.arranque(), 'PUT', { fecha_arranque: fecha }), 'PUT arranque')
+    },
+    async listarPagos(params = {}) {
+      return parsear(listaPagosSchema, await getJson<unknown>(r.pagos({ ...params })), 'GET pagos')
     },
   }
 }

@@ -14,16 +14,17 @@ import { register } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import {
   ESTADOS_CUENTA, METODOS_ABONO, abonoFormSchema, abonoResultadoSchema, arranqueSchema, cuentaDetalleSchema, cuentaResultadoSchema,
-  estadoCuentaSchema, listaCuentasSchema, resumenCuentasSchema, saldoFormSchema,
+  estadoCuentaSchema, listaCuentasSchema, listaPagosSchema, resumenCuentasSchema, saldoFormSchema,
 } from '../src/api/schemas/cuentas.ts'
 import { erroresPorCampo } from '../src/api/schemas/cobros.ts'
 import { rutasCuentas } from '../src/api/rutas-cuentas.ts'
-import type { Cuenta } from '../src/api/schemas/cuentas.ts'
+import type { Cuenta, Pago } from '../src/api/schemas/cuentas.ts'
+import { crearCuentasKeys } from '../src/features/cuentas/claves.ts'
 import { NAV, TITLES, navModuleFor, puedeVerVista, type SesionNav } from '../src/config/navigation.ts'
 import { MODULE_CATALOG } from '../src/config/permissions.ts'
 import {
   ESTADOS_FILTRO, TEXTOS, TONO_ESTADO_CUENTA, admiteAbono, puedeAnularAbono, puedeAnularSaldo, saldoPendiente, sumarDias, textoOrigen,
-  terceroDe, textoVencimiento,
+  terceroDe, textoVencimiento, filtroProveedor, puedeAnularPago, textoComoPago, valorProveedor,
 } from '../src/features/cuentas/format.ts'
 import { staleTimeFor, FRESCURA } from '../src/config/cache.ts'
 import { gastoFormSchema } from '../src/features/expenses/gasto.schema.ts'
@@ -75,6 +76,17 @@ chk('un abono nuevo no es repetido', abono?.repetido === false && abono.abono.me
 const saldo = pasa('cargar un saldo inicial pasa por cuentaResultadoSchema', cuentaResultadoSchema, fixture('saldo'))
 chk('el saldo inicial es una cuenta de origen saldo', saldo?.cuenta.origen === 'saldo')
 
+const pagos = pasa('pagos (GET /api/cuentas-pagar/pagos) pasa por listaPagosSchema', listaPagosSchema, fixture('pagos'))
+chk('trae abonos, lo pagado al registrar y anulados', !!pagos && pagos.filas.some((p) => p.tipo === 'abono' && !p.anulado)
+  && pagos.filas.some((p) => p.tipo === 'contado') && pagos.filas.some((p) => p.anulado))
+// Todo cabe en la primera página: los totales son los de sus filas vigentes, lo que no es dinero aparte.
+const suma = (sinDinero: boolean) => (pagos?.filas ?? [])
+  .filter((p) => !p.anulado && (p.metodo === 'retencion' || p.metodo === 'nota_credito') === sinDinero)
+  .reduce((a, p) => a + Math.round(p.monto * 100), 0)
+igual('los totales son los de las filas vigentes', [pagos?.pagination.total, pagos?.totales.pagado, pagos?.totales.no_monetario],
+  [pagos?.filas.length, (suma(false) / 100).toFixed(2), (suma(true) / 100).toFixed(2)])
+chk('trae los proveedores del filtro, con y sin RNC', !!pagos && pagos.proveedores.some((p) => p.rnc === null) && pagos.proveedores.some((p) => p.rnc !== null))
+
 // ---------------------------------------------------------------------------
 console.log('2. Reglas de los formularios')
 const HOY = '2026-12-22'
@@ -118,22 +130,46 @@ igual('estado de cuenta, saldos, anular saldo y arranque', [r.estadoCuenta({ cli
   ['/api/cuentas-cobrar/estado-cuenta?client_id=3', '/api/cuentas-cobrar/saldos', '/api/cuentas-cobrar/4/anular', '/api/cuentas-cobrar/arranque'])
 igual('por pagar usa su segmento', rutasCuentas('pagar').estadoCuenta({ nombre: 'Suplidora X' }), '/api/cuentas-pagar/estado-cuenta?nombre=Suplidora+X')
 chk('las cuentas son datos volátiles', staleTimeFor(['cuentas-cobrar', 'lista']) === FRESCURA.VOLATIL && staleTimeFor(['cuentas-pagar']) === FRESCURA.VOLATIL)
+igual('pagos: los cinco filtros; lo vacío no se manda', [
+  rutasCuentas('pagar').pagos({ page: 2, pageSize: 25, proveedor_rnc: '101023456', documento: 'E31', desde: '2026-12-01', hasta: '2026-12-31' }),
+  rutasCuentas('pagar').pagos({ proveedor: 'Gasto menor', documento: '', desde: undefined }),
+], [
+  '/api/cuentas-pagar/pagos?page=2&pageSize=25&proveedor_rnc=101023456&documento=E31&desde=2026-12-01&hasta=2026-12-31',
+  '/api/cuentas-pagar/pagos?proveedor=Gasto+menor',
+])
+chk('abonar y anular refrescan la lista de pagos', crearCuentasKeys('pagar').pagos({})[0] === crearCuentasKeys('pagar').todo[0])
 
 // ---------------------------------------------------------------------------
 console.log('4. Menú y permisos')
 const finanzas = NAV.find((g) => g.group === 'Finanzas')?.items ?? []
-igual('Finanzas: Por cobrar y Por pagar antes de Tesorería', finanzas.map((i) => i.id), ['por-cobrar', 'por-pagar', 'tesoreria', 'reportes'])
+igual('Finanzas: Por cobrar, Por pagar y Pagos antes de Tesorería', finanzas.map((i) => i.id), ['por-cobrar', 'por-pagar', 'pagos', 'tesoreria', 'reportes'])
+igual('Pagos va con el permiso de Por pagar', [finanzas[2]?.label, finanzas[2]?.icon, finanzas[2]?.module, TITLES.pagos, navModuleFor('pagos')],
+  ['Pagos', 'credit-card', 'cuentas-pagar', 'Pagos a proveedores', 'cuentas-pagar'])
 igual('...cada una con su icono y su módulo', finanzas.slice(0, 2).map((i) => [i.label, i.icon, i.module]),
   [['Por cobrar', 'hand-coins', 'cuentas-cobrar'], ['Por pagar', 'banknote', 'cuentas-pagar']])
 igual('títulos de las dos vistas', [TITLES['por-cobrar'], TITLES['por-pagar']], ['Cuentas por cobrar', 'Cuentas por pagar'])
 igual('el módulo sale de la vista', [navModuleFor('por-cobrar'), navModuleFor('por-pagar')], ['cuentas-cobrar', 'cuentas-pagar'])
 const solo: SesionNav = { role: 'cajero', permissions: ['cuentas-pagar'] }
-chk('sin el módulo no se ve', !puedeVerVista(solo, 'por-cobrar') && puedeVerVista(solo, 'por-pagar'))
+chk('sin el módulo no se ve', !puedeVerVista(solo, 'por-cobrar') && puedeVerVista(solo, 'por-pagar') && puedeVerVista(solo, 'pagos'))
+chk('con solo por cobrar no se ven los pagos', !puedeVerVista({ role: 'cajero', permissions: ['cuentas-cobrar'] }, 'pagos'))
 chk('MODULE_CATALOG los trae con su nombre', MODULE_CATALOG.some((m) => m.id === 'cuentas-cobrar' && m.label === 'Cuentas por cobrar')
   && MODULE_CATALOG.some((m) => m.id === 'cuentas-pagar' && m.label === 'Cuentas por pagar'))
 
 // ---------------------------------------------------------------------------
 console.log('5. Reglas de pantalla')
+const pago = (p: Partial<Pago>): Pago => ({
+  tipo: 'abono', id: 1, cuenta_id: 1, gasto_id: null, fecha: '2026-12-10', proveedor: { nombre: 'Suplidora X', rnc: '101023456' },
+  documento: 'E310000000001', metodo: 'efectivo', monto: 10, anulado: false, anulado_motivo: null, observaciones: null, ...p,
+})
+igual('cómo se pagó: la forma; una compra de contado sin ella dice «Contado»',
+  [textoComoPago(pago({ metodo: 'transferencia' })), textoComoPago(pago({ tipo: 'contado', metodo: null }))], ['Transferencia', 'Contado'])
+igual('solo se anula un abono vigente', [
+  puedeAnularPago(pago({})), puedeAnularPago(pago({ anulado: true })), puedeAnularPago(pago({ tipo: 'contado' })),
+], [true, false, false])
+igual('el filtro de proveedor viaja por RNC, o por nombre si no lo tiene', [
+  filtroProveedor(valorProveedor({ nombre: 'Suplidora X', rnc: '101023456' })),
+  filtroProveedor(valorProveedor({ nombre: 'Gasto menor', rnc: null })), filtroProveedor(''),
+], [{ proveedor_rnc: '101023456' }, { proveedor: 'Gasto menor' }, {}])
 const filas = lista?.filas ?? []
 const por = (estado: string) => filas.find((f) => f.estado === estado) as Cuenta
 igual('admite abono: con saldo y sin anular', filas.map((f) => admiteAbono(f)), filas.map((f) => f.estado !== 'Saldada' && f.estado !== 'Anulada'))

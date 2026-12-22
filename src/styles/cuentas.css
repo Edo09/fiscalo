@@ -19,3 +19,13 @@
 .cuentas-aviso.anulada .lucide { color: var(--danger); }
 .tbl .cuentas-aviso { max-width: 280px; }
 .tbl .cuentas-aviso span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* Pagos a proveedores. Un pago anulado se ve tachado y apagado (el motivo, sin tachar). */
+.pagos-anulado .pagos-valor { color: var(--text-3); text-decoration: line-through; font-weight: 500; }
+
+/* La fecha, la factura y la forma van bajo el nombre cuando la tabla tuvo que plegar esas columnas (pl-3). */
+.tbl-ajusta .cell-sub.pagos-movil { display: none; }
+.tbl-ajusta:is([data-plegado="3"], [data-plegado="4"]) .cell-sub.pagos-movil { display: block; }
+
+/* Los totales del filtro, al pie de la lista. */
+.pagos-totales { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 20px; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 13.5px; }

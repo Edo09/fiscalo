@@ -45,6 +45,7 @@ export type ViewId =
   | 'proveedores'
   | 'por-cobrar'
   | 'por-pagar'
+  | 'pagos'
   | 'tesoreria'
   | 'reportes'
   | 'reportes-fiscales'
@@ -417,6 +418,8 @@ export const NAV: NavGroup[] = [
       // propios. No es «Cobros» (Ventas), que lleva el cobro mensual de cada cliente.
       { id: 'por-cobrar', label: 'Por cobrar', icon: 'hand-coins', module: 'cuentas-cobrar' },
       { id: 'por-pagar', label: 'Por pagar', icon: 'banknote', module: 'cuentas-pagar' },
+      // Lo ya pagado a proveedores (abonos, compras de contado y gastos): el mismo permiso que Por pagar.
+      { id: 'pagos', label: 'Pagos', icon: 'credit-card', module: 'cuentas-pagar' },
       // 'tesoreria' no tiene módulo RBAC propio → siempre visible (solo se ocultan
       // las páginas con un permiso real que el rol no tenga).
       { id: 'tesoreria', label: 'Tesorería', icon: 'landmark' },
@@ -593,6 +596,7 @@ export const TITLES: Record<ViewId, string> = {
   cobros: 'Cobros',
   'por-cobrar': 'Cuentas por cobrar',
   'por-pagar': 'Cuentas por pagar',
+  pagos: 'Pagos a proveedores',
   'cobros-tenants': 'Cobros de tenants',
   productos: 'Productos',
   categorias: 'Categorías',

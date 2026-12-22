@@ -1,0 +1,190 @@
+{
+    "status": true,
+    "data": {
+        "filas": [
+            {
+                "tipo": "contado",
+                "id": 7,
+                "cuenta_id": null,
+                "gasto_id": 7,
+                "fecha": "2026-12-20",
+                "proveedor": {
+                    "nombre": "Gasto menor",
+                    "rnc": null
+                },
+                "documento": "E430000000206",
+                "metodo": "efectivo",
+                "monto": 150.0,
+                "anulado": false,
+                "anulado_motivo": null,
+                "observaciones": null
+            },
+            {
+                "tipo": "abono",
+                "id": 5,
+                "cuenta_id": 3,
+                "gasto_id": null,
+                "fecha": "2026-12-14",
+                "proveedor": {
+                    "nombre": "Distribuidora Caribe",
+                    "rnc": "132000001"
+                },
+                "documento": "E310000000210",
+                "metodo": "transferencia",
+                "monto": 30.0,
+                "anulado": true,
+                "anulado_motivo": null,
+                "observaciones": null
+            },
+            {
+                "tipo": "abono",
+                "id": 4,
+                "cuenta_id": 2,
+                "gasto_id": null,
+                "fecha": "2026-12-13",
+                "proveedor": {
+                    "nombre": "Suplidora X",
+                    "rnc": "101023456"
+                },
+                "documento": "E310000000209",
+                "metodo": "transferencia",
+                "monto": 70.0,
+                "anulado": true,
+                "anulado_motivo": "Cuenta anulada",
+                "observaciones": null
+            },
+            {
+                "tipo": "abono",
+                "id": 3,
+                "cuenta_id": 4,
+                "gasto_id": 3,
+                "fecha": "2026-12-12",
+                "proveedor": {
+                    "nombre": "Suplidora X",
+                    "rnc": "101023456"
+                },
+                "documento": "E310000000202",
+                "metodo": "transferencia",
+                "monto": 50.0,
+                "anulado": true,
+                "anulado_motivo": "Era de otra compra",
+                "observaciones": null
+            },
+            {
+                "tipo": "abono",
+                "id": 2,
+                "cuenta_id": 4,
+                "gasto_id": 3,
+                "fecha": "2026-12-11",
+                "proveedor": {
+                    "nombre": "Suplidora X",
+                    "rnc": "101023456"
+                },
+                "documento": "E310000000202",
+                "metodo": "retencion",
+                "monto": 100.0,
+                "anulado": false,
+                "anulado_motivo": null,
+                "observaciones": null
+            },
+            {
+                "tipo": "abono",
+                "id": 1,
+                "cuenta_id": 4,
+                "gasto_id": 3,
+                "fecha": "2026-12-10",
+                "proveedor": {
+                    "nombre": "Suplidora X",
+                    "rnc": "101023456"
+                },
+                "documento": "E310000000202",
+                "metodo": "efectivo",
+                "monto": 500.0,
+                "anulado": false,
+                "anulado_motivo": null,
+                "observaciones": "Primer pago"
+            },
+            {
+                "tipo": "contado",
+                "id": 9,
+                "cuenta_id": null,
+                "gasto_id": 9,
+                "fecha": "2026-12-07",
+                "proveedor": {
+                    "nombre": "Informal Pedro",
+                    "rnc": "00112345678"
+                },
+                "documento": "E410000000208",
+                "metodo": null,
+                "monto": 200.0,
+                "anulado": false,
+                "anulado_motivo": null,
+                "observaciones": null
+            },
+            {
+                "tipo": "contado",
+                "id": 8,
+                "cuenta_id": null,
+                "gasto_id": 8,
+                "fecha": "2026-12-06",
+                "proveedor": {
+                    "nombre": "Informal Pedro",
+                    "rnc": "00112345678"
+                },
+                "documento": "E410000000207",
+                "metodo": null,
+                "monto": 200.0,
+                "anulado": true,
+                "anulado_motivo": "La DGII no la aceptó",
+                "observaciones": null
+            },
+            {
+                "tipo": "contado",
+                "id": 1,
+                "cuenta_id": null,
+                "gasto_id": 1,
+                "fecha": "2026-12-03",
+                "proveedor": {
+                    "nombre": "Suplidora X",
+                    "rnc": "101023456"
+                },
+                "documento": "E310000000201",
+                "metodo": "transferencia",
+                "monto": 1180.0,
+                "anulado": false,
+                "anulado_motivo": null,
+                "observaciones": null
+            }
+        ],
+        "totales": {
+            "pagado": "2030.00",
+            "no_monetario": "100.00"
+        },
+        "proveedores": [
+            {
+                "nombre": "Distribuidora Caribe",
+                "rnc": "132000001"
+            },
+            {
+                "nombre": "Gasto menor",
+                "rnc": null
+            },
+            {
+                "nombre": "Informal Pedro",
+                "rnc": "00112345678"
+            },
+            {
+                "nombre": "Suplidora X",
+                "rnc": "101023456"
+            }
+        ],
+        "pagination": {
+            "page": 1,
+            "pageSize": 10,
+            "total": 9,
+            "totalPages": 1
+        },
+        "arranque": "2026-12-01",
+        "aviso": null
+    }
+}

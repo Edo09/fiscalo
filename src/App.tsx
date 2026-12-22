@@ -18,6 +18,7 @@ import { DgiiInboxView } from '@/features/ecf/DgiiInboxView'
 import { ClientsView } from '@/features/clients/ClientsView'
 import { CobrosTenantsView, CobrosView } from '@/features/cobros/CobrosView'
 import { CuentasCobrarView, CuentasPagarView } from '@/features/cuentas/CuentasView'
+import { PagosView } from '@/features/cuentas/PagosView'
 import { CotizacionesView } from '@/features/cotizaciones/CotizacionesView'
 import { CotizacionEditor } from '@/features/cotizaciones/formatos/CotizacionEditor'
 import { ConducesView } from '@/features/conduces/ConducesView'
@@ -296,6 +297,7 @@ function AppShell() {
       case 'proveedores': return <SuppliersView />
       case 'por-cobrar': return <CuentasCobrarView />
       case 'por-pagar': return <CuentasPagarView />
+      case 'pagos': return <PagosView />
       case 'tesoreria': return <TreasuryView />
       case 'reportes': return <ReportsView nav={nav} />
       case 'reportes-fiscales': return <ReportesFiscalesView nav={nav} />

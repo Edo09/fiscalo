@@ -128,10 +128,10 @@ export type {
   NivelPago, PoliticaGeneral, ExcepcionPolitica, EmpresaPolitica, PoliticaCobros, ExcepcionResultado, AvisoPago,
 } from './schemas/cobros'
 export { apiCuentas } from './cuentas'
-export type { ApiCuentas, ListarCuentasParams, TerceroCuenta, AbonoInput, SaldoInput } from './cuentas'
+export type { ApiCuentas, ListarCuentasParams, ListarPagosParams, TerceroCuenta, AbonoInput, SaldoInput } from './cuentas'
 export type {
   TipoCuenta, EstadoCuenta, MetodoAbono, Cuenta, AbonoCuenta, ListaCuentas, ResumenCuentas, ExtractoTercero,
-  CuentaDetalle, AbonoResultado, CuentaResultado, Arranque,
+  CuentaDetalle, AbonoResultado, CuentaResultado, Arranque, Pago, ListaPagos,
 } from './schemas/cuentas'
 export { getAvisoPago } from './avisoPago'
 export { formatApiDate, dgiiLabel, isAceptado, isRechazo, isEnVuelo, formatMonthKey, mapFacturaRow, mapClientRow, mapProductRow, mapProductRowConRegla, mapProveedorRow, mapUserRow } from './mappers'
