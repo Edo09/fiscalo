@@ -12,8 +12,10 @@ import { fechaCorta } from '@/features/cobros/format'
 import '@/styles/cobros.css'
 import '@/styles/cuentas.css'
 import { crearCuentasKeys } from './claves'
+import { AbonoModal } from './components/AbonoModal'
 import { ArranqueAviso } from './components/ArranqueAviso'
 import { MotivoModal } from './components/MotivoModal'
+import { RegistrarPagoModal } from './components/RegistrarPagoModal'
 import { filtroProveedor, puedeAnularPago, textoComoPago, valorProveedor } from './format'
 import { useAnularAbono, useArranque, useListaPagos } from './hooks'
 
@@ -77,6 +79,9 @@ export function PagosView() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const [anular, setAnular] = useState<Pago | null>(null)
+  // Registrar un pago: se elige la factura y después se abona.
+  const [eligiendo, setEligiendo] = useState(false)
+  const [abonoDe, setAbonoDe] = useState<number | null>(null)
   const anularAbono = useAnularAbono('pagar')
 
   // La búsqueda se fija al dejar de teclear, y vuelve a la primera página.
@@ -104,7 +109,12 @@ export function PagosView() {
       <PageHead
         title="Pagos a proveedores"
         sub="Lo que ya pagaste: abonos, compras de contado y gastos."
-        actions={<RefreshButton onRefresh={actualizar} />}
+        actions={
+          <>
+            <RefreshButton onRefresh={actualizar} />
+            <Btn variant="primary" icon="plus" onClick={() => setEligiendo(true)} disabled={!listo}>Registrar pago</Btn>
+          </>
+        }
       />
 
       {arranque.loading ? (
@@ -195,6 +205,8 @@ export function PagosView() {
       )}
 
       <div className="cobros-capa-modal">
+        {eligiendo && <RegistrarPagoModal onElegir={(id) => { setEligiendo(false); setAbonoDe(id) }} onClose={() => setEligiendo(false)} />}
+        {abonoDe !== null && <AbonoModal key={abonoDe} tipo="pagar" cuentaId={abonoDe} onClose={() => setAbonoDe(null)} />}
         {anular && (
           <MotivoModal
             titulo="Anular pago" sub={`${textoDinero(aCentavos(anular.monto))} del ${fechaCorta(anular.fecha)} · ${anular.proveedor.nombre}`}

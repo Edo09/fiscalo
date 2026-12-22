@@ -59,6 +59,10 @@ export const saldoPendiente = (filas: ReadonlyArray<Pick<Cuenta, 'saldo' | 'esta
 /** ¿Se le puede abonar? Con saldo y sin anular (el servidor manda igual). */
 export const admiteAbono = (c: Cuenta): boolean => c.estado !== 'Anulada' && c.saldo > 0
 
+/** A las que se les puede pagar, primero la que vence antes. */
+export const cuentasPagables = (filas: Cuenta[]): Cuenta[] =>
+  filas.filter(admiteAbono).sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento))
+
 /** Solo un saldo inicial sin abonos se anula a mano: lo que viene de un documento sigue al documento. */
 export const puedeAnularSaldo = (c: Cuenta): boolean => c.origen === 'saldo' && !c.con_abonos && c.estado !== 'Anulada'
 

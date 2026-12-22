@@ -24,7 +24,7 @@ import { NAV, TITLES, navModuleFor, puedeVerVista, type SesionNav } from '../src
 import { MODULE_CATALOG } from '../src/config/permissions.ts'
 import {
   ESTADOS_FILTRO, TEXTOS, TONO_ESTADO_CUENTA, admiteAbono, puedeAnularAbono, puedeAnularSaldo, saldoPendiente, sumarDias, textoOrigen,
-  terceroDe, textoVencimiento, filtroProveedor, puedeAnularPago, textoComoPago, valorProveedor,
+  terceroDe, textoVencimiento, filtroProveedor, puedeAnularPago, textoComoPago, valorProveedor, cuentasPagables,
 } from '../src/features/cuentas/format.ts'
 import { staleTimeFor, FRESCURA } from '../src/config/cache.ts'
 import { gastoFormSchema } from '../src/features/expenses/gasto.schema.ts'
@@ -170,6 +170,11 @@ igual('el filtro de proveedor viaja por RNC, o por nombre si no lo tiene', [
   filtroProveedor(valorProveedor({ nombre: 'Suplidora X', rnc: '101023456' })),
   filtroProveedor(valorProveedor({ nombre: 'Gasto menor', rnc: null })), filtroProveedor(''),
 ], [{ proveedor_rnc: '101023456' }, { proveedor: 'Gasto menor' }, {}])
+const deuda = (id: number, estado: Cuenta['estado'], saldo: number, vence: string): Cuenta =>
+  ({ ...(lista?.filas[0] as Cuenta), id, estado, saldo, fecha_vencimiento: vence })
+igual('se le paga a lo que tiene saldo y no está anulada, primero lo que vence antes', cuentasPagables([
+  deuda(1, 'Saldada', 0, '2026-12-01'), deuda(2, 'Anulada', 50, '2026-12-02'), deuda(3, 'Pendiente', 80, '2027-01-15'), deuda(4, 'Parcial', 20, '2026-12-30'),
+]).map((c) => c.id), [4, 3])
 const filas = lista?.filas ?? []
 const por = (estado: string) => filas.find((f) => f.estado === estado) as Cuenta
 igual('admite abono: con saldo y sin anular', filas.map((f) => admiteAbono(f)), filas.map((f) => f.estado !== 'Saldada' && f.estado !== 'Anulada'))
