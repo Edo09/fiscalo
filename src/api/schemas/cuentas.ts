@@ -148,6 +148,10 @@ export function abonoFormSchema(saldoCentavos: number, hoy: string) {
     if (c !== null && c > saldoCentavos) {
       ctx.addIssue({ code: 'custom', path: ['monto'], message: `El abono no puede ser mayor que el saldo (${textoDinero(saldoCentavos)}).` })
     }
+    // Lo que salda una nota de crédito tiene que poder rastrearse a la nota.
+    if (v.metodo === 'nota_credito' && v.observaciones === '') {
+      ctx.addIssue({ code: 'custom', path: ['observaciones'], message: 'Anota el NCF de la nota de crédito.' })
+    }
   })
 }
 export type AbonoForm = { monto: string; fecha: string; metodo: MetodoAbono | ''; observaciones: string }

@@ -16,6 +16,13 @@ import {
 } from '../src/api/schemas/cuentas.ts'
 import { erroresPorCampo } from '../src/api/schemas/cobros.ts'
 import { rutasCuentas } from '../src/api/rutas-cuentas.ts'
+import type { Cuenta } from '../src/api/schemas/cuentas.ts'
+import { NAV, TITLES, navModuleFor, puedeVerVista, type SesionNav } from '../src/config/navigation.ts'
+import { MODULE_CATALOG } from '../src/config/permissions.ts'
+import {
+  ESTADOS_FILTRO, TEXTOS, TONO_ESTADO_CUENTA, admiteAbono, puedeAnularAbono, puedeAnularSaldo, saldoPendiente, sumarDias, textoOrigen,
+  terceroDe, textoVencimiento,
+} from '../src/features/cuentas/format.ts'
 import { staleTimeFor, FRESCURA } from '../src/config/cache.ts'
 
 let fallos = 0
@@ -78,6 +85,8 @@ chk('una fecha futura no', errores({ fecha: '2026-12-23' }).fecha === 'La fecha 
 chk('sin método no', errores({ metodo: '' }).metodo === 'Elige cómo se pagó.', errores({ metodo: '' }))
 chk('monto vacío, cero o con letras no', !!errores({ monto: '' }).monto && !!errores({ monto: '0' }).monto && !!errores({ monto: 'mil' }).monto)
 chk('observaciones de más de 255 no', !!errores({ observaciones: 'x'.repeat(256) }).observaciones)
+chk('con nota de crédito hay que anotar su NCF', errores({ metodo: 'nota_credito', observaciones: '  ' }).observaciones === 'Anota el NCF de la nota de crédito.'
+  && JSON.stringify(errores({ metodo: 'nota_credito', observaciones: 'E340000000101' })) === '{}')
 chk('los seis métodos del servidor, ni uno más', METODOS_ABONO.join() === 'efectivo,transferencia,cheque,tarjeta,retencion,nota_credito')
 
 const saldoForm = saldoFormSchema('cobrar', HOY)
@@ -104,6 +113,51 @@ igual('estado de cuenta, saldos, anular saldo y arranque', [r.estadoCuenta({ cli
   ['/api/cuentas-cobrar/estado-cuenta?client_id=3', '/api/cuentas-cobrar/saldos', '/api/cuentas-cobrar/4/anular', '/api/cuentas-cobrar/arranque'])
 igual('por pagar usa su segmento', rutasCuentas('pagar').estadoCuenta({ nombre: 'Suplidora X' }), '/api/cuentas-pagar/estado-cuenta?nombre=Suplidora+X')
 chk('las cuentas son datos volátiles', staleTimeFor(['cuentas-cobrar', 'lista']) === FRESCURA.VOLATIL && staleTimeFor(['cuentas-pagar']) === FRESCURA.VOLATIL)
+
+// ---------------------------------------------------------------------------
+console.log('4. Menú y permisos')
+const finanzas = NAV.find((g) => g.group === 'Finanzas')?.items ?? []
+igual('Finanzas: Por cobrar y Por pagar antes de Tesorería', finanzas.map((i) => i.id), ['por-cobrar', 'por-pagar', 'tesoreria', 'reportes'])
+igual('...cada una con su icono y su módulo', finanzas.slice(0, 2).map((i) => [i.label, i.icon, i.module]),
+  [['Por cobrar', 'hand-coins', 'cuentas-cobrar'], ['Por pagar', 'banknote', 'cuentas-pagar']])
+igual('títulos de las dos vistas', [TITLES['por-cobrar'], TITLES['por-pagar']], ['Cuentas por cobrar', 'Cuentas por pagar'])
+igual('el módulo sale de la vista', [navModuleFor('por-cobrar'), navModuleFor('por-pagar')], ['cuentas-cobrar', 'cuentas-pagar'])
+const solo: SesionNav = { role: 'cajero', permissions: ['cuentas-pagar'] }
+chk('sin el módulo no se ve', !puedeVerVista(solo, 'por-cobrar') && puedeVerVista(solo, 'por-pagar'))
+chk('MODULE_CATALOG los trae con su nombre', MODULE_CATALOG.some((m) => m.id === 'cuentas-cobrar' && m.label === 'Cuentas por cobrar')
+  && MODULE_CATALOG.some((m) => m.id === 'cuentas-pagar' && m.label === 'Cuentas por pagar'))
+
+// ---------------------------------------------------------------------------
+console.log('5. Reglas de pantalla')
+const filas = lista?.filas ?? []
+const por = (estado: string) => filas.find((f) => f.estado === estado) as Cuenta
+igual('admite abono: con saldo y sin anular', filas.map((f) => admiteAbono(f)), filas.map((f) => f.estado !== 'Saldada' && f.estado !== 'Anulada'))
+const s1 = saldo?.cuenta as Cuenta
+igual('lo que se suma en la página no incluye las anuladas: da el total del resumen', saldoPendiente(filas), resumen?.total)
+chk('anular saldo inicial: solo un saldo sin abonos y sin anular', puedeAnularSaldo(s1) && !puedeAnularSaldo({ ...s1, con_abonos: true })
+  && !puedeAnularSaldo({ ...s1, estado: 'Anulada' }) && !puedeAnularSaldo(por('Parcial')))
+const abonos = detalle?.abonos ?? []
+chk('anular abono: ni los automáticos ni los ya anulados', abonos.length > 2 && abonos.every((a) => puedeAnularAbono(a) === (!a.automatico && !a.anulado)))
+const v = { ...por('Pendiente'), fecha_vencimiento: '2026-12-22' }
+igual('textos de vencimiento', [
+  textoVencimiento(v, '2026-12-22'), textoVencimiento({ ...v, fecha_vencimiento: '2026-12-23' }, '2026-12-22'),
+  textoVencimiento({ ...v, fecha_vencimiento: '2026-12-21', estado: 'Vencida' }, '2026-12-22'),
+  textoVencimiento({ ...v, fecha_vencimiento: '2027-01-01' }, '2026-12-22'), textoVencimiento({ ...v, estado: 'Saldada' }, '2026-12-22'),
+], ['Vence hoy', 'Vence mañana', 'Vencida hace 1 día', 'Vence en 10 días', ''])
+igual('origen en palabras', ['factura', 'gasto', 'recibido', 'saldo'].map((o) => textoOrigen({ ...v, origen: o as Cuenta['origen'], tipo_documento: o === 'saldo' ? 'Saldo' : 'E31' })),
+  ['Factura E31', 'Compra E31', 'e-CF recibido E31', 'Saldo inicial'])
+igual('una factura simple se dice así, no «Factura Factura»', textoOrigen({ ...v, origen: 'factura', tipo_documento: 'Factura' }), 'Factura simple')
+igual('el filtro empieza en Abiertas y ofrece todos los estados', ESTADOS_FILTRO.map((e) => e.id),
+  ['abiertas', 'Pendiente', 'Parcial', 'Vencida', 'Saldada', 'Anulada', 'todas'])
+igual('cada estado tiene su tono', ESTADOS_CUENTA.map((e) => TONO_ESTADO_CUENTA[e]), ['info', 'warning', 'danger', 'success', 'neutral'])
+igual('textos de cada lado', [TEXTOS.cobrar.tercero, TEXTOS.cobrar.monto, TEXTOS.pagar.tercero, TEXTOS.pagar.monto], ['Cliente', 'A cobrar', 'Proveedor', 'A pagar'])
+igual('sumar días cruza meses y años', [sumarDias('2026-12-01', 30), sumarDias('2026-12-22', 30), sumarDias('2028-02-28', 1)], ['2026-12-31', '2027-01-21', '2028-02-29'])
+
+const conTercero = (tercero: Cuenta['tercero']) => terceroDe({ tercero })
+igual('el estado de cuenta se pide por cliente, si no por RNC, si no por nombre', [
+  conTercero({ client_id: 3, nombre: 'ACME', rnc: '101' }), conTercero({ client_id: null, nombre: 'Suplidora', rnc: '131880681' }),
+  conTercero({ client_id: null, nombre: 'Don Pepe', rnc: null }),
+], [{ client_id: 3 }, { rnc: '131880681' }, { nombre: 'Don Pepe' }])
 
 console.log(`\n${total - fallos}/${total} OK`)
 process.exit(fallos === 0 ? 0 : 1)

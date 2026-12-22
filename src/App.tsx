@@ -17,6 +17,7 @@ import { ApproveEcfView } from '@/features/ecf/ApproveEcfView'
 import { DgiiInboxView } from '@/features/ecf/DgiiInboxView'
 import { ClientsView } from '@/features/clients/ClientsView'
 import { CobrosTenantsView, CobrosView } from '@/features/cobros/CobrosView'
+import { CuentasCobrarView, CuentasPagarView } from '@/features/cuentas/CuentasView'
 import { CotizacionesView } from '@/features/cotizaciones/CotizacionesView'
 import { CotizacionEditor } from '@/features/cotizaciones/formatos/CotizacionEditor'
 import { ConducesView } from '@/features/conduces/ConducesView'
@@ -293,6 +294,8 @@ function AppShell() {
       case 'gastos': return <ExpensesView nav={nav} creado={isGastoCreado(payload) ? payload.gasto : null} />
       case 'compras': return <PurchasesView nav={nav} creado={isGastoCreado(payload) ? payload.gasto : null} />
       case 'proveedores': return <SuppliersView />
+      case 'por-cobrar': return <CuentasCobrarView />
+      case 'por-pagar': return <CuentasPagarView />
       case 'tesoreria': return <TreasuryView />
       case 'reportes': return <ReportsView nav={nav} />
       case 'reportes-fiscales': return <ReportesFiscalesView nav={nav} />

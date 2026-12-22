@@ -1,0 +1,13 @@
+/* Cuentas por cobrar y por pagar. Lo demás (resumen, abonos, avisos, modales sobre el panel) se comparte con cobros.css. */
+
+/* El nombre del cliente o proveedor abre su estado de cuenta: se ve como texto y se comporta como enlace. */
+.cuentas-tercero { border: 0; padding: 0; background: none; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; }
+.cuentas-tercero:hover { color: var(--accent); text-decoration: underline; }
+
+/* El saldo de una cuenta anulada no se debe: se ve tachado y apagado, y no entra en la suma de la página. */
+.cuentas-sin-efecto, .tbl td.cuentas-sin-efecto { color: var(--text-3); text-decoration: line-through; font-weight: 500; }
+
+/* El vencimiento bajo el nombre solo se ve cuando la tabla tuvo que plegar esas columnas (TblWrap, en un teléfono). */
+.cuentas-movil { display: none; }
+.tbl-ajusta[data-plegado="4"] .cell-sub.cuentas-movil { display: block; }
+.tbl-ajusta[data-plegado="4"] .cuentas-accion-texto { display: none; }

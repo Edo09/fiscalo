@@ -26,6 +26,8 @@ export const MODULE_CATALOG: ModuleDef[] = [
   { id: 'cotizaciones', label: 'Cotizaciones' },
   { id: 'clients', label: 'Clientes' },
   { id: 'cobros', label: 'Cobros' },
+  { id: 'cuentas-cobrar', label: 'Cuentas por cobrar' },
+  { id: 'cuentas-pagar', label: 'Cuentas por pagar' },
   { id: 'products', label: 'Productos y servicios' },
   { id: 'categories', label: 'Categorías' },
   { id: 'warehouses', label: 'Almacenes' },

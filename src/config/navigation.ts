@@ -43,6 +43,8 @@ export type ViewId =
   | 'compras'
   | 'compra-nueva'
   | 'proveedores'
+  | 'por-cobrar'
+  | 'por-pagar'
   | 'tesoreria'
   | 'reportes'
   | 'reportes-fiscales'
@@ -411,6 +413,10 @@ export const NAV: NavGroup[] = [
   {
     group: 'Finanzas',
     items: [
+      // Cuentas por cobrar y por pagar, documento por documento (api-gratex docs/modules/cuentas.md): módulos RBAC
+      // propios. No es «Cobros» (Ventas), que lleva el cobro mensual de cada cliente.
+      { id: 'por-cobrar', label: 'Por cobrar', icon: 'hand-coins', module: 'cuentas-cobrar' },
+      { id: 'por-pagar', label: 'Por pagar', icon: 'banknote', module: 'cuentas-pagar' },
       // 'tesoreria' no tiene módulo RBAC propio → siempre visible (solo se ocultan
       // las páginas con un permiso real que el rol no tenga).
       { id: 'tesoreria', label: 'Tesorería', icon: 'landmark' },
@@ -585,6 +591,8 @@ export const TITLES: Record<ViewId, string> = {
   'conduce-editar': 'Conduce',
   clientes: 'Clientes',
   cobros: 'Cobros',
+  'por-cobrar': 'Cuentas por cobrar',
+  'por-pagar': 'Cuentas por pagar',
   'cobros-tenants': 'Cobros de tenants',
   productos: 'Productos',
   categorias: 'Categorías',
